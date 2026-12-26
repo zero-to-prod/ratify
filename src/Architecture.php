@@ -16,6 +16,15 @@ final readonly class Architecture implements JsonSerializable
 
     public PluginSet $PluginSet;
 
+    /** @var list<Rule> given and brought by plugins, sorted by name */
+    public array $rules;
+
+    /** @var list<Coverage> given and brought by plugins, sorted by folder */
+    public array $coverage;
+
+    /** The subjects of `path`, without what is planted. No file is read until one is asked for. */
+    public Subjects $Subjects;
+
     /**
      * @param  class-string<BackedEnum>  $layers  the folders, by namespace, in which `<Name>` is one segment
      * @param  string  $namespace  what holds the folders, such as `Acme`
@@ -24,8 +33,11 @@ final readonly class Architecture implements JsonSerializable
      * @param  list<string>  $planted  paths from the root, of files that break rules on purpose
      * @param  list<Exemption>  $exemptions
      * @param  list<Plugin>  $plugins  the tools and what they read, in any order
+     * @param  list<Rule>  $rules  what shapes cannot say
+     * @param  list<Coverage>  $coverage
      *
-     * @throws InvalidArgumentException when it names a folder, class, path or rule that is not there, or the plugins do not fit together
+     * @throws InvalidArgumentException when it names a folder, class, path or rule that is not there, when the plugins do not fit
+     *                                  together, or when no tool checks what a rule expects
      */
     public function __construct(
         public string $root,
@@ -36,6 +48,8 @@ final readonly class Architecture implements JsonSerializable
         public array $planted = [],
         public array $exemptions = [],
         array $plugins = [],
+        array $rules = [],
+        array $coverage = [],
     ) {
         $given = [];
 
@@ -44,7 +58,13 @@ final readonly class Architecture implements JsonSerializable
             $given[] = new Shape((string) $folder, $options, isOfDefinition: true);
         }
 
-        $this->PluginSet = new PluginSet([...$plugins, ...$given]);
+        $this->PluginSet = new PluginSet([...$plugins, ...$given, ...$rules, ...$coverage]);
+        $rules = $this->PluginSet->read(Rule::class);
+        usort($rules, fn (Rule $one, Rule $other): int => strcmp($one->name, $other->name));
+        $this->rules = $rules;
+        $coverage = $this->PluginSet->read(Coverage::class);
+        usort($coverage, fn (Coverage $one, Coverage $other): int => strcmp($one->folder, $other->folder));
+        $this->coverage = $coverage;
         $this->Shapes = new Shapes($root, $namespace, $path, array_column($this->PluginSet->read(Shape::class), 'options', 'folder'));
 
         foreach ($layers::cases() as $Layer) {
@@ -55,8 +75,20 @@ final readonly class Architecture implements JsonSerializable
             $this->paths($place) !== [] || throw new InvalidArgumentException("planted names $place, which does not exist.");
         }
 
+        $this->Subjects = new DeferredSubjects($root, $path, array_merge([], ...array_map(
+            fn (string $place): array => array_map(fn (string $found): string => substr($found, strlen("$root/")), $this->paths($place)),
+            $planted,
+        )));
+        $this->refuseUnchecked();
+
         foreach ($exemptions as $Exemption) {
             foreach ($Exemption->rules as $rule) {
+                if (str_starts_with($rule, 'rule:')) {
+                    $this->refuseUnknown($rule);
+
+                    continue;
+                }
+
                 array_any($this->tools(), fn (Tool $Tool): bool => $Tool instanceof OwnsRules && $Tool->owns($rule, $this))
                     || throw new InvalidArgumentException("exemptions names $rule, which is a rule of none of the tools: ".implode(', ', array_map(fn (Tool $Tool): string => $Tool->key(), $this->tools())).'.');
             }
@@ -115,6 +147,49 @@ final readonly class Architecture implements JsonSerializable
         return array_merge([], ...array_map(fn (string $pattern): array => glob($pattern) ?: [], $this->patterns($place)));
     }
 
+    /** @return list<Rule> what `shapes` asks and what was given, by name. What an adapter checks */
+    public function allRules(): array
+    {
+        $rules = [...$this->Shapes->rules(), ...$this->rules];
+        usort($rules, fn (Rule $one, Rule $other): int => strcmp($one->name, $other->name));
+
+        return $rules;
+    }
+
+    /**
+     * The `rule:` exemptions. A tool that reads resolution() has them honored, and one that does not has to refuse them.
+     *
+     * @return array<string, list<string>> paths from the root, by `name` or `name:ShortExpectation`
+     */
+    public function exemptedRules(): array
+    {
+        $exempt = [];
+
+        foreach ($this->exemptions as $Exemption) {
+            foreach ($Exemption->rules as $rule) {
+                if (! str_starts_with($rule, 'rule:')) {
+                    continue;
+                }
+
+                $rule = substr($rule, strlen('rule:'));
+
+                foreach ($Exemption->in as $place) {
+                    foreach ($this->paths($place) as $path) {
+                        $exempt[$rule][] = substr($path, strlen("$this->root/"));
+                    }
+                }
+            }
+        }
+
+        return array_map(fn (array $paths): array => array_values(array_unique($paths)), $exempt);
+    }
+
+    /** What all the rules ask of the subjects, without what is exempt. */
+    public function resolution(): Resolution
+    {
+        return new Resolution($this->allRules(), $this->Subjects->all(), $this->exemptedRules());
+    }
+
     /**
      * The rules of the tool that are off, and the paths they are off in.
      *
@@ -154,7 +229,8 @@ final readonly class Architecture implements JsonSerializable
     }
 
     /**
-     * The definition with every reference resolved, and paths from the root, so that two checkouts compare.
+     * The definition with every reference resolved, and paths from the root, so that two checkouts compare. With rules or
+     * coverage it says what each file is asked, and so reads them.
      *
      * @return array<array-key, mixed>
      */
@@ -173,9 +249,21 @@ final readonly class Architecture implements JsonSerializable
             $exclusions[$Tool->key()] = $Tool->exclusions();
         }
 
+        $given = [];
+
+        // Only what is there, so that a definition without them is printed as before.
+        if ($this->rules !== []) {
+            $given['rules'] = array_column(array_map(fn (Rule $Rule): array => [$Rule->name, $Rule], $this->rules), 1, 0);
+        }
+
+        if ($this->coverage !== []) {
+            $given['coverage'] = array_column(array_map(fn (Coverage $Coverage): array => [$Coverage->folder, $Coverage], $this->coverage), 1, 0);
+        }
+
         $definition = (array) json_decode(json_encode([
             'version' => self::version, 'layers' => $layers, 'shapes' => $this->Shapes->written,
             'planted' => $this->planted, 'exemptions' => $this->exemptions, 'plugins' => $plugins, 'exclusions' => $exclusions,
+            ...$given, ...$given === [] ? [] : ['asked' => $this->resolution()->asked()],
         ], JSON_THROW_ON_ERROR), true, flags: JSON_THROW_ON_ERROR);
 
         array_walk_recursive($definition, function (mixed &$value): void {
@@ -183,6 +271,46 @@ final readonly class Architecture implements JsonSerializable
         });
 
         return $definition;
+    }
+
+    /** @throws InvalidArgumentException when a rule that was given has the name of one of shapes, or no tool checks it */
+    private function refuseUnchecked(): void
+    {
+        if ($this->rules === []) {
+            return;
+        }
+
+        $ofShapes = array_flip(array_map(fn (Rule $Rule): string => $Rule->name, $this->Shapes->rules()));
+        $adapters = array_filter($this->tools(), fn (Tool $Tool): bool => $Tool instanceof Adapter);
+
+        foreach ($this->rules as $Rule) {
+            isset($ofShapes[$Rule->name]) && throw new InvalidArgumentException("$Rule->name is the name of a rule of `shapes`.");
+
+            foreach ($Rule->expect as $Expectation) {
+                array_any($adapters, fn (Adapter $Adapter): bool => $Adapter->supports($Rule, $Expectation))
+                    || throw new InvalidArgumentException("No tool checks that $Rule->name expects ".$Expectation::class.'.');
+            }
+        }
+    }
+
+    /**
+     * @param  string  $id  `rule:<name>`, or `rule:<name>:<ShortExpectation>`
+     *
+     * @throws InvalidArgumentException when there is no such rule, or it does not expect that
+     */
+    private function refuseUnknown(string $id): void
+    {
+        $known = [];
+
+        foreach ($this->allRules() as $Rule) {
+            $known["rule:$Rule->name"] = true;
+
+            foreach ($Rule->expect as $Expectation) {
+                $known["rule:$Rule->name:".substr((string) strrchr('\\'.$Expectation::class, '\\'), 1)] = true;
+            }
+        }
+
+        isset($known[$id]) || throw new InvalidArgumentException("exemptions names $id, which is not a rule of the definition, or not one of its expectations.");
     }
 
     /** @return list<Tool> */

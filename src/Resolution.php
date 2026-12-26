@@ -16,7 +16,7 @@ final readonly class Resolution
     /**
      * @param  list<Rule>  $rules
      * @param  list<Subject>  $subjects
-     * @param  array<string, list<string>>  $exempt  paths from the root, by `name` or `name:ShortExpectation`
+     * @param  array<string, list<string>>  $exempt  files and folders from the root, by `name` or `name:ShortExpectation`
      */
     public function __construct(array $rules, array $subjects, private array $exempt = [])
     {
@@ -91,8 +91,10 @@ final readonly class Resolution
 
     private function isExempt(Rule $Rule, Expectation $Expectation, string $path): bool
     {
-        return in_array($path, $this->exempt[$Rule->name] ?? [], true)
-            || in_array($path, $this->exempt["$Rule->name:".self::short($Expectation::class)] ?? [], true);
+        return array_any(
+            [...$this->exempt[$Rule->name] ?? [], ...$this->exempt["$Rule->name:".self::short($Expectation::class)] ?? []],
+            fn (string $exempt): bool => $path === $exempt || str_starts_with($path, "$exempt/"),
+        );
     }
 
     private static function short(string $class): string

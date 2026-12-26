@@ -2,15 +2,21 @@
 
 namespace Tests\Fixtures;
 
+use Zerotoprod\Ratify\Adapter;
 use Zerotoprod\Ratify\Architecture;
+use Zerotoprod\Ratify\Coverage;
 use Zerotoprod\Ratify\EnforcesShapes;
+use Zerotoprod\Ratify\Expectation;
+use Zerotoprod\Ratify\Expectations\HasSuffix;
+use Zerotoprod\Ratify\Expectations\IsFinal;
 use Zerotoprod\Ratify\MustAgree;
 use Zerotoprod\Ratify\OwnsRules;
+use Zerotoprod\Ratify\Rule;
 use Zerotoprod\Ratify\Shape;
 use Zerotoprod\Ratify\Tool;
 
 /** A tool that holds classes to shapes, and has rules that can be off. */
-final readonly class Checker implements EnforcesShapes, OwnsRules, Tool
+final readonly class Checker implements Adapter, EnforcesShapes, OwnsRules
 {
     use MustAgree;
 
@@ -38,7 +44,12 @@ final readonly class Checker implements EnforcesShapes, OwnsRules, Tool
 
     public function reads(): array
     {
-        return [CheckerRule::class, Shape::class];
+        return [CheckerRule::class, Shape::class, Rule::class, Coverage::class];
+    }
+
+    public function supports(Rule $Rule, Expectation $Expectation): bool
+    {
+        return $Expectation instanceof IsFinal || $Expectation instanceof HasSuffix;
     }
 
     public function exclusions(): array

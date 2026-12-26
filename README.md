@@ -179,6 +179,7 @@ What else a tool can do is an interface of its own:
 
 | Interface | For a tool |
 |---|---|
+| `Adapter` | That checks the rules of `rules:`. A rule that none supports is refused |
 | `OwnsRules` | Whose rules an exemption may name. `Architecture::exempt()` gives it the paths that each is off in |
 | `EnforcesShapes` | That holds classes to the shapes. `Architecture::unchecked()` lists the options that no tool checks |
 | `WritesFiles` | That cannot read PHP. `Architecture::files()` has what to write for it |
