@@ -2,12 +2,14 @@ name: backwards_compatibility
 
 on:
   push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
 
 jobs:
   roave-backwards-compatibility-check:
     name: Roave Backwards Compatibility Check
     runs-on: ubuntu-latest
-    continue-on-error: ${{ github.event.pull_request.base.ref != 'main' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -21,4 +23,5 @@ jobs:
           mkdir -p "${RUNNER_TEMP}/bc"
           composer require --working-dir="${RUNNER_TEMP}/bc" --no-interaction --no-progress roave/backward-compatibility-check:^8.27
       - name: Check for Backwards Compatibility Breaks
-        run: "${RUNNER_TEMP}/bc/vendor/bin/roave-backward-compatibility-check"
+        run: |
+          "${RUNNER_TEMP}/bc/vendor/bin/roave-backward-compatibility-check" --from="$(git describe --tags --abbrev=0 --match 'v*' HEAD^)"

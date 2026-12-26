@@ -7,7 +7,6 @@ jobs:
   composer-require-checker:
     name: Composer Require Checker
     runs-on: ubuntu-latest
-    continue-on-error: ${{ github.event.pull_request.base.ref != 'main' }}
 
     strategy:
       matrix:
