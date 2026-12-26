@@ -10,6 +10,8 @@ return RectorConfig::configure()
         __DIR__.'/src',
         __DIR__.'/tests',
     ])
+    // It is Stringable without saying so, which is what it is there for.
+    ->withSkip([__DIR__.'/tests/Fixtures/Subjects/Talker.php'])
     ->withPhpSets(php84: true)
     ->withSets([
         PestSetList::CODING_STYLE,

@@ -2,9 +2,9 @@
 
 use Symfony\Component\Finder\Finder;
 
-arch('the core uses nothing but itself, PHP and Finder')
+arch('the core uses nothing but itself, PHP, Finder and the parser')
     ->expect('Zerotoprod\Ratify')
-    ->toOnlyUse(['Zerotoprod\Ratify', 'Symfony\Component\Finder']);
+    ->toOnlyUse(['Zerotoprod\Ratify', 'Symfony\Component\Finder', 'PhpParser']);
 
 it('names no tool, and no project, in the core', function () {
     $named = [];
