@@ -42,11 +42,13 @@ final readonly class ShapeRules
         $rules = [];
 
         foreach ($this->written as $folder => $shape) {
-            $fix = $shape['fix'] ?? true;
+            $parts = $this->partsByFix($folder);
 
             foreach (array_diff_key($shape, array_flip([...Shapes::modifiers, 'classes', 'onlyHere'])) as $option => $value) {
                 foreach (self::expectations($option, $value, $folder) as $suffix => $Expectation) {
-                    $rules[] = $this->rule("$folder.$suffix", $this->selector($folder, $option), $Expectation, "$option of $folder", $fix);
+                    foreach ($parts as [$part, $within, $fix]) {
+                        $rules[] = $this->rule("$folder.$suffix$part", $this->selector($folder, $option, $within), $Expectation, "$option of $folder", $fix);
+                    }
                 }
             }
 
@@ -56,7 +58,10 @@ final readonly class ShapeRules
                 foreach (array_diff_key($its, array_flip([...Shapes::modifiers, 'classes', 'onlyHere'])) as $option => $value) {
                     foreach (self::expectations($option, $value, "$folder\\$class") as $suffix => $Expectation) {
                         $kind = in_array($option, self::ofAll, true) ? [] : [new OfKind(Kind::Class_)];
-                        $rules[] = $this->rule("$folder.classes.$class.$suffix", new AllOf(...$selectors, ...$kind), $Expectation, "$option of $folder\\$class", $fix);
+
+                        foreach ($parts as [$part, $within, $fix]) {
+                            $rules[] = $this->rule("$folder.classes.$class.$suffix$part", new AllOf(...$selectors, ...$within, ...$kind), $Expectation, "$option of $folder\\$class", $fix);
+                        }
                     }
                 }
             }
@@ -114,10 +119,14 @@ final readonly class ShapeRules
         return $Expectation === null ? [] : [$option => $Expectation];
     }
 
-    /** What the folder holds to the option: what is in it, without its exceptions and what another shape takes over. */
-    private function selector(string $folder, string $option): Selector
+    /**
+     * What the folder holds to the option: what is in it, without its exceptions and what another shape takes over.
+     *
+     * @param  list<Selector>  $within  the part of the folder that is meant, or all of it
+     */
+    private function selector(string $folder, string $option, array $within): Selector
     {
-        $selectors = [new In($folder), ...$this->excepted($this->written[$folder], $option), ...$this->replacedBy($folder, $option)];
+        $selectors = [new In($folder), ...$this->excepted($this->written[$folder], $option), ...$this->replacedBy($folder, $option), ...$within];
 
         foreach ($this->written as $deeper => $shape) {
             if (! $this->isDeeper($deeper, $folder) || ! array_key_exists($option, $shape)) {
@@ -128,7 +137,7 @@ final readonly class ShapeRules
 
             // The same value asks the same, unless it has names, or says the folder itself as `mayUse` does.
             if ($option !== 'mayUse' && PluginSet::agree($value, $this->written[$folder][$option] ?? null)
-                && ($shape['fix'] ?? true) === ($this->written[$folder]['fix'] ?? true) && ! str_contains(json_encode($value, JSON_THROW_ON_ERROR), '<')) {
+                && ! $this->saysFix($deeper) && ! $this->saysFix($folder) && ! str_contains(json_encode($value, JSON_THROW_ON_ERROR), '<')) {
                 continue;
             }
 
@@ -150,6 +159,74 @@ final readonly class ShapeRules
         }
 
         return count($selectors) === 1 ? $selectors[0] : new AllOf(...$selectors);
+    }
+
+    /**
+     * Folders that are as deep share what they say of `fix`, as of an option: what is written out says it before a name does. So
+     * a shape whose folders differ on it has a rule for each part.
+     *
+     * @return list<array{string, list<Selector>, bool}> each with what ends the name of its rule, what selects it, and whether it is fixed
+     */
+    private function partsByFix(string $folder): array
+    {
+        $isFixed = $this->written[$folder]['fix'] ?? true;
+        $unfixed = [];
+        $isWhollyUnfixed = ! $isFixed;
+
+        foreach ($this->written as $other => $shape) {
+            if (($shape['fix'] ?? true) || ! $this->isAsDeep($other, $folder)) {
+                continue;
+            }
+
+            $overriding = [];
+
+            foreach ($this->written as $higher => $its) {
+                if (($its['fix'] ?? false) && $this->isWrittenOut($higher) && ! $this->isWrittenOut($other)
+                    && $this->isAsDeep($higher, $folder) && $this->isAsDeep($higher, $other)) {
+                    $overriding[] = new Not($this->within($higher));
+                }
+            }
+
+            $unfixed[] = $overriding === [] ? $this->within($other) : new AllOf($this->within($other), ...$overriding);
+
+            if ($other === $folder && $overriding !== []) {
+                $isWhollyUnfixed = false;
+            }
+        }
+
+        if ($unfixed === [] || $isWhollyUnfixed) {
+            return [['', [], $unfixed === []]];
+        }
+
+        $Unfixed = count($unfixed) === 1 ? $unfixed[0] : new AnyOf(...$unfixed);
+
+        return $isFixed
+            ? [['', [new Not($Unfixed)], true], ['.unfixed', [$Unfixed], false]]
+            : [['', [$Unfixed], false], ['.fixed', [new Not($Unfixed)], true]];
+    }
+
+    /** Whether any shape for the folders says anything of `fix`. */
+    private function saysFix(string $folder): bool
+    {
+        return array_any($this->written, fn (array $shape, string $other): bool => array_key_exists('fix', $shape) && $this->isAsDeep($other, $folder));
+    }
+
+    /** What is in the folders of a shape, whatever their names are. */
+    private function within(string $folder): In
+    {
+        return new In((string) preg_replace('/<\w+>/', '*', $folder));
+    }
+
+    private function isWrittenOut(string $folder): bool
+    {
+        return ! str_contains($this->patterns[$folder], '*');
+    }
+
+    /** Whether the two may stand for one folder. */
+    private function isAsDeep(string $other, string $folder): bool
+    {
+        return substr_count($this->patterns[$other], '\\') === substr_count($this->patterns[$folder], '\\')
+            && $this->overlaps($this->patterns[$other], $this->patterns[$folder]);
     }
 
     /** A selector of exceptions, with each `<Name>` under the name that the deeper folder has for it. */

@@ -122,12 +122,13 @@ function parity(Shapes $Shapes): array
     $kinds = array_column(array_map(fn (Subject $Subject): array => [$Subject->class, $Subject->kind], $subjects), 1, 0);
     $expected = [];
     $got = [];
-    $add = function (string $class, array $asked, string $prefix = '') use (&$expected, $kinds): void {
+    // Each value with whether it is to be fixed, which the folder that holds the class says.
+    $add = function (string $class, array $asked, bool $fix, string $prefix = '') use (&$expected, $kinds): void {
         foreach ($asked as $suffix => $expectation) {
             $option = explode('.', $suffix)[0];
 
             if (in_array($option, ['kind', 'mayUse', 'mayNotUse', 'usedOnlyBy'], true) || $kinds[$class] === Kind::Class_) {
-                $expected[$class][$prefix.$suffix][] = json_encode($expectation, JSON_THROW_ON_ERROR);
+                $expected[$class][$prefix.$suffix][] = json_encode([$expectation, $fix], JSON_THROW_ON_ERROR);
             }
         }
     };
@@ -135,14 +136,14 @@ function parity(Shapes $Shapes): array
     foreach ($Shapes->all as $namespace => $shape) {
         foreach (array_diff(array_keys($shape), [...Shapes::modifiers, 'classes', 'onlyHere']) as $option) {
             foreach (array_intersect($Shapes->held($namespace, $option), array_keys($kinds)) as $class) {
-                $add($class, askedBy($option, $shape[$option] ?? null, $namespace));
+                $add($class, askedBy($option, $shape[$option] ?? null, $namespace), $shape['fix'] ?? true);
             }
         }
 
         foreach (array_keys($shape['classes'] ?? []) as $name) {
             if (isset($kinds["$namespace\\$name"])) {
                 foreach ($Shapes->shapeOf($namespace, $name) as $option => $value) {
-                    $add("$namespace\\$name", askedBy($option, $value, "$namespace\\$name"), 'classes.');
+                    $add("$namespace\\$name", askedBy($option, $value, "$namespace\\$name"), $shape['fix'] ?? true, 'classes.');
                 }
             }
         }
@@ -160,7 +161,7 @@ function parity(Shapes $Shapes): array
 
             foreach (array_keys($kinds) as $class) {
                 if (! array_any($homes, fn (string $home): bool => str_starts_with($class, "$home\\"))) {
-                    $expected[$class]["onlyHere.$option"][] = json_encode($expectation, JSON_THROW_ON_ERROR);
+                    $expected[$class]["onlyHere.$option"][] = json_encode([$expectation, $shape['fix'] ?? true], JSON_THROW_ON_ERROR);
                 }
             }
         }
@@ -169,8 +170,9 @@ function parity(Shapes $Shapes): array
     foreach (new Resolution($Shapes->rules(), $subjects)->bound() as $Bound) {
         // A folder has no `.`, so the name splits at its first one.
         // A class may be written with a `<Name>`, and each answer is by class already.
-        $asked = (string) preg_replace('/^classes\.[^.]+\./', 'classes.', explode('.', $Bound->Rule->name, 2)[1]);
-        $got[(string) $Bound->Subject->class][$asked][] = json_encode($Bound->Expectation, JSON_THROW_ON_ERROR);
+        // Where folders that are as deep differ on `fix`, a rule has two parts.
+        $asked = (string) preg_replace(['/^classes\.[^.]+\./', '/\.(un)?fixed$/'], ['classes.', ''], explode('.', $Bound->Rule->name, 2)[1]);
+        $got[(string) $Bound->Subject->class][$asked][] = json_encode([$Bound->Expectation, $Bound->Rule->fix], JSON_THROW_ON_ERROR);
     }
 
     return [ordered($expected), ordered($got)];
@@ -206,6 +208,10 @@ it('asks of each class what Shapes does', function (array $shapes) {
     'a class with a name' => [['Acme\Integrations\<System>' => ['classes' => ['<System>Client' => ['final' => true]]]]],
     'classes' => [['Acme\Rules' => ['classes' => ['OpenRule' => ['readonly' => true, 'mayNotUse' => ['dd']]]]]],
     'onlyHere' => [['Acme\Rules' => ['suffix' => 'Rule', 'onlyHere' => ['suffix']], 'Acme\Actions' => ['kind' => 'string enum', 'onlyHere' => ['kind']], 'Acme\Integrations' => ['suffix' => 'Rule', 'extends' => false, 'onlyHere' => ['extends']], 'Acme\Sources' => ['implements' => 'I', 'onlyHere' => ['implements']]]],
+    'a folder written out that says not to fix, over a name' => [['Acme\Integrations\<System>' => ['final' => true, 'classes' => ['GoogleClient' => ['readonly' => true]]], 'Acme\Integrations\Google' => ['fix' => false]]],
+    'a name that says not to fix, under a folder written out' => [['Acme\Integrations\<System>' => ['fix' => false], 'Acme\Integrations\Google' => ['final' => true]]],
+    'a folder written out that says to fix, over a name' => [['Acme\Integrations\<System>' => ['final' => true, 'fix' => false], 'Acme\Integrations\Google' => ['fix' => true]]],
+    'the same below, where a name says not to fix' => [['Acme' => ['final' => true], 'Acme\Integrations\<System>' => ['fix' => false], 'Acme\Integrations\Google' => ['final' => true]]],
     'fix false' => [['Acme' => ['final' => true], 'Acme\Rules' => ['final' => true, 'fix' => false]]],
     'a folder that replaces a name, with other exceptions' => [[
         'Acme\Integrations\<System>' => ['final' => true, 'classes' => ['GoogleClient' => ['readonly' => true]], 'except' => ['final' => 'Acme\Integrations\<System>\Read']],
@@ -232,6 +238,7 @@ it('asks what Shapes does of any definition that it takes', function () {
     $values = [
         'final' => [true, false], 'suffix' => ['Call', 'Rule'], 'extends' => ['P', false, null], 'mayUse' => [[], ['dd']], 'kind' => ['class', 'enum'],
         'classes' => [['ListCall' => ['final' => true]], ['GoogleClient' => ['suffix' => 'Client']]], 'onlyHere' => [['suffix'], ['kind', 'extends']],
+        'fix' => [true, false],
     ];
     mt_srand(7);
     $taken = 0;
