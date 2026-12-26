@@ -120,6 +120,19 @@ it('says what is weaker', function (array $after, array $weaker, array $other = 
     'a path is left out' => [fn (): array => withChecker(['excludePaths' => ['old', 'src']]), ['checker > excludePaths > src is new']],
     'another tool leaves out more' => [fn (): array => definition(['plugins' => [...plantedPlugins(), 'formatter' => ['exclude' => ['old', 'src']]]]), ['formatter > exclude > src is new']],
     'a setting differs' => [fn (): array => withChecker(['level' => 8]), ['checker > level was 9, and is 8']],
+    'a key that is not known is new' => [fn (): array => definition(['rules' => ['one' => true]]), ['rules is new: {"one":true}']],
+]);
+
+it('says every change of a key that it does not know', function (array $before, array $after, array $weaker) {
+    $Difference = new Difference(definition($before), definition($after));
+
+    expect($Difference->weaker)->toBe($weaker)->and($Difference->other)->toBeEmpty();
+})->with([
+    'it is gone' => [['rules' => ['one' => true]], [], ['rules is gone, and was {"one":true}']],
+    'it is gone, and was nothing' => [['rules' => null], [], ['rules is gone, and was null']],
+    'a value within differs' => [['rules' => ['one' => true]], ['rules' => ['one' => false]], ['rules > one was true, and is false']],
+    'a list within differs' => [['rules' => ['one', 'two']], ['rules' => ['one']], ['rules no longer has two']],
+    'it is the same' => [['rules' => ['one' => true]], ['rules' => ['one' => true]], []],
 ]);
 
 it('says what is stronger or neutral', function (array $after, array $other) {

@@ -7,10 +7,14 @@ use Stringable;
 
 /**
  * What differs between two definitions, each as the JSON of an Architecture. It cannot tell whether another value is weaker,
- * so it lists every change of one with what is.
+ * so it lists every change of one with what is. A key that it does not know, such as one that a later version prints, may
+ * hold anything, so it lists every change of that one too.
  */
 final class Difference implements Stringable
 {
+    /** The keys of a definition that are read here. */
+    private const array keys = ['version', 'layers', 'shapes', 'planted', 'exemptions', 'plugins', 'exclusions'];
+
     /** @var list<string> */
     public private(set) array $weaker = [];
 
@@ -32,6 +36,7 @@ final class Difference implements Stringable
         $this->exemptions(self::exemptionsOf($before), self::exemptionsOf($after));
         $this->setting('planted', $before['planted'] ?? [], $after['planted'] ?? [], isExclusion: true);
         $this->plugins(self::map($before['plugins'] ?? []), self::map($after['plugins'] ?? []), self::map($before['exclusions'] ?? []), self::map($after['exclusions'] ?? []));
+        $this->unknown(array_diff_key($before, array_flip(self::keys)), array_diff_key($after, array_flip(self::keys)));
     }
 
     /** Nothing when nothing differs. */
@@ -40,6 +45,25 @@ final class Difference implements Stringable
         $sections = array_filter(['Weaker, or a change that may be:' => $this->weaker, 'Stronger, or neutral:' => $this->other]);
 
         return implode("\n", array_map(fn (string $title, array $lines): string => implode("\n- ", [$title, ...$lines])."\n", array_keys($sections), $sections));
+    }
+
+    /**
+     * What is new may loosen as much as what is gone, as nothing says what it means.
+     *
+     * @param  array<array-key, mixed>  $before
+     * @param  array<array-key, mixed>  $after
+     */
+    private function unknown(array $before, array $after): void
+    {
+        foreach (self::keys($before, $after) as $key) {
+            if (! array_key_exists($key, $after)) {
+                $this->weaker[] = "$key is gone, and was ".self::written($before[$key]);
+            } elseif (! array_key_exists($key, $before)) {
+                $this->weaker[] = "$key is new: ".self::written($after[$key]);
+            } else {
+                array_push($this->weaker, ...self::changes((string) $key, $before[$key], $after[$key]));
+            }
+        }
     }
 
     /**
