@@ -6,6 +6,7 @@ use Zerotoprod\Ratify\Architecture;
 use Zerotoprod\Ratify\EnforcesShapes;
 use Zerotoprod\Ratify\MustAgree;
 use Zerotoprod\Ratify\OwnsRules;
+use Zerotoprod\Ratify\Shape;
 use Zerotoprod\Ratify\Tool;
 
 /** A tool that holds classes to shapes, and has rules that can be off. */
@@ -37,7 +38,7 @@ final readonly class Checker implements EnforcesShapes, OwnsRules, Tool
 
     public function reads(): array
     {
-        return [CheckerRule::class];
+        return [CheckerRule::class, Shape::class];
     }
 
     public function exclusions(): array

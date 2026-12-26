@@ -20,7 +20,7 @@ final readonly class Architecture implements JsonSerializable
      * @param  class-string<BackedEnum>  $layers  the folders, by namespace, in which `<Name>` is one segment
      * @param  string  $namespace  what holds the folders, such as `Acme`
      * @param  string  $path  where that namespace is, from the root
-     * @param  array<array-key, mixed>  $shapes  as Shapes takes them
+     * @param  array<array-key, mixed>  $shapes  as Shapes takes them. Each becomes a Shape, and joins those that the plugins bring
      * @param  list<string>  $planted  paths from the root, of files that break rules on purpose
      * @param  list<Exemption>  $exemptions
      * @param  list<Plugin>  $plugins  the tools and what they read, in any order
@@ -37,8 +37,15 @@ final readonly class Architecture implements JsonSerializable
         public array $exemptions = [],
         array $plugins = [],
     ) {
-        $this->Shapes = new Shapes($root, $namespace, $path, $shapes);
-        $this->PluginSet = new PluginSet($plugins);
+        $given = [];
+
+        foreach ($shapes as $folder => $options) {
+            is_array($options) || throw new InvalidArgumentException("The shape of $folder is not an array.");
+            $given[] = new Shape((string) $folder, $options, isOfDefinition: true);
+        }
+
+        $this->PluginSet = new PluginSet([...$plugins, ...$given]);
+        $this->Shapes = new Shapes($root, $namespace, $path, array_column($this->PluginSet->read(Shape::class), 'options', 'folder'));
 
         foreach ($layers::cases() as $Layer) {
             $this->paths($Layer) !== [] || throw new InvalidArgumentException("$layers::$Layer->name names $Layer->value, and there is no such folder.");

@@ -79,6 +79,29 @@ it('takes each option from the most specific pattern', function () {
     expect($shapes['Acme\Integrations\Google'])->toMatchArray(['final' => false, 'readonly' => true]);
 });
 
+it('refuses two that only their order settles', function (array $first, array $second, string $option) {
+    // `Google\Read` is what both stand for.
+    $shapes = ['Acme\Integrations\<System>\Read' => $first, 'Acme\<Kind>\Google\Read' => $second];
+    $message = "as specific, and differ for Acme\Integrations\Google\Read on $option or its `except`.";
+
+    expect(fn () => shapes($shapes))->toThrow(InvalidArgumentException::class, "Acme\Integrations\<System>\Read and Acme\<Kind>\Google\Read are $message")
+        ->and(fn () => shapes(array_reverse($shapes)))->toThrow(InvalidArgumentException::class, $message);
+})->with([
+    'another value' => [['final' => true, 'suffix' => 'Call'], ['final' => false], 'final'],
+    'other exceptions' => [['final' => true], ['final' => true, 'except' => ['final' => [OpenRule::class]]], 'final'],
+]);
+
+it('takes two that are as specific when nothing is left to their order', function (array $shapes) {
+    expect(shapes($shapes)->all['Acme\Integrations\Google\Read'])->toEqual(shapes(array_reverse($shapes))->all['Acme\Integrations\Google\Read'])
+        ->toMatchArray(['final' => true, 'readonly' => true]);
+})->with([
+    'they agree' => [['Acme\Integrations\<System>\Read' => ['final' => true], 'Acme\<Kind>\Google\Read' => ['final' => true, 'readonly' => true]]],
+    'one that is more specific settles it' => [[
+        'Acme\Integrations\<System>\Read' => ['final' => true], 'Acme\<Kind>\Google\Read' => ['final' => false, 'readonly' => true],
+        'Acme\Integrations\Google\Read' => ['final' => true],
+    ]],
+]);
+
 it('reads the shapes of a definition, or of an array', function () {
     $file = __DIR__.'/Fixtures/project/shapes.php';
 

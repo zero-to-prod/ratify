@@ -2,51 +2,28 @@
 
 namespace Zerotoprod\Ratify;
 
-use BackedEnum;
 use InvalidArgumentException;
 use Symfony\Component\Finder\Finder;
 
 /**
  * What each folder is held to, and which shape holds for a class. It knows no tool, so that every tool can use it.
  *
- * A shape is written with `<Name>` for one segment of its namespace, and the same in its options for what that stands for.
- * Here they are `*` and `$1`, which the constructor makes of them. A name may be given as a case of any enum that holds it.
+ * A `<Name>` in the namespace of a shape and in its options is here `*` and `$1`, which Shape makes of them.
  *
- * @phpstan-type Shape array{
- *     final?: bool, readonly?: bool, traits?: list<class-string>, attributes?: list<class-string>,
- *     parameters?: array{inject?: array<string, class-string>, order?: list<class-string>},
- *     except?: array<int|string, string|list<string>>, fix?: bool, kind?: string, suffix?: string, withoutSuffix?: string,
- *     extends?: string|false|null, implements?: string, withoutAttributes?: list<string>, invokable?: bool, constructor?: bool,
- *     methods?: list<string>, publicMethods?: list<string>, returns?: string, mayUse?: list<string>, mayNotUse?: list<string>,
- *     usedOnlyBy?: list<string>, onlyHere?: list<string>, classes?: array<string, array<string, mixed>>, coversBelow?: bool,
- *     withoutClass?: list<string>, optional?: bool,
- * }
+ * @phpstan-import-type Options from Shape
  */
 final readonly class Shapes
 {
     /** The options that say how the others are held, and hold nothing themselves. */
     public const array modifiers = ['except', 'fix', 'optional', 'coversBelow', 'withoutClass'];
 
-    /** The options by what they hold. The others have a check of their own in isValid(). */
-    private const array flags = ['final', 'readonly', 'fix', 'invokable', 'constructor', 'coversBelow', 'optional'];
-
-    private const array names = ['suffix', 'withoutSuffix', 'implements', 'returns'];
-
-    private const array lists = [
-        'traits', 'attributes', 'withoutAttributes', 'methods', 'publicMethods', 'mayUse', 'mayNotUse', 'usedOnlyBy', 'withoutClass',
-    ];
-
-    private const array options = [...self::flags, ...self::names, ...self::lists, 'kind', 'onlyHere', 'extends', 'parameters', 'except', 'classes'];
-
-    private const array kinds = ['class', 'enum', 'string enum', 'trait', 'interface'];
-
-    /** @var array<string, Shape> by namespace, in which `*` is one segment */
+    /** @var array<string, Options> by namespace, in which `*` is one segment */
     public array $shapes;
 
     /** @var array<string, array<array-key, mixed>> as they were given, by namespace with its `<Name>`s, but with each case as its value */
     public array $written;
 
-    /** @var array<string, Shape> by namespace on disk, the least specific first, with `except` by option */
+    /** @var array<string, Options> by namespace on disk, the least specific first, with `except` by option */
     public array $all;
 
     /** @var list<string> what each PHP file is named for, whether or not it declares a class */
@@ -59,19 +36,20 @@ final readonly class Shapes
      */
     public function __construct(public string $root, public string $namespace, public string $path, array $shapes, public bool $complete = true)
     {
-        $checked = [];
+        $numbered = [];
         $written = [];
 
         foreach ($shapes as $pattern => $shape) {
             $pattern = (string) $pattern;
             $pattern === $namespace || str_starts_with($pattern, "$namespace\\") || throw new InvalidArgumentException("$pattern is not in $namespace.");
-            [$converted, $names] = self::converted($pattern);
-            isset($checked[$converted]) && throw new InvalidArgumentException("$pattern stands for the same folders as another shape.");
-            $checked[$converted] = self::checked($converted, is_array($shape) ? self::named($shape, $names, $pattern) : $shape);
-            $written[$pattern] = self::fill($checked[$converted], array_flip($names));
+            is_array($shape) || throw new InvalidArgumentException("The shape of $pattern is not an array.");
+            $Shape = new Shape($pattern, $shape, isOfDefinition: true);
+            isset($numbered[$Shape->pattern]) && throw new InvalidArgumentException("$pattern stands for the same folders as another shape.");
+            $numbered[$Shape->pattern] = $Shape->numbered;
+            $written[$pattern] = $Shape->options;
         }
 
-        $this->shapes = $checked;
+        $this->shapes = $numbered;
         $this->written = $written;
         $classes = [];
 
@@ -109,139 +87,10 @@ final readonly class Shapes
     }
 
     /**
-     * The key of a shape with `*` for each `<Name>`, and the `$1` that stands for each in the options.
-     *
-     * @return array{string, array<string, string>}
-     *
-     * @throws InvalidArgumentException when it has a `*` or `$1` of its own, or a name twice
-     */
-    private static function converted(string $pattern): array
-    {
-        preg_match('/\*|\$\d/', $pattern) === 1 && throw new InvalidArgumentException("$pattern has a * or \$1. Write <Name> for one segment.");
-        preg_match_all('/<\w+>/', $pattern, $matches);
-        $names = [];
-
-        foreach ($matches[0] as $index => $name) {
-            isset($names[$name]) && throw new InvalidArgumentException("$pattern has $name twice.");
-            $names[$name] = '$'.($index + 1);
-        }
-
-        return [(string) preg_replace('/<\w+>/', '*', $pattern), $names];
-    }
-
-    /**
-     * The options with each case as its value, and each `<Name>` as its `$1`.
-     *
-     * @param  array<array-key, mixed>  $values
-     * @param  array<string, string>  $names
-     * @return array<array-key, mixed>
-     *
-     * @throws InvalidArgumentException when there is a `$1`, or a name that the pattern does not have
-     */
-    private static function named(array $values, array $names, string $pattern): array
-    {
-        $name = function (string $value) use ($names, $pattern): string {
-            preg_match('/\$\d/', $value) === 1 && throw new InvalidArgumentException("$pattern has $value. Write the <Name> it stands for.");
-            $named = strtr($value, $names);
-            preg_match('/<\w+>/', $named, $unknown) === 1 && throw new InvalidArgumentException("$pattern has no $unknown[0], which its options name in $value.");
-
-            return $named;
-        };
-        $converted = [];
-
-        foreach ($values as $key => $value) {
-            $value = $value instanceof BackedEnum ? $value->value : $value;
-
-            if (is_string($value)) {
-                $value = $name($value);
-            } elseif (is_array($value)) {
-                $value = self::named($value, $names, $pattern);
-            }
-
-            $converted[is_string($key) ? $name($key) : $key] = $value;
-        }
-
-        return $converted;
-    }
-
-    /**
-     * @return Shape
-     *
-     * @throws InvalidArgumentException when it is not one
-     */
-    private static function checked(string $namespace, mixed $shape): array
-    {
-        is_array($shape) || throw new InvalidArgumentException("The shape of $namespace is not an array.");
-        $unknown = array_diff(array_keys($shape), self::options);
-        $unknown === [] || throw new InvalidArgumentException("$namespace has unknown options: ".implode(', ', $unknown).'.');
-
-        foreach ($shape as $option => $value) {
-            self::isValid((string) $option, $value) || throw new InvalidArgumentException("$namespace has the wrong kind of value for $option.");
-        }
-
-        foreach (is_array($shape['classes'] ?? null) ? $shape['classes'] : [] as $class => $its) {
-            self::checked("$namespace\\$class", $its);
-        }
-
-        /** @var Shape $shape */
-        return $shape;
-    }
-
-    private static function isValid(string $option, mixed $value): bool
-    {
-        if (in_array($option, self::flags, true)) {
-            return is_bool($value);
-        }
-
-        if ($option === 'kind') {
-            return in_array($value, self::kinds, true);
-        }
-
-        if ($option === 'onlyHere') {
-            return self::isListOfNames($value) && array_diff($value, ['kind', 'suffix', 'extends', 'implements']) === [];
-        }
-
-        if (in_array($option, self::names, true)) {
-            return is_string($value);
-        }
-
-        if ($option === 'extends') {
-            return is_string($value) || $value === false || $value === null;
-        }
-
-        if (in_array($option, self::lists, true)) {
-            return self::isListOfNames($value);
-        }
-
-        if (! is_array($value)) {
-            return false;
-        }
-
-        if ($option === 'parameters') {
-            $inject = $value['inject'] ?? [];
-
-            return array_diff(array_keys($value), ['inject', 'order']) === []
-                && is_array($inject) && array_all($inject, fn (mixed $attribute, int|string $namespace): bool => is_string($namespace) && is_string($attribute))
-                && self::isListOfNames($value['order'] ?? []);
-        }
-
-        // A class for every option, or the classes for one.
-        return $option !== 'except' || array_all($value, fn (mixed $names, int|string $of): bool => is_int($of)
-            ? is_string($names)
-            : in_array($of, self::options, true) && (is_string($names) || self::isListOfNames($names)));
-    }
-
-    /** @phpstan-assert-if-true list<string> $value */
-    private static function isListOfNames(mixed $value): bool
-    {
-        return is_array($value) && array_is_list($value) && array_all($value, fn (mixed $name): bool => is_string($name));
-    }
-
-    /**
      * The namespaces on disk that a pattern stands for, with `$1` in its options as what the first `*` stood for.
      * A pattern without `*` stands for itself, whether or not it is there.
      *
-     * @return array<string, Shape>
+     * @return array<string, Options>
      */
     public function matching(string $pattern): array
     {
@@ -261,7 +110,7 @@ final readonly class Shapes
                 $replace['$'.($index + 1)] = $name;
             }
 
-            $matching[$namespace] = self::checked($namespace, self::fill($this->shapes[$pattern], $replace));
+            $matching[$namespace] = Shape::checked($namespace, Shape::fill($this->shapes[$pattern], $replace));
         }
 
         return $matching;
@@ -291,10 +140,10 @@ final readonly class Shapes
         return array_values(array_filter($this->classes, fn (string $class): bool => str_starts_with($class, "$namespace\\")));
     }
 
-    /** @return Shape what `classes` asks of one class */
+    /** @return Options what `classes` asks of one class */
     public function shapeOf(string $namespace, string $class): array
     {
-        return self::checked("$namespace\\$class", $this->all[$namespace]['classes'][$class] ?? []);
+        return Shape::checked("$namespace\\$class", $this->all[$namespace]['classes'][$class] ?? []);
     }
 
     /** The deepest namespace with a shape that covers the class. */
@@ -317,55 +166,57 @@ final readonly class Shapes
     /**
      * Several patterns may stand for one namespace. The most specific wins, option by option.
      *
-     * @return array<string, Shape>
+     * @return array<string, Options>
+     *
+     * @throws InvalidArgumentException when only the order says which of two wins
      */
     private function resolve(): array
     {
+        $rank = fn (string $pattern): array => [substr_count($pattern, '\\'), ! str_contains($pattern, '*')];
         $patterns = array_keys($this->shapes);
-        usort($patterns, fn (string $first, string $second): int => [substr_count($first, '\\'), ! str_contains($first, '*')] <=> [substr_count($second, '\\'), ! str_contains($second, '*')]);
+        usort($patterns, fn (string $first, string $second): int => $rank($first) <=> $rank($second));
         $all = [];
+        $holders = [];
+        $ties = [];
 
         foreach ($patterns as $pattern) {
             foreach ($this->matching($pattern) as $namespace => $shape) {
                 $everywhere = array_filter($shape['except'] ?? [], is_int(...), ARRAY_FILTER_USE_KEY);
                 $except = $all[$namespace]['except'] ?? [];
 
-                foreach (array_diff(array_keys($shape), ['except']) as $option) {
+                foreach (array_diff_key($shape, ['except' => true]) as $option => $value) {
                     $except[$option] = [...$everywhere, ...(array) ($shape['except'][$option] ?? [])];
+                    $holds = [$value, $except[$option]];
+                    [$other, $held] = $holders[$namespace][$option] ?? [null, null];
+
+                    if ($other === null || $rank($other) !== $rank($pattern)) {
+                        // What is more specific settles a tie of those above it.
+                        unset($ties["$namespace $option"]);
+                    } elseif (! PluginSet::agree($held, $holds)) {
+                        $ties["$namespace $option"] = "{$this->nameOf($other)} and {$this->nameOf($pattern)} are as specific, and differ for $namespace on $option or its `except`. Give $namespace a shape of its own with $option, or make them agree.";
+                    }
+
+                    $holders[$namespace][$option] = [$pattern, $holds];
                 }
 
-                $all[$namespace] = self::checked($namespace, [...$all[$namespace] ?? [], ...$shape, 'except' => array_filter($except)]);
+                $all[$namespace] = Shape::checked($namespace, [...$all[$namespace] ?? [], ...$shape, 'except' => array_filter($except)]);
             }
         }
+
+        $ties === [] || throw new InvalidArgumentException(implode("\n", $ties));
 
         return $all;
     }
 
-    /** @param  Shape  $shape */
+    /** A pattern as it was given, with its `<Name>`s. */
+    private function nameOf(string $pattern): string
+    {
+        return array_combine(array_keys($this->shapes), array_keys($this->written))[$pattern];
+    }
+
+    /** @param  Options  $shape */
     private function isExempt(array $shape, string $option, string $class): bool
     {
         return array_any((array) ($shape['except'][$option] ?? []), fn (string $name): bool => $class === $name || str_starts_with($class, "$name\\"));
-    }
-
-    /**
-     * @param  array<array-key, mixed>  $values
-     * @param  array<string, string>  $replace
-     * @return array<array-key, mixed>
-     */
-    private static function fill(array $values, array $replace): array
-    {
-        $filled = [];
-
-        foreach ($values as $key => $value) {
-            if (is_string($value)) {
-                $value = strtr($value, $replace);
-            } elseif (is_array($value)) {
-                $value = self::fill($value, $replace);
-            }
-
-            $filled[is_string($key) ? strtr($key, $replace) : $key] = $value;
-        }
-
-        return $filled;
     }
 }

@@ -122,6 +122,23 @@ return new Architecture(
 
 It refuses a folder, class, path or rule that is not there, and an option of a shape that it does not know.
 
+### Shapes
+
+Each entry of `shapes` says what the classes of a folder are held to. Of several that cover a class, the most specific wins, option by option.
+Two that are as specific, stand for the same folder and differ are refused, as only their order would settle it.
+
+A plugin can bring one too, as a `Shape`:
+
+```php
+new Shape(Layer::rules, ['readonly' => true])
+```
+
+- Two for one folder become one that has the options of both. Two values for one option are refused. In `parameters`, that is asked of `inject` and `order` apart
+- `<System>` and `<Region>` stand for the same segment, so the names do not have to agree
+- Only `shapes` may loosen. A `Shape` of a plugin with `except`, `fix`, `coversBelow` or `withoutClass` is refused
+- `optional` lets a folder be missing, when all that have a shape for it say so
+- A tool that holds classes to shapes has `Shape::class` in `reads()`. Without one, shapes are refused, as nothing would check them. It takes them from `$Architecture->Shapes`, where they are settled
+
 ### Plugins
 
 Everything in `plugins` is registered the same way, and in any order:
