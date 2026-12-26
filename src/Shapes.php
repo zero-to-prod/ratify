@@ -140,6 +140,22 @@ final readonly class Shapes
         return new ShapeRules($this)->rules();
     }
 
+    /** @return list<Coverage> one for each written shape, with its coversBelow, optional and classes; none when not `complete` */
+    public function coverage(): array
+    {
+        if (! $this->complete) {
+            return [];
+        }
+
+        return array_map(function (string $folder, string $pattern): Coverage {
+            // What is written out takes from the patterns that stand for it what it does not say.
+            /** @var Options $shape */
+            $shape = str_contains($pattern, '*') ? $this->written[$folder] : $this->all[$pattern];
+
+            return new Coverage($folder, $shape['coversBelow'] ?? true, $shape['optional'] ?? false, array_map(strval(...), array_keys($shape['classes'] ?? [])));
+        }, array_keys($this->written), array_keys($this->shapes));
+    }
+
     /** @return list<string> */
     public function below(string $namespace): array
     {
