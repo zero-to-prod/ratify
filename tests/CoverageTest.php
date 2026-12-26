@@ -58,7 +58,7 @@ it('counts a file that declares nothing', function () {
     expect(Coverage::faults([new Coverage('Acme\One')], ['Acme\One\_register']))->toBeEmpty();
 });
 
-it('reports what the tests of each shape would', function () {
+it('reports what is not accounted for, of any definition that it takes', function () {
     $folders = [
         'Acme', 'Acme\Actions', 'Acme\Rules', 'Acme\Sources', 'Acme\Integrations', 'Acme\Integrations\<System>', 'Acme\Integrations\Google',
         'Acme\Integrations\<System>\Read', 'Acme\Integrations\Google\Read', 'Acme\<Kind>\Google', 'Acme\Sources\<System>',
@@ -85,41 +85,11 @@ it('reports what the tests of each shape would', function () {
             continue;
         }
 
-        $expected = [];
+        // As the tests that link had for each shape reported, when Shapes still answered for them.
+        $expected = precedence()['faults'][$taken++];
 
-        foreach ($Shapes->classes as $class) {
-            $folder = substr($class, 0, (int) strrpos($class, '\\'));
-
-            if (! array_any($Shapes->all, fn (array $shape, string $above): bool => $folder === $above || (($shape['coversBelow'] ?? true) && str_starts_with($folder, "$above\\")))) {
-                $expected[] = "$class is in no folder that is accounted for.";
-            }
-        }
-
-        foreach ($Shapes->shapes as $pattern => $shape) {
-            if (str_contains($pattern, '*') && ! ($shape['optional'] ?? false) && $Shapes->matching($pattern) === []) {
-                $expected[] = array_combine(array_keys($Shapes->shapes), array_keys($Shapes->written))[$pattern].' finds no folder.';
-            }
-        }
-
-        foreach ($Shapes->all as $namespace => $shape) {
-            if (! ($shape['optional'] ?? false) && $Shapes->below($namespace) === []) {
-                $expected[] = "$namespace has no files.";
-            }
-
-            foreach (array_keys($shape['classes'] ?? []) as $name) {
-                // A folder that is not there has its own fault.
-                if ($Shapes->below($namespace) !== [] && ! in_array("$namespace\\$name", $Shapes->classes, true)) {
-                    $expected[] = "$namespace\\$name is not there.";
-                }
-            }
-        }
-
-        $expected = array_values(array_unique($expected));
-        sort($expected, SORT_STRING);
-        $taken++;
-
-        expect([$shapes, faultsOf($Shapes)])->toBe([$shapes, $expected]);
+        expect([$shapes, md5((string) json_encode(faultsOf($Shapes)))])->toBe([$shapes, $expected]);
     }
 
-    expect($taken)->toBeGreaterThan(300);
+    expect($taken)->toBe(count(precedence()['faults']));
 });

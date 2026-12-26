@@ -5,10 +5,12 @@ namespace Tests\Fixtures;
 use Zerotoprod\Ratify\Adapter;
 use Zerotoprod\Ratify\Architecture;
 use Zerotoprod\Ratify\Coverage;
-use Zerotoprod\Ratify\EnforcesShapes;
 use Zerotoprod\Ratify\Expectation;
 use Zerotoprod\Ratify\Expectations\HasSuffix;
 use Zerotoprod\Ratify\Expectations\IsFinal;
+use Zerotoprod\Ratify\Expectations\MayUse;
+use Zerotoprod\Ratify\Expectations\ParametersInjected;
+use Zerotoprod\Ratify\Expectations\ParametersOrdered;
 use Zerotoprod\Ratify\MustAgree;
 use Zerotoprod\Ratify\OwnsRules;
 use Zerotoprod\Ratify\Rule;
@@ -16,7 +18,7 @@ use Zerotoprod\Ratify\Shape;
 use Zerotoprod\Ratify\Tool;
 
 /** A tool that holds classes to shapes, and has rules that can be off. */
-final readonly class Checker implements Adapter, EnforcesShapes, OwnsRules
+final readonly class Checker implements Adapter, OwnsRules
 {
     use MustAgree;
 
@@ -49,7 +51,8 @@ final readonly class Checker implements Adapter, EnforcesShapes, OwnsRules
 
     public function supports(Rule $Rule, Expectation $Expectation): bool
     {
-        return $Expectation instanceof IsFinal || $Expectation instanceof HasSuffix;
+        return $Expectation instanceof IsFinal || $Expectation instanceof HasSuffix || $Expectation instanceof MayUse
+            || $Expectation instanceof ParametersInjected || $Expectation instanceof ParametersOrdered;
     }
 
     public function exclusions(): array
@@ -60,16 +63,6 @@ final readonly class Checker implements Adapter, EnforcesShapes, OwnsRules
     public function owns(string $rule, Architecture $Architecture): bool
     {
         return isset(self::rules($Architecture)[$rule]);
-    }
-
-    public function checks(): array
-    {
-        return ['final', 'suffix', 'mayUse'];
-    }
-
-    public function fixes(): array
-    {
-        return [];
     }
 
     /** @return array<string, array<string, mixed>> */

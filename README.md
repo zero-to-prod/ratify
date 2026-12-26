@@ -137,7 +137,8 @@ new Shape(Layer::rules, ['readonly' => true])
 - `<System>` and `<Region>` stand for the same segment, so the names do not have to agree
 - Only `shapes` may loosen. A `Shape` of a plugin with `except`, `fix`, `coversBelow` or `withoutClass` is refused
 - `optional` lets a folder be missing, when all that have a shape for it say so
-- A tool that holds classes to shapes has `Shape::class` in `reads()`. Without one, shapes are refused, as nothing would check them. It takes them from `$Architecture->Shapes`, where they are settled
+- A tool that checks them is an `Adapter` with `Shape::class` in `reads()`. It takes them as rules, from `$Architecture->allRules()` or `resolution()`, where what wins is settled
+- What no adapter supports is refused, as an option that nothing checks would do nothing
 
 ### Plugins
 
@@ -179,9 +180,8 @@ What else a tool can do is an interface of its own:
 
 | Interface | For a tool |
 |---|---|
-| `Adapter` | That checks the rules of `rules:`. A rule that none supports is refused |
+| `Adapter` | That checks rules, those of `shapes` and of `rules:`. A rule that none supports is refused |
 | `OwnsRules` | Whose rules an exemption may name. `Architecture::exempt()` gives it the paths that each is off in |
-| `EnforcesShapes` | That holds classes to the shapes. `Architecture::unchecked()` lists the options that no tool checks |
 | `WritesFiles` | That cannot read PHP. `Architecture::files()` has what to write for it |
 
 The configuration file of the tool loads the definition and asks for the tool:
@@ -190,6 +190,18 @@ The configuration file of the tool loads the definition and asks for the tool:
 $Architecture = Architecture::load(__DIR__.'/architecture.php');
 $Checker = $Architecture->plugin(Checker::class);
 ```
+
+### Upgrading from 1.x
+
+`shapes:` and the JSON are as they were. What changes is how a tool learns what to check:
+
+| Gone | Instead |
+|---|---|
+| `EnforcesShapes` | `Adapter`, whose `supports()` is asked of each rule, those of `shapes` too |
+| `Architecture::unchecked()` | The definition is refused when no adapter supports what a shape asks |
+| `Shapes::held()`, `below()`, `shapeOf()`, `nearest()`, `all` | `Architecture::allRules()` and `resolution()` |
+| `Shapes::matching()` | `Shapes::classes`, the class that each file is named for |
+| `Shapes::load()` | `Architecture::load()->Shapes`, or `new Shapes(...)` |
 
 ### Comparing two definitions
 

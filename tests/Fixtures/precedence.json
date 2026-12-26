@@ -1,0 +1,2298 @@
+{
+ "cases": {
+  "dataset \"a deeper override\"": {
+   "Acme\\Actions\\Deep\\CanOpen": {
+    "suffix": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasSuffix\",\"suffix\":\"Open\"},true]"
+    ]
+   },
+   "Acme\\Actions\\SendAction": {
+    "suffix": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasSuffix\",\"suffix\":\"Action\"},true]"
+    ]
+   }
+  },
+  "dataset \"a deeper false\"": {
+   "Acme\\Actions\\Deep\\CanOpen": {
+    "extends": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\ExtendsNothing\"},true]"
+    ],
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ],
+    "traits": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\UsesTraits\",\"classes\":[\"A\"]},true]"
+    ]
+   },
+   "Acme\\Actions\\SendAction": {
+    "extends": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\ExtendsNothing\"},true]"
+    ],
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ],
+    "traits": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\UsesTraits\",\"classes\":[\"A\"]},true]"
+    ]
+   },
+   "Acme\\Integrations\\Google\\GoogleClient": {
+    "extends": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\ExtendsNothing\"},true]"
+    ],
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ],
+    "traits": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\UsesTraits\",\"classes\":[\"A\"]},true]"
+    ]
+   },
+   "Acme\\Integrations\\Google\\Read\\ListCall": {
+    "extends": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\ExtendsNothing\"},true]"
+    ],
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ],
+    "traits": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\UsesTraits\",\"classes\":[\"A\"]},true]"
+    ]
+   },
+   "Acme\\Integrations\\Google\\Read\\Old\\OldCall": {
+    "extends": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\ExtendsNothing\"},true]"
+    ],
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ],
+    "traits": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\UsesTraits\",\"classes\":[\"A\"]},true]"
+    ]
+   },
+   "Acme\\Integrations\\Mail\\Read\\FetchCall": {
+    "extends": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\ExtendsNothing\"},true]"
+    ],
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ],
+    "traits": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\UsesTraits\",\"classes\":[\"A\"]},true]"
+    ]
+   }
+  },
+  "dataset \"except, everywhere and by option\"": {
+   "Acme\\Rules\\MinimumRule": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ],
+    "readonly": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsReadonly\"},true]"
+    ]
+   },
+   "Acme\\Rules\\OpenRule": {
+    "readonly": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsReadonly\"},true]"
+    ]
+   }
+  },
+  "dataset \"a deeper one with exceptions\"": {
+   "Acme\\Actions\\Deep\\CanOpen": {
+    "suffix": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasSuffix\",\"suffix\":\"Thing\"},true]"
+    ]
+   },
+   "Acme\\Actions\\SendAction": {
+    "suffix": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasSuffix\",\"suffix\":\"Thing\"},true]"
+    ]
+   },
+   "Acme\\Integrations\\Google\\GoogleClient": {
+    "suffix": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasSuffix\",\"suffix\":\"Thing\"},true]"
+    ]
+   },
+   "Acme\\Integrations\\Google\\Read\\ListCall": {
+    "suffix": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasSuffix\",\"suffix\":\"Thing\"},true]"
+    ]
+   },
+   "Acme\\Integrations\\Google\\Read\\Old\\OldCall": {
+    "suffix": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasSuffix\",\"suffix\":\"Thing\"},true]"
+    ]
+   },
+   "Acme\\Integrations\\Mail\\Read\\FetchCall": {
+    "suffix": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasSuffix\",\"suffix\":\"Thing\"},true]"
+    ]
+   },
+   "Acme\\Rules\\MinimumRule": {
+    "suffix": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasSuffix\",\"suffix\":\"Rule\"},true]"
+    ]
+   },
+   "Acme\\Rules\\OpenRule": {
+    "suffix": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasSuffix\",\"suffix\":\"Thing\"},true]"
+    ]
+   }
+  },
+  "dataset \"a name in mayUse\"": {
+   "Acme\\Integrations\\Google\\GoogleClient": {
+    "mayUse": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayUse\",\"names\":[\"Acme\\\\Integrations\\\\Google\",\"Acme\\\\Integrations\\\\Google\\\\GoogleClient\"]},true]"
+    ]
+   },
+   "Acme\\Integrations\\Google\\Read\\ListCall": {
+    "mayUse": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayUse\",\"names\":[\"Acme\\\\Integrations\\\\Google\\\\Read\"]},true]"
+    ]
+   },
+   "Acme\\Integrations\\Google\\Read\\Old\\OldCall": {
+    "mayUse": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayUse\",\"names\":[\"Acme\\\\Integrations\\\\Google\\\\Read\"]},true]"
+    ]
+   },
+   "Acme\\Integrations\\Mail\\MailClient": {
+    "mayUse": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayUse\",\"names\":[\"Acme\\\\Integrations\\\\Mail\",\"Acme\\\\Integrations\\\\Mail\\\\MailClient\"]},true]"
+    ]
+   },
+   "Acme\\Integrations\\Mail\\Read\\FetchCall": {
+    "mayUse": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayUse\",\"names\":[\"Acme\\\\Integrations\\\\Mail\\\\Read\"]},true]"
+    ]
+   }
+  },
+  "dataset \"a class with a name\"": {
+   "Acme\\Integrations\\Google\\GoogleClient": {
+    "classes.final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ]
+   }
+  },
+  "dataset \"classes\"": {
+   "Acme\\Rules\\OpenRule": {
+    "classes.mayNotUse": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayNotUse\",\"names\":[\"dd\"]},true]"
+    ],
+    "classes.readonly": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsReadonly\"},true]"
+    ]
+   }
+  },
+  "dataset \"onlyHere\"": {
+   "Acme\\Actions\\Deep\\CanOpen": {
+    "kind": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsKind\",\"kind\":\"string enum\"},true]"
+    ],
+    "onlyHere.implements": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayNotImplement\",\"value\":\"I\"},true]"
+    ],
+    "onlyHere.suffix": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayNotHaveSuffix\",\"value\":\"Rule\"},true]"
+    ]
+   },
+   "Acme\\Actions\\SendAction": {
+    "kind": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsKind\",\"kind\":\"string enum\"},true]"
+    ],
+    "onlyHere.implements": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayNotImplement\",\"value\":\"I\"},true]"
+    ],
+    "onlyHere.suffix": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayNotHaveSuffix\",\"value\":\"Rule\"},true]"
+    ]
+   },
+   "Acme\\Actions\\State": {
+    "kind": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsKind\",\"kind\":\"string enum\"},true]"
+    ],
+    "onlyHere.implements": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayNotImplement\",\"value\":\"I\"},true]"
+    ],
+    "onlyHere.suffix": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayNotHaveSuffix\",\"value\":\"Rule\"},true]"
+    ]
+   },
+   "Acme\\Integrations\\Google\\GoogleClient": {
+    "extends": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\ExtendsNothing\"},true]"
+    ],
+    "onlyHere.implements": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayNotImplement\",\"value\":\"I\"},true]"
+    ],
+    "onlyHere.kind": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayNotBeKind\",\"value\":\"enum\"},true]"
+    ],
+    "suffix": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasSuffix\",\"suffix\":\"Rule\"},true]"
+    ]
+   },
+   "Acme\\Integrations\\Google\\Read\\ListCall": {
+    "extends": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\ExtendsNothing\"},true]"
+    ],
+    "onlyHere.implements": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayNotImplement\",\"value\":\"I\"},true]"
+    ],
+    "onlyHere.kind": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayNotBeKind\",\"value\":\"enum\"},true]"
+    ],
+    "suffix": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasSuffix\",\"suffix\":\"Rule\"},true]"
+    ]
+   },
+   "Acme\\Integrations\\Google\\Read\\Old\\OldCall": {
+    "extends": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\ExtendsNothing\"},true]"
+    ],
+    "onlyHere.implements": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayNotImplement\",\"value\":\"I\"},true]"
+    ],
+    "onlyHere.kind": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayNotBeKind\",\"value\":\"enum\"},true]"
+    ],
+    "suffix": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasSuffix\",\"suffix\":\"Rule\"},true]"
+    ]
+   },
+   "Acme\\Integrations\\Mail\\MailClient": {
+    "onlyHere.implements": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayNotImplement\",\"value\":\"I\"},true]"
+    ],
+    "onlyHere.kind": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayNotBeKind\",\"value\":\"enum\"},true]"
+    ]
+   },
+   "Acme\\Integrations\\Mail\\Read\\FetchCall": {
+    "extends": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\ExtendsNothing\"},true]"
+    ],
+    "onlyHere.implements": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayNotImplement\",\"value\":\"I\"},true]"
+    ],
+    "onlyHere.kind": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayNotBeKind\",\"value\":\"enum\"},true]"
+    ],
+    "suffix": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasSuffix\",\"suffix\":\"Rule\"},true]"
+    ]
+   },
+   "Acme\\Rules\\Deep\\DeepRule": {
+    "onlyHere.implements": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayNotImplement\",\"value\":\"I\"},true]"
+    ],
+    "onlyHere.kind": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayNotBeKind\",\"value\":\"enum\"},true]"
+    ]
+   },
+   "Acme\\Rules\\MinimumRule": {
+    "onlyHere.implements": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayNotImplement\",\"value\":\"I\"},true]"
+    ],
+    "onlyHere.kind": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayNotBeKind\",\"value\":\"enum\"},true]"
+    ],
+    "suffix": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasSuffix\",\"suffix\":\"Rule\"},true]"
+    ]
+   },
+   "Acme\\Rules\\OpenRule": {
+    "onlyHere.implements": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayNotImplement\",\"value\":\"I\"},true]"
+    ],
+    "onlyHere.kind": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayNotBeKind\",\"value\":\"enum\"},true]"
+    ],
+    "suffix": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasSuffix\",\"suffix\":\"Rule\"},true]"
+    ]
+   }
+  },
+  "dataset \"a folder written out that says not to fix, over a name\"": {
+   "Acme\\Integrations\\Google\\GoogleClient": {
+    "classes.readonly": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsReadonly\"},false]"
+    ],
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},false]"
+    ]
+   },
+   "Acme\\Integrations\\Google\\Read\\ListCall": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},false]"
+    ]
+   },
+   "Acme\\Integrations\\Google\\Read\\Old\\OldCall": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},false]"
+    ]
+   },
+   "Acme\\Integrations\\Mail\\Read\\FetchCall": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ]
+   }
+  },
+  "dataset \"a name that says not to fix, under a folder written out\"": {
+   "Acme\\Integrations\\Google\\GoogleClient": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},false]"
+    ]
+   },
+   "Acme\\Integrations\\Google\\Read\\ListCall": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},false]"
+    ]
+   },
+   "Acme\\Integrations\\Google\\Read\\Old\\OldCall": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},false]"
+    ]
+   }
+  },
+  "dataset \"a folder written out that says to fix, over a name\"": {
+   "Acme\\Integrations\\Google\\GoogleClient": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ]
+   },
+   "Acme\\Integrations\\Google\\Read\\ListCall": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ]
+   },
+   "Acme\\Integrations\\Google\\Read\\Old\\OldCall": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ]
+   },
+   "Acme\\Integrations\\Mail\\Read\\FetchCall": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},false]"
+    ]
+   }
+  },
+  "dataset \"the same below, where a name says not to fix\"": {
+   "Acme\\Actions\\Deep\\CanOpen": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ]
+   },
+   "Acme\\Actions\\SendAction": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ]
+   },
+   "Acme\\Integrations\\Google\\GoogleClient": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},false]"
+    ]
+   },
+   "Acme\\Integrations\\Google\\Read\\ListCall": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},false]"
+    ]
+   },
+   "Acme\\Integrations\\Google\\Read\\Old\\OldCall": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},false]"
+    ]
+   },
+   "Acme\\Integrations\\Mail\\Read\\FetchCall": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ]
+   },
+   "Acme\\Rules\\MinimumRule": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ]
+   },
+   "Acme\\Rules\\OpenRule": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ]
+   }
+  },
+  "dataset \"fix false\"": {
+   "Acme\\Actions\\Deep\\CanOpen": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ]
+   },
+   "Acme\\Actions\\SendAction": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ]
+   },
+   "Acme\\Integrations\\Google\\GoogleClient": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ]
+   },
+   "Acme\\Integrations\\Google\\Read\\ListCall": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ]
+   },
+   "Acme\\Integrations\\Google\\Read\\Old\\OldCall": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ]
+   },
+   "Acme\\Integrations\\Mail\\Read\\FetchCall": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ]
+   },
+   "Acme\\Rules\\MinimumRule": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},false]"
+    ]
+   },
+   "Acme\\Rules\\OpenRule": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},false]"
+    ]
+   }
+  },
+  "dataset \"a folder that replaces a name, with other exceptions\"": {
+   "Acme\\Integrations\\Google\\GoogleClient": {
+    "classes.invokable": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsInvokable\"},true]"
+    ]
+   },
+   "Acme\\Integrations\\Google\\Read\\ListCall": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ]
+   },
+   "Acme\\Integrations\\Google\\Read\\Old\\OldCall": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ]
+   }
+  },
+  "dataset \"a deeper name in exceptions\"": {
+   "Acme\\Actions\\Deep\\CanOpen": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ]
+   },
+   "Acme\\Actions\\SendAction": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ]
+   },
+   "Acme\\Integrations\\Google\\GoogleClient": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ]
+   },
+   "Acme\\Integrations\\Google\\Read\\Old\\OldCall": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ]
+   },
+   "Acme\\Rules\\MinimumRule": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ]
+   },
+   "Acme\\Rules\\OpenRule": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ]
+   }
+  },
+  "dataset \"the most specific pattern\"": {
+   "Acme\\Integrations\\Google\\GoogleClient": {
+    "readonly": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsReadonly\"},true]"
+    ]
+   },
+   "Acme\\Integrations\\Google\\Read\\ListCall": {
+    "readonly": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsReadonly\"},true]"
+    ]
+   },
+   "Acme\\Integrations\\Google\\Read\\Old\\OldCall": {
+    "readonly": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsReadonly\"},true]"
+    ]
+   },
+   "Acme\\Integrations\\Mail\\Read\\FetchCall": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ],
+    "readonly": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsReadonly\"},true]"
+    ]
+   }
+  },
+  "dataset \"two that agree\"": {
+   "Acme\\Integrations\\Google\\Read\\ListCall": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ],
+    "readonly": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsReadonly\"},true]"
+    ]
+   },
+   "Acme\\Integrations\\Google\\Read\\Old\\OldCall": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ],
+    "readonly": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsReadonly\"},true]"
+    ]
+   },
+   "Acme\\Integrations\\Mail\\Read\\FetchCall": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ]
+   }
+  },
+  "dataset \"a tie that is settled\"": {
+   "Acme\\Integrations\\Google\\Read\\ListCall": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ]
+   },
+   "Acme\\Integrations\\Google\\Read\\Old\\OldCall": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ]
+   },
+   "Acme\\Integrations\\Mail\\Read\\FetchCall": {
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ]
+   }
+  },
+  "dataset \"every option\"": {
+   "Acme\\Actions\\Deep\\CanOpen": {
+    "attributes": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasAttributes\",\"classes\":[\"A\"]},true]"
+    ],
+    "constructor": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasNoConstructor\"},true]"
+    ],
+    "extends": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\Extending\",\"class\":\"P\"},true]"
+    ],
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ],
+    "implements": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\Implementing\",\"class\":\"I\"},true]"
+    ],
+    "invokable": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsInvokable\"},true]"
+    ],
+    "kind": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsKind\",\"kind\":\"class\"},true]"
+    ],
+    "mayNotUse": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayNotUse\",\"names\":[\"x\"]},true]"
+    ],
+    "mayUse": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayUse\",\"names\":[\"Acme\"]},true]"
+    ],
+    "methods": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasMethods\",\"methods\":[\"m\"]},true]"
+    ],
+    "parameters.inject": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\ParametersInjected\",\"inject\":{\"Acme\\\\Rules\":\"A\"}},true]"
+    ],
+    "parameters.order": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\ParametersOrdered\",\"attributes\":[\"B\"]},true]"
+    ],
+    "publicMethods": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\NoPublicMethodsBesides\",\"methods\":[]},true]"
+    ],
+    "readonly": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsReadonly\"},true]"
+    ],
+    "returns": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\Returns\",\"type\":\"R\"},true]"
+    ],
+    "suffix": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasSuffix\",\"suffix\":\"S\"},true]"
+    ],
+    "traits": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\UsesTraits\",\"classes\":[\"T\"]},true]"
+    ],
+    "usedOnlyBy": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\UsedOnlyBy\",\"names\":[]},true]"
+    ],
+    "withoutAttributes": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\LacksAttributes\",\"classes\":[\"B\"]},true]"
+    ],
+    "withoutSuffix": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\LacksSuffix\",\"suffix\":\"W\"},true]"
+    ]
+   },
+   "Acme\\Actions\\SendAction": {
+    "attributes": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasAttributes\",\"classes\":[\"A\"]},true]"
+    ],
+    "constructor": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasNoConstructor\"},true]"
+    ],
+    "extends": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\Extending\",\"class\":\"P\"},true]"
+    ],
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ],
+    "implements": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\Implementing\",\"class\":\"I\"},true]"
+    ],
+    "invokable": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsInvokable\"},true]"
+    ],
+    "kind": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsKind\",\"kind\":\"class\"},true]"
+    ],
+    "mayNotUse": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayNotUse\",\"names\":[\"x\"]},true]"
+    ],
+    "mayUse": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayUse\",\"names\":[\"Acme\"]},true]"
+    ],
+    "methods": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasMethods\",\"methods\":[\"m\"]},true]"
+    ],
+    "parameters.inject": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\ParametersInjected\",\"inject\":{\"Acme\\\\Rules\":\"A\"}},true]"
+    ],
+    "parameters.order": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\ParametersOrdered\",\"attributes\":[\"B\"]},true]"
+    ],
+    "publicMethods": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\NoPublicMethodsBesides\",\"methods\":[]},true]"
+    ],
+    "readonly": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsReadonly\"},true]"
+    ],
+    "returns": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\Returns\",\"type\":\"R\"},true]"
+    ],
+    "suffix": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasSuffix\",\"suffix\":\"S\"},true]"
+    ],
+    "traits": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\UsesTraits\",\"classes\":[\"T\"]},true]"
+    ],
+    "usedOnlyBy": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\UsedOnlyBy\",\"names\":[]},true]"
+    ],
+    "withoutAttributes": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\LacksAttributes\",\"classes\":[\"B\"]},true]"
+    ],
+    "withoutSuffix": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\LacksSuffix\",\"suffix\":\"W\"},true]"
+    ]
+   },
+   "Acme\\Actions\\State": {
+    "kind": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsKind\",\"kind\":\"class\"},true]"
+    ],
+    "mayNotUse": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayNotUse\",\"names\":[\"x\"]},true]"
+    ],
+    "mayUse": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayUse\",\"names\":[\"Acme\"]},true]"
+    ],
+    "usedOnlyBy": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\UsedOnlyBy\",\"names\":[]},true]"
+    ]
+   },
+   "Acme\\Integrations\\Google\\GoogleClient": {
+    "attributes": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasAttributes\",\"classes\":[\"A\"]},true]"
+    ],
+    "constructor": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasNoConstructor\"},true]"
+    ],
+    "extends": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\Extending\",\"class\":\"P\"},true]"
+    ],
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ],
+    "implements": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\Implementing\",\"class\":\"I\"},true]"
+    ],
+    "invokable": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsInvokable\"},true]"
+    ],
+    "kind": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsKind\",\"kind\":\"class\"},true]"
+    ],
+    "mayNotUse": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayNotUse\",\"names\":[\"x\"]},true]"
+    ],
+    "mayUse": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayUse\",\"names\":[\"Acme\"]},true]"
+    ],
+    "methods": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasMethods\",\"methods\":[\"m\"]},true]"
+    ],
+    "parameters.inject": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\ParametersInjected\",\"inject\":{\"Acme\\\\Rules\":\"A\"}},true]"
+    ],
+    "parameters.order": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\ParametersOrdered\",\"attributes\":[\"B\"]},true]"
+    ],
+    "publicMethods": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\NoPublicMethodsBesides\",\"methods\":[]},true]"
+    ],
+    "readonly": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsReadonly\"},true]"
+    ],
+    "returns": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\Returns\",\"type\":\"R\"},true]"
+    ],
+    "suffix": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasSuffix\",\"suffix\":\"S\"},true]"
+    ],
+    "traits": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\UsesTraits\",\"classes\":[\"T\"]},true]"
+    ],
+    "usedOnlyBy": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\UsedOnlyBy\",\"names\":[]},true]"
+    ],
+    "withoutAttributes": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\LacksAttributes\",\"classes\":[\"B\"]},true]"
+    ],
+    "withoutSuffix": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\LacksSuffix\",\"suffix\":\"W\"},true]"
+    ]
+   },
+   "Acme\\Integrations\\Google\\Read\\ListCall": {
+    "attributes": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasAttributes\",\"classes\":[\"A\"]},true]"
+    ],
+    "constructor": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasNoConstructor\"},true]"
+    ],
+    "extends": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\Extending\",\"class\":\"P\"},true]"
+    ],
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ],
+    "implements": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\Implementing\",\"class\":\"I\"},true]"
+    ],
+    "invokable": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsInvokable\"},true]"
+    ],
+    "kind": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsKind\",\"kind\":\"class\"},true]"
+    ],
+    "mayNotUse": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayNotUse\",\"names\":[\"x\"]},true]"
+    ],
+    "mayUse": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayUse\",\"names\":[\"Acme\"]},true]"
+    ],
+    "methods": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasMethods\",\"methods\":[\"m\"]},true]"
+    ],
+    "parameters.inject": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\ParametersInjected\",\"inject\":{\"Acme\\\\Rules\":\"A\"}},true]"
+    ],
+    "parameters.order": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\ParametersOrdered\",\"attributes\":[\"B\"]},true]"
+    ],
+    "publicMethods": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\NoPublicMethodsBesides\",\"methods\":[]},true]"
+    ],
+    "readonly": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsReadonly\"},true]"
+    ],
+    "returns": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\Returns\",\"type\":\"R\"},true]"
+    ],
+    "suffix": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasSuffix\",\"suffix\":\"S\"},true]"
+    ],
+    "traits": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\UsesTraits\",\"classes\":[\"T\"]},true]"
+    ],
+    "usedOnlyBy": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\UsedOnlyBy\",\"names\":[]},true]"
+    ],
+    "withoutAttributes": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\LacksAttributes\",\"classes\":[\"B\"]},true]"
+    ],
+    "withoutSuffix": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\LacksSuffix\",\"suffix\":\"W\"},true]"
+    ]
+   },
+   "Acme\\Integrations\\Google\\Read\\Old\\OldCall": {
+    "attributes": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasAttributes\",\"classes\":[\"A\"]},true]"
+    ],
+    "constructor": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasNoConstructor\"},true]"
+    ],
+    "extends": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\Extending\",\"class\":\"P\"},true]"
+    ],
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ],
+    "implements": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\Implementing\",\"class\":\"I\"},true]"
+    ],
+    "invokable": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsInvokable\"},true]"
+    ],
+    "kind": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsKind\",\"kind\":\"class\"},true]"
+    ],
+    "mayNotUse": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayNotUse\",\"names\":[\"x\"]},true]"
+    ],
+    "mayUse": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayUse\",\"names\":[\"Acme\"]},true]"
+    ],
+    "methods": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasMethods\",\"methods\":[\"m\"]},true]"
+    ],
+    "parameters.inject": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\ParametersInjected\",\"inject\":{\"Acme\\\\Rules\":\"A\"}},true]"
+    ],
+    "parameters.order": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\ParametersOrdered\",\"attributes\":[\"B\"]},true]"
+    ],
+    "publicMethods": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\NoPublicMethodsBesides\",\"methods\":[]},true]"
+    ],
+    "readonly": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsReadonly\"},true]"
+    ],
+    "returns": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\Returns\",\"type\":\"R\"},true]"
+    ],
+    "suffix": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasSuffix\",\"suffix\":\"S\"},true]"
+    ],
+    "traits": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\UsesTraits\",\"classes\":[\"T\"]},true]"
+    ],
+    "usedOnlyBy": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\UsedOnlyBy\",\"names\":[]},true]"
+    ],
+    "withoutAttributes": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\LacksAttributes\",\"classes\":[\"B\"]},true]"
+    ],
+    "withoutSuffix": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\LacksSuffix\",\"suffix\":\"W\"},true]"
+    ]
+   },
+   "Acme\\Integrations\\Mail\\MailClient": {
+    "kind": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsKind\",\"kind\":\"class\"},true]"
+    ],
+    "mayNotUse": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayNotUse\",\"names\":[\"x\"]},true]"
+    ],
+    "mayUse": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayUse\",\"names\":[\"Acme\"]},true]"
+    ],
+    "usedOnlyBy": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\UsedOnlyBy\",\"names\":[]},true]"
+    ]
+   },
+   "Acme\\Integrations\\Mail\\Read\\FetchCall": {
+    "attributes": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasAttributes\",\"classes\":[\"A\"]},true]"
+    ],
+    "constructor": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasNoConstructor\"},true]"
+    ],
+    "extends": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\Extending\",\"class\":\"P\"},true]"
+    ],
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ],
+    "implements": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\Implementing\",\"class\":\"I\"},true]"
+    ],
+    "invokable": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsInvokable\"},true]"
+    ],
+    "kind": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsKind\",\"kind\":\"class\"},true]"
+    ],
+    "mayNotUse": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayNotUse\",\"names\":[\"x\"]},true]"
+    ],
+    "mayUse": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayUse\",\"names\":[\"Acme\"]},true]"
+    ],
+    "methods": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasMethods\",\"methods\":[\"m\"]},true]"
+    ],
+    "parameters.inject": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\ParametersInjected\",\"inject\":{\"Acme\\\\Rules\":\"A\"}},true]"
+    ],
+    "parameters.order": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\ParametersOrdered\",\"attributes\":[\"B\"]},true]"
+    ],
+    "publicMethods": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\NoPublicMethodsBesides\",\"methods\":[]},true]"
+    ],
+    "readonly": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsReadonly\"},true]"
+    ],
+    "returns": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\Returns\",\"type\":\"R\"},true]"
+    ],
+    "suffix": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasSuffix\",\"suffix\":\"S\"},true]"
+    ],
+    "traits": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\UsesTraits\",\"classes\":[\"T\"]},true]"
+    ],
+    "usedOnlyBy": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\UsedOnlyBy\",\"names\":[]},true]"
+    ],
+    "withoutAttributes": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\LacksAttributes\",\"classes\":[\"B\"]},true]"
+    ],
+    "withoutSuffix": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\LacksSuffix\",\"suffix\":\"W\"},true]"
+    ]
+   },
+   "Acme\\Rules\\Deep\\DeepRule": {
+    "kind": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsKind\",\"kind\":\"class\"},true]"
+    ],
+    "mayNotUse": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayNotUse\",\"names\":[\"x\"]},true]"
+    ],
+    "mayUse": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayUse\",\"names\":[\"Acme\"]},true]"
+    ],
+    "usedOnlyBy": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\UsedOnlyBy\",\"names\":[]},true]"
+    ]
+   },
+   "Acme\\Rules\\MinimumRule": {
+    "attributes": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasAttributes\",\"classes\":[\"A\"]},true]"
+    ],
+    "constructor": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasNoConstructor\"},true]"
+    ],
+    "extends": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\Extending\",\"class\":\"P\"},true]"
+    ],
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ],
+    "implements": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\Implementing\",\"class\":\"I\"},true]"
+    ],
+    "invokable": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsInvokable\"},true]"
+    ],
+    "kind": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsKind\",\"kind\":\"class\"},true]"
+    ],
+    "mayNotUse": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayNotUse\",\"names\":[\"x\"]},true]"
+    ],
+    "mayUse": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayUse\",\"names\":[\"Acme\"]},true]"
+    ],
+    "methods": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasMethods\",\"methods\":[\"m\"]},true]"
+    ],
+    "parameters.inject": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\ParametersInjected\",\"inject\":{\"Acme\\\\Rules\":\"A\"}},true]"
+    ],
+    "parameters.order": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\ParametersOrdered\",\"attributes\":[\"B\"]},true]"
+    ],
+    "publicMethods": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\NoPublicMethodsBesides\",\"methods\":[]},true]"
+    ],
+    "readonly": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsReadonly\"},true]"
+    ],
+    "returns": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\Returns\",\"type\":\"R\"},true]"
+    ],
+    "suffix": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasSuffix\",\"suffix\":\"S\"},true]"
+    ],
+    "traits": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\UsesTraits\",\"classes\":[\"T\"]},true]"
+    ],
+    "usedOnlyBy": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\UsedOnlyBy\",\"names\":[]},true]"
+    ],
+    "withoutAttributes": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\LacksAttributes\",\"classes\":[\"B\"]},true]"
+    ],
+    "withoutSuffix": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\LacksSuffix\",\"suffix\":\"W\"},true]"
+    ]
+   },
+   "Acme\\Rules\\OpenRule": {
+    "attributes": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasAttributes\",\"classes\":[\"A\"]},true]"
+    ],
+    "constructor": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasNoConstructor\"},true]"
+    ],
+    "extends": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\Extending\",\"class\":\"P\"},true]"
+    ],
+    "final": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal\"},true]"
+    ],
+    "implements": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\Implementing\",\"class\":\"I\"},true]"
+    ],
+    "invokable": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsInvokable\"},true]"
+    ],
+    "kind": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsKind\",\"kind\":\"class\"},true]"
+    ],
+    "mayNotUse": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayNotUse\",\"names\":[\"x\"]},true]"
+    ],
+    "mayUse": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\MayUse\",\"names\":[\"Acme\"]},true]"
+    ],
+    "methods": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasMethods\",\"methods\":[\"m\"]},true]"
+    ],
+    "parameters.inject": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\ParametersInjected\",\"inject\":{\"Acme\\\\Rules\":\"A\"}},true]"
+    ],
+    "parameters.order": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\ParametersOrdered\",\"attributes\":[\"B\"]},true]"
+    ],
+    "publicMethods": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\NoPublicMethodsBesides\",\"methods\":[]},true]"
+    ],
+    "readonly": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsReadonly\"},true]"
+    ],
+    "returns": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\Returns\",\"type\":\"R\"},true]"
+    ],
+    "suffix": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\HasSuffix\",\"suffix\":\"S\"},true]"
+    ],
+    "traits": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\UsesTraits\",\"classes\":[\"T\"]},true]"
+    ],
+    "usedOnlyBy": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\UsedOnlyBy\",\"names\":[]},true]"
+    ],
+    "withoutAttributes": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\LacksAttributes\",\"classes\":[\"B\"]},true]"
+    ],
+    "withoutSuffix": [
+     "[{\"expectation\":\"Zerotoprod\\\\Ratify\\\\Expectations\\\\LacksSuffix\",\"suffix\":\"W\"},true]"
+    ]
+   }
+  }
+ },
+ "random": [
+  "870619d2a08ef15b400b7b9b1821d062",
+  "e5b9992819a2c50e0ac86305c03e1c3c",
+  "a986a6edef164f4aa9ccf21c32bcb86f",
+  "ef5689fc135af61a860b5437d68c2993",
+  "6595d6cfdae499893dfaf30494d1cbf5",
+  "3bf87685a68a92a0b6881f8cf7a79d1e",
+  "384a01ddfa922e70db1c3f0f57e13a26",
+  "867741b3fa10bae5cfed7d23443b2d22",
+  "261faaf53fc61be1bd899252db0e2a40",
+  "d751713988987e9331980363e24189ce",
+  "dc8a14895a3cc1f82b79cca87c7808aa",
+  "d52ee6d084e4edc0402caa8a326f410d",
+  "159eb444b6afa6bfd9fdee95fcbf9d00",
+  "77b6df02c33d970617926c1892f5049b",
+  "4e88aa9ad873fc02d9acec7888b5980d",
+  "7a7d29bba3e35fa658c676308e9be815",
+  "fb28f2f37a148e3fbe8bceea619a99c4",
+  "d17b609027dcc9f76629244e78472ebb",
+  "ad727d395a8a4ba2b7edaea173be0f6b",
+  "1ee371e3514a026b3ae25dde160a235f",
+  "edfea125cb439fec54ee5ee29a210c56",
+  "6d2338cc482daff60052de068734644c",
+  "00d15feaa5e6b18e6ea29dfedda81a21",
+  "d9db9c36563402da4c4d9432c599d5ef",
+  "61ba39fc6b119041ab4d5e9623063dd9",
+  "0d72281fe73cc4d1c2cfe78201166b0c",
+  "01af22bd4cea13c63869a5eba625b0a0",
+  "098af252fc2eb53cc9946a9f5bee8f13",
+  "e48c8400ac1e9a8bee4011112834b5ab",
+  "1d25f26f757a5707a2245ada6605063e",
+  "3aa9cab148fe434ff27b1cae1b46e5d7",
+  "0dde373829550b1c2547c6b71a96570d",
+  "6f46affffe8fc78585de8cd715954c41",
+  "e236cdf708d4a6be0236dcc747d45851",
+  "5142d3d4dd0375791112ea8e3d40549b",
+  "6cdefa8f97c1d199cc8b6063e1423ba4",
+  "ba9ebda43a97c6dcc8bb187f12c7b197",
+  "f8b991543ef7c290c6adbbcf27cd2571",
+  "ada640f61ffd804d1d93cd08e4c27aab",
+  "5ffd72774ac1ee7df53abbfc5db81a6c",
+  "bb0f42bc87dd62c7d7f30c5b1c396164",
+  "5859fe7c21cabc745dea04062e49e64a",
+  "1c2f8d874cd651a2e9e9911e5c350c12",
+  "64d328d01f1164a6875fe572c3281c64",
+  "0164715b88eeb4336fbffb5b6fe78235",
+  "bd6cc62c2ec813130390a991f118f258",
+  "ab71c4fe53da8dbb523fe5dfd20fd6d4",
+  "33584cc84f9d5c3fdfbb8eb9098b5b9d",
+  "7ad8487c1357143fa4b1d1f8260fdf5c",
+  "c36cc4f1a861b3b26e4d8c908e61168d",
+  "61752cdb2a7aaca82e13f6e8f8beb4af",
+  "c157bcd557870b48a78ca5b9b4781706",
+  "06a2e8ab90086538eab97cd077d9d310",
+  "696b7044d81c637e9497f16ce9c89597",
+  "80490a0b81376c487a53493b5a81aee0",
+  "2492b2926fe595c9f2467fcff1b0038c",
+  "465400c0acd7025bec9979e7f39aed0e",
+  "cde5ddf5dae06646dc2e123572288bc4",
+  "c2c120668983d94ac1744b4d70689031",
+  "4b863e34a2b08c389364f43aa2d8d899",
+  "f2b6cb703e8fe1a68ad4b57fdcaf1283",
+  "5fc20463342359d13f5f88572daee293",
+  "121f6ad28cea7c66bd2bfae4d0fade1c",
+  "ca22ee709a3803ed93d158ab17690f40",
+  "dfe2ff79f3518ecf06f1a1210fe61485",
+  "760fa7881e48c672f63ae616e777f847",
+  "121f6ad28cea7c66bd2bfae4d0fade1c",
+  "5410519ec8fe2cb7883004a5cd445c54",
+  "95e870daf0d658cab6545109b36bbe80",
+  "6889765c3568b5ded6377fbacb53e937",
+  "2234defbed97f7216750a62f59af30e3",
+  "65eb3c49fdefb1f51dc01e9482e0fe21",
+  "d751713988987e9331980363e24189ce",
+  "891e97d5bbda4ec91fe85cd685611b9a",
+  "9410c3f5fa939e8d6bee6f832c9d48bf",
+  "cba5136ba5d13b235575f3a8c3afafcb",
+  "a988a779061f3e9dcd761108dcee2ec0",
+  "2a28442daa6556c40f9c4a5c2c9215e6",
+  "bd77c97653f5ef8b40853288b71090b8",
+  "c644b9584b03f14692e27b3cc67c0aa3",
+  "68d7552550828176a3e8103e6015e237",
+  "9de922efc5a87f630d8384607dc6d03d",
+  "2de010fca2ad2ddc3e92033849e2077b",
+  "e04a3e48a35c35431b4f5ea128d8637c",
+  "bf0df6f1e490d79e90210f596b9f283e",
+  "7db0b72613bd0dd888ca29599d7c3419",
+  "3f78f42e1756ee3df9248ef57b417093",
+  "cb3fcd699c1eebac3c8905dee2acc601",
+  "f0f380665bb17703c10d96a19ba4b8d6",
+  "b9e626d1f3426c0a196387273f0430bd",
+  "f8b991543ef7c290c6adbbcf27cd2571",
+  "d751713988987e9331980363e24189ce",
+  "dbb2e0a25d56eaafd1784ad7d50075b5",
+  "7b96b42d0ca174973a419fb56d8daa00",
+  "aee955eb84365486e7b6fd27ba2379de",
+  "f8b991543ef7c290c6adbbcf27cd2571",
+  "53861264f2ebbbb4416b6cd04a003690",
+  "cb761e774ad82eff0f9d64147ef7aa6a",
+  "aafcd1937c02da74d529f1d0ade5ca7e",
+  "f33d3d51c5da7bceb5c62ec672aa8e71",
+  "5293d09098c8cba93e1904a144300cf2",
+  "c18631e2b474c3b4d2640923c5322554",
+  "f38495e3b2c5671711582b345574cfbb",
+  "0077610e30594721da0f636ab200c5b3",
+  "c74be9c6f7308e92ee7b65bdc731fecc",
+  "45a90c23dc299ce6bc46d8c20f1fa08e",
+  "9537ce623eb3691ec62f1459e74ef0b9",
+  "718f93065bc9bd28f1bfec36fd4c2a78",
+  "fed28aa48d70d8032f5a7a91197c83f6",
+  "c0232946a80d247ad0ebe9e9c9cd5bae",
+  "3c5066ae1263bb7cf7592dca5e9eb77a",
+  "da2221b9fff7cedb775c527771ecfa11",
+  "e130ca49c781595dc055fdaea4e794ed",
+  "0af6f9047baeb8bb3028624794205a79",
+  "51dcebb32a55539101f2ee5d16cfcad5",
+  "a5e84771d564ae3c192d7661afb677e2",
+  "d8b38c8d57f52b602a276b1d4e79aaf2",
+  "95e4658399fc497981ec5246be608ccd",
+  "8803658cf77992ce60215203bd557d9a",
+  "8783c3bab937da77cf81a07e6c001d2e",
+  "702981e15c16b093ddaa0dfc4f66f50f",
+  "ddcb65ecff9861b04525aca4136a6f4d",
+  "3b093a93244b5436740e1357f20af116",
+  "9567551a05ea739262b768803512c712",
+  "149119059c5f7c7f2fbef7a8341144a3",
+  "43245004bcd0a7ba1811818d01c6a313",
+  "85030ae9325b2e2abb64367dd5408a9b",
+  "3567bea6efd7f042da724103ea44654d",
+  "40b51f33f6a4641d10020ba7489319ac",
+  "01e8d182d85a8eddd99c7fac8ee94563",
+  "95044ae9b91a75deb96f4d1cd193e225",
+  "2bcee9b53221caa09ccba046e9dbe2cc",
+  "1eebc2d0b81f5967b4e8aebd33f2da46",
+  "b6184d9e0702fe421b7b1a130e81365a",
+  "2014c3975efb72796df7740e25daa8d2",
+  "80933519e151e36dc42d153f1733983b",
+  "aa6aa1d6f10abc4d4b11a3bd7e4d36fb",
+  "8f72de8d80b416b8b573a74f3b737e0c",
+  "d14e47efa3b65b0bf3a8cbd7bc5c72b6",
+  "44755596b599f55edcd1c8a7a4e60514",
+  "ed8f62690d0c3e6768a5658a5123f264",
+  "c199a7f76db94fbd7fab091150d03e84",
+  "b2ad5e3cc4b8b48087030cdf41570e72",
+  "9166a7bdb82c21a1801953334dd95cb9",
+  "a2ebc9a9e4b56716c6a66e105ab92c35",
+  "bb9af15b6d2af41a2073f7a98d9de593",
+  "d7a8e3942ffa1d715d807663eaf7316f",
+  "71462b085ccf91699e6fc6f00f258dee",
+  "862003d4b4484131e67f449295971b52",
+  "e49d37ae15a24077dc91c4ceaaab03ca",
+  "61680a8b125ccae4c9288a16126cbecf",
+  "908b9b862d66ca4357bfbbcb521971b9",
+  "5fb4348908f740a79aa8c5b487e73cad",
+  "25d774565c697879a76c8fcdb4801f73",
+  "4998e9e0af298024ec3a839467eee3a7",
+  "296d6d8e885352fa5ac9ea80751241d9",
+  "70b0677544f405cb1ea6587fa4787710",
+  "731872e71b46e1ebaf75571860aa84c2",
+  "3238f94b2d4cda405af3b37a47ce1a72",
+  "e91f11a1110c943399add56d11fbf3f9",
+  "ecc33cda422c7f23b043466d21b0cb08",
+  "293cdde444f84ec2e94f7392e6fafeb9",
+  "51b4bc55035011ca1f000b53efc1f520",
+  "b43cfd9ec09c3712c83edb5b74e56249",
+  "427fb7de3c1c5d3656eecb6501315998",
+  "dda423d8c1c78a093a426f2636c82abb",
+  "cd5244f345e89bb17b8c8d8859f055dc",
+  "a7ae25aa3c8ff3d5eb96a3c65d2b318f",
+  "df60375f9982a502cef58854a98ce5a2",
+  "800ad86e6395cdf5cc7081500eec2a51",
+  "1fb71659f0d76b8aea7120f108fa2d8f",
+  "f92a4f786baf3f6105c92f0ece98cd2f",
+  "c4f5aee4c0fe5415f9f825e788bb00f6",
+  "a75dbe81b2e007edb037be8a72370b83",
+  "2a7a6d1af5e07cab98ab8b538bbfe14c",
+  "c78e842e2f6e054734beccf4b57fcffd",
+  "8d4336b69055dddfe0de7d99317eec79",
+  "89fa1301844fc6546e482064d90d2665",
+  "51b301a0fe2aaadc79d851d4b197441a",
+  "61e619fff3341eda46e8b6ad47f72141",
+  "976e389e002b451a7bcc880444e6ab60",
+  "2e7cba88b3295e1ca00ef631dc57d637",
+  "728145de8303aba8b37ab28ce0ba48e7",
+  "6a3af161a8524b72b6f2f8a707759930",
+  "6005e5a9e4a6c625ee48707caebcf975",
+  "54b76d71789a6c856d864a17879aeaec",
+  "0f7774b7131954bf68e7dd3236240ed2",
+  "d31877d84fb5ea670edab67beff2ff52",
+  "a3b7fc7485f12840dd9edcaba5668c95",
+  "b1a94cf097551ab87be5553e25296028",
+  "dbf618cb73a91808ba01f31a3ae61f6b",
+  "b963cbdea329cebf7566e0f9cfd22d89",
+  "3e77e0950dc5d8460823e17ebc384b3a",
+  "6b235b1fc93613599610f5fb36592935",
+  "0c5aec2d8d811a2093fccdb6564bd4d6",
+  "cb761e774ad82eff0f9d64147ef7aa6a",
+  "7368d2e03d75d22e65e3274e599d4e60",
+  "d7008e7523baffdc536c41d69fe67657",
+  "1d23b0275cfac563996407b3449f565d",
+  "93a8091d37ebacb5ecb8cadd002c65db",
+  "18b001c0237b3ed789152957feb47a01",
+  "cc5bf77e91a67a7be349e3ae31a114a2",
+  "08af2e9394a594c72aadc0ad49ffbb25",
+  "0d9ff1a0fb750103327223188bd28132",
+  "d751713988987e9331980363e24189ce",
+  "c02e50406da0f519ad44f77f36f3ce16",
+  "6210e982b1a49bbe069a35eb1c7e1827",
+  "bc9f98dce5151589e613b074238c222a",
+  "bcea80940eb0b505c549b357341ecd67",
+  "8b6eac4c08fa16dbe80412864073367f",
+  "5f15ea7251d56d6e9a9ce89f15cf1403",
+  "7a009e6659206b79a4e423ca007b74f6",
+  "b7f873b22fbdff470b88e68da648fdb1",
+  "9a07c0ffdd9f9f885a86e4b39ea0d010",
+  "9a655e49e60d9567bdd864b53c99524d",
+  "104b6aab6d5c1641665a7729f0f2612e",
+  "dfde1acf5ec08bd9609ee3cdf1d6112e",
+  "0aca99bf5a9bc90fdecdfbd42d78bb64",
+  "6ec82e5e659860e5f48d535d54a7ad6c",
+  "2f59bebe54bdd007f83935bef18a6fcf",
+  "575455610d96804e67da8b5a5f74ec65",
+  "5c90561f54f18236619ba07f685600c9",
+  "fb343b79de82e6353b2220a2b334500d",
+  "d751713988987e9331980363e24189ce",
+  "90650ddafe9f5eccb1a649e4a23a635b",
+  "08b784f66e17871037d3cb09d671c243",
+  "12f936ea90535258376557e92580489b",
+  "ecc33cda422c7f23b043466d21b0cb08",
+  "ba8eb3dabe08bd55da37b6263614cb26",
+  "9468c00a66e431d5ab5c2069962f386e",
+  "d751713988987e9331980363e24189ce",
+  "1b5634f79cb4112f4b32cbfd7f6936e8",
+  "8b53ce123d69e266e627fb0150cfb567",
+  "a7995022d62c5b912545e0f0c49b9d2d",
+  "d751713988987e9331980363e24189ce",
+  "197f5e393060302d706483dd88c82c8b",
+  "c67be85ea1d3ae8d4e9977e2f65b57d9",
+  "1617f27b921cb2047e190ffb927ca9cb",
+  "f250e867da80656ed813ad93af56d464",
+  "48d4caed9a9221465504907f01c53359",
+  "2d47ed8b11f019775fe81789019c957f",
+  "fa1a1a7812c1338a15b9d98e0592bddb",
+  "8ce64a23d641d618e9e63829078d103f",
+  "74d70562805e104240ab52a7857473de",
+  "d66d7ebc66ce6ff6a425d5f609a9bbb6",
+  "cff1b38493922575441cc495ae80d22d",
+  "ae1e440eead6784fd03c2dc1f5966b28",
+  "ef5df380011688cca30ecd5ceee784e1",
+  "d751713988987e9331980363e24189ce",
+  "27ce73a6625c817236c4d3d66355e3b8",
+  "d751713988987e9331980363e24189ce",
+  "6d2338cc482daff60052de068734644c",
+  "9654195abea3c19262ecfd3b689e516c",
+  "bb0369913d1d72253d469ffaa1f3c27a",
+  "d751713988987e9331980363e24189ce",
+  "1413fc4ab62ab2964245a6aab54d39bd",
+  "3500df23404dca210e0af78726f474fb",
+  "3af5fd6d4dca92861e38895eaa170214",
+  "ebe2136b5cc7af5f3939b7260d2ca4d8",
+  "e03da07620ed790f1f5a6990c243e59c",
+  "fd6bbeea7a56c2650f4b6fca0fced671",
+  "72b17d2bdfaafa5b0d20625ccac5ea7a",
+  "e8dc9c20b63a9f3ba54dc4395c6bd129",
+  "1139db79289ebb4a82dc6b90962a542f",
+  "f1644f3c53555a55df812cb9654c0190",
+  "f27c4a5e06cc4f044a237e0217670aa4",
+  "cfad69628f0cf017f377b86b433217ae",
+  "d751713988987e9331980363e24189ce",
+  "c0ecaab44b32e07278c36ad315354764",
+  "5cd6f01960d6e8f421200854a52e12a5",
+  "602564bcb26e6f15d2e296aa41ea5caa",
+  "da8cd74551889e7c24bd157f6fbd68e6",
+  "04b099a02097882fdaa0c9d39d1477ef",
+  "69efbd60a0d9d81593379639e6469be8",
+  "0a6159716baa6dbcf2ff4517faf7660e",
+  "8682a250fa5a7d93c67d8e188775df26",
+  "80db3f182cb1d476d61061e69004c53f",
+  "6e2a105b9b4ec50e3b4cdf9bc09c53cb",
+  "d751713988987e9331980363e24189ce",
+  "53517f25bacb3a02f1b9caedf119f425",
+  "ebb340d1c15f7795f7546b228c24c8f0",
+  "8fc78b5d6f8582d0c896cbc11f69e2dc",
+  "8123e24f59dc7c0520d8a71949429e21",
+  "70d67d68e1a6f216593ad99122bf60c0",
+  "629ba88237f05525a96efeb4432d58c6",
+  "8e4449d7b1ca4aa987f940e52b5fc495",
+  "00930b8f791afa5f47ae0cbf32a1dde7",
+  "b780cf880ab4ffb630b0304a1d1b9bbe",
+  "51111c706c51abbaf633067119a6ace4",
+  "e74a6e1395a016e53d964db2e3eedbd2",
+  "c4019b422ffccf5f1ab4f4a2d7790f49",
+  "5e3160ae5815f6a096baec41e1fbdccf",
+  "ce7687c6a38ebf176c08eaa5e3f144d9",
+  "d751713988987e9331980363e24189ce",
+  "17951570751d93b7bb24fcbbca829ec3",
+  "7368d2e03d75d22e65e3274e599d4e60",
+  "aacc94265eefaf49aa2bfc4def87716a",
+  "5ac8dca431855e0358132e8ca7fe0e7f",
+  "31e7c6c7bfe2df6bac9b36487c33fde8",
+  "4a99e9910cb3ab8796b7ccf9dc6973d3",
+  "c6a86a165b5c7c7163392c17879f1e5f",
+  "2dab0e5c1b6c071f8503e40c9d156073",
+  "b7f417fb98c283a87e2d169c2e00718a",
+  "b036e131913021d120c1685fee04400a",
+  "d751713988987e9331980363e24189ce",
+  "4208d154c095d9f5d9ea8fe5aa324e7f",
+  "9c48dc2181b28ee96b1dd905c842e277",
+  "bcb9a3aaa8a29c4ae3da750c687adb51",
+  "15d02130828dc4fa01f6a6eaa639f185",
+  "756ea9c6ce46381f1058b807d7f7ce75",
+  "bfe7420ea8aa202dd7bb8181c83bd4a9",
+  "cd093a4d6afafd40f833efa924384ec9",
+  "7ce455b19e8e8754348059c5383ca2ff",
+  "6c29cc0fbabf4ec28cec11ccdf48ec2a",
+  "e882315cd667431167d95e84d5e3fb49",
+  "4c286033796a42dab5c7b84cd85d0545",
+  "95044ae9b91a75deb96f4d1cd193e225",
+  "cac8bba0fa585a7999d0748027aa2805",
+  "2be0d42edcb11cbf5476236d10a94cfe",
+  "de9f6552e815426e5f81f464d82e22b9",
+  "ec0e807495457deb8d2e4080611324fa",
+  "7421a9521956daf0890b3b0f9df0e285",
+  "aee9c5157837ca66d5666b50e8950660",
+  "fab13ec449b2e67d5207730356e93e3a",
+  "a3b7fc7485f12840dd9edcaba5668c95",
+  "033931a4c89e283d169cfbc973aca47b",
+  "fbfe4629f3c04785035b3f262c3f341e",
+  "56245c8fcdd03d0feee1dda6457fbdcc",
+  "66b64a5cb040e27af391e2f95f92756b",
+  "fae81c5761db8df4071c996169a419dd",
+  "7b69f1a9cb27e4465e22fc3e9c0bc5ca",
+  "3135948bf2939abfb197a1e11ca4d4f1",
+  "716f2e9d798784fbe998ae4b4af6f7a9",
+  "adfd1d07048ba131231d6b428b28db18",
+  "a6fdccbcd2cee7ce6b15a1ce1e75f41b",
+  "8aa26bc1cd47564dc369fb101b798d8a",
+  "4b2211b5a03a749e54010867b4eba889",
+  "be62a73c55d453b79747b3f0fa4bb932",
+  "c858c571e700681387417fac85e456d2",
+  "ad727d395a8a4ba2b7edaea173be0f6b",
+  "4965dc63fc596e8d1da8ed6c8fc79f03",
+  "aee955eb84365486e7b6fd27ba2379de",
+  "c619e992931f4abcd2ba1b32204ec5e2",
+  "8c100ce73a4e2109c44a06f7e34360b4",
+  "9e5072da7396d46104eedaab03e4d999",
+  "1b79d4c6c0a160e20cfefcf3f961491f",
+  "9f49cdd1568c07dd9ba3f718a9653a01",
+  "9f959d3d28780fc4f1f6957bce0e8953",
+  "d4f807825de6723239e5d3ba8c4902c1",
+  "55c78bd2ee914a440f6c3ec875154b27",
+  "369673c7863a0e5bbaee318da37c525c",
+  "887188cc0fd7718717ab37449132d770",
+  "7917357d5b0650a3fdea71a8de25eb47",
+  "67cf190eea2ed37c558ed04ed7ff0320",
+  "722d521e0a960f409e2711ccf53026c0",
+  "ca8a0edcc3876081095899d0ec9c3560",
+  "d9550936f4eea30f463e9a8a4c83f518",
+  "4aa3c1fedf3d3c79ea34226c29e1a0fb",
+  "cbc16f269a8f843c59b2f1278f415a10",
+  "43fab2659ac5a07c4416e343b1c2ded7",
+  "fb2d7522d85f25900a37bb51c3ae2904",
+  "a91e10062ba8f8c09d2f057caedf46eb",
+  "616e6211320bbe38ceab82fde52791ff",
+  "aa91c92de492e380e44841f822b6c3f8",
+  "b80a6272b6f6b02186d688eb25f60282",
+  "b7bf797fe1b601b583c9f4574a5137a3",
+  "f649820488f5928cc0900225f7f842ea",
+  "bc1cc817d5e786e38e5584624c7b6107",
+  "017764a6b853b4b320f2a88bde9f2a96",
+  "ea73f4e1af9b46c35d391bf1e598ff43",
+  "bf70cc6308e4424b82ad072471a546d0",
+  "d311d2ba32ba970bcaeb96bf0f348d08",
+  "30eb9b825b384c20f1cd03a65c9035d5",
+  "52fae25bf446d22dbb9b32405b1c317c",
+  "301c29ae1564fbe46bd17909205a774c",
+  "5d3e7d0a59bd816b01d70ecf7b727868",
+  "95044ae9b91a75deb96f4d1cd193e225",
+  "6af303ac94d11f4809d1dc8386d57f0e",
+  "2a56fb3b33245747845771435daf16e3",
+  "2370f1ceabebd2d4522f795dbed77bf4",
+  "cc7261fd940f36f49f56082e9c9dc132",
+  "711f952d0d0dfddd6d0c8917d4a2525c",
+  "6d6b13a75861ec544e1c516783e03946",
+  "cd9c7393d3f0a8f855c840661c6f6ac4",
+  "b5538ebf697e1294bcd09af82561de2d",
+  "13a7a7bee661a25290ad615f931a8c4c",
+  "4eb64486801309b028ccb4c45b8166e3",
+  "35c9a67575944b2826a291eb4804415f",
+  "4944d128b52d8b5e4be1c6e48dd9a375",
+  "6ccb1d5eb0cd154f617879e27e730091",
+  "6748c8a9ef3e28379a697e239c702761",
+  "934c86c6929d325030c8d8fbee674e42",
+  "da743693cb78aeb2a1424282557be90e",
+  "697eb5b7ac81fad88c41edb5f017ae19",
+  "30ee8a88de3f54877d73fd30ab3a8781",
+  "41bef66788a6d9df82a3d0bf4206b8a6",
+  "9189bf8d4f6836f08584fbcdf9ce312c",
+  "381005a8ea48f5fec71daa31604aa85a",
+  "d4b62ea3d3acc313fba7e550061dcc73",
+  "f9377b767365fc838fe38b20cd2befd9",
+  "ad54f5b8d565963c12e2a08c87cc3d5d",
+  "ab4215083afbeb4104198888c0164465",
+  "864f11dadc9d264074ebf99b936f900e",
+  "4e6923064d283f6913cce9f41bec2a25",
+  "000732275e37088437bbeaff87b27609",
+  "1f6f2a4de631a94c95becc54ab447360",
+  "8757babda1947e284766a9dae8615ec5",
+  "00c89c98780978c42d9db51ce856ebbe",
+  "fd788e05f353a959cf100edc123ebc42",
+  "577cfe9a46a96d3560fe31d4ff7739ea",
+  "0e56c2319b8b71490274283271cbd35a",
+  "2ca7c8c975570c000e30af927bb6b087",
+  "0efa45b703557689ad7835d578ba9d37",
+  "09ff330084a469f75bd6facb7ef1eab0",
+  "74a7acc5e2bd5e468bbadaecbd74fbd4",
+  "2d6832101cd10f331015acf4f7b0822e",
+  "e8dc9c20b63a9f3ba54dc4395c6bd129",
+  "57807e341c7d4a2e586bdf29a5db33a3",
+  "d751713988987e9331980363e24189ce",
+  "edacf167437319d901a060eef2d00c3d",
+  "f5d4e6dca3859e86cfe40157293af3f6",
+  "71c1d7ff25d91965697cbe226a66c692",
+  "8be0c520ac5c232b62428f117ce125c8",
+  "8d65c8bc21d1c4eda88a92c2def5ac61",
+  "87a896e938435b34191759f57649a604",
+  "d719a1ee6f4c3c273bc9d8cb70864a03",
+  "9803258f6acc360d15a9e1456df22ab5",
+  "d63a9c376128594671ddf60bafedd507",
+  "ea36ffed0944f6c2bab1dc68c2558d72",
+  "1087583ed6e1f48e107dbf28a38a290f",
+  "a8d81da654e74ff422475b602bba2b9f",
+  "59467dd3fac84c5fa993966887d2e502",
+  "1cbdb1871c7922a251d0b6f605df6e04",
+  "8184cc97151cf53f6104bf9c59c42673",
+  "3374066b2ebf2f4a72fd0c1493c35906",
+  "007e939e63c79dc4a0c715486933f7c1",
+  "d95bd2a2772cbce898dbc5b9d1d38474",
+  "6aaf5be4b836c50ad2419e941c18486f",
+  "d614729838cb52edd5ab4c51b7ba5da7",
+  "c7748341dd17014042b8f96f0f47d44d",
+  "ba3f92e454bb4efe032e69cd70771f81",
+  "a1d915bd717e4e0e98e39c33b55b6bc0",
+  "b01302b216cd6b96efafcb7795a2d1a6",
+  "1ddad916689088a7ed9b2a5503a9268e",
+  "c9bd268e767538a80748ced821f6fd04",
+  "177d9b5f4e086842983f075ea4a1bf85",
+  "9bdb77626cafbab05496ecf79b65ef0f",
+  "004ab07783ef311e243c1cc3a743e663",
+  "842a0994e1df03f3cfe62c2850355403",
+  "48605d37614f20a5f79de6e02a8f7566",
+  "d4b2c21cc3d5b076af4e517af99c6b0d",
+  "4d9410463af50fae6c0057be556c9b79",
+  "b355a7a992dda5f7553ba87adb2af5fd",
+  "b4360dbf45ffffc8dbde9df3e88a352f",
+  "9d784419e73340666ee205e25fa61461",
+  "2492b2926fe595c9f2467fcff1b0038c",
+  "e86e3577da279f4a167eeef4390547bb",
+  "3a4f4999e53e62aea03e5909fb01fc62",
+  "9a34d8867988cffb385f12a37f235404",
+  "d751713988987e9331980363e24189ce",
+  "0f71a30e4e654147c57e9b9a7bbb62f7",
+  "2096b0f19e2b4b2c41416be313d6b99d",
+  "5f5790b3468a081d70acdd80e1aff646",
+  "56afcf2722e3ff6f266890068a2998b6",
+  "382062393fd650c5bcb8b7dcaab655b8",
+  "7ab897aec708e8c3995252ba67f66d92",
+  "055110843c8c1a80ba697bdd4543123f",
+  "3f11e674fa79b1b8b054d113fbd51a17",
+  "022dc60106ad25b9eb70ca870596f516",
+  "d751713988987e9331980363e24189ce",
+  "fd6bf1ecef995bb95fb3413b63092548",
+  "15967c313c98a0a1da6a0f3a3e85ccb5",
+  "a61e5e6acde36a295eb2ee80318fdc1f",
+  "aef5f336eae6d84cd62272bc4cf0851d",
+  "495a21da2860b0d46373916ecbd7a090",
+  "ff2c4ec56883360dac78d5e7e1d6f91a",
+  "d751713988987e9331980363e24189ce",
+  "26752c322d6cfeb685bd531ce0debef1",
+  "517910e8d6de3497aa5ad53cd3e346f3",
+  "fc2adac175f3c42559c85bffe0382622",
+  "6f5d737262b3603c2cbcabaafb8d8d91",
+  "0bad0f040d62dd360bb3abbc3fd57371",
+  "d751713988987e9331980363e24189ce",
+  "9ac7519b5a8adb987f638e1bab04fc08",
+  "41389b6f9cb9df25c2152f653441ff51",
+  "8da93bcd500686bd2ac2db3a6e0eb88a",
+  "5167f9056dca0ab9016d457ca5d8a2b4",
+  "c79aa2e67d975b0471a2e6068fbc4863",
+  "7deb20d6bce2fe56a51837491c28871f",
+  "5a416322b8da966b245367133a2677f5",
+  "dbe8a699cf8b35d643efca8227d38d71",
+  "e795a5fb9650e782b6789f447533bc51",
+  "30082d9f254d7d6a49536dfd81d7d112",
+  "5e3160ae5815f6a096baec41e1fbdccf",
+  "cf81ce2d4775aa32a786269766c329ad",
+  "2608c1392c9536b3079c94474a5b28d4",
+  "1ccc803ea1637edbc0c0d39fd5a52c37",
+  "30aade8bbff90acf21d36e7d42a57811",
+  "90f767428649636aea77ee0f019096b7",
+  "368b0127900bb72897218a9eb918e504",
+  "cdcd7ff10215d233f82b76976825887b",
+  "512914fbb84701689a691bf6ab0c3efb",
+  "b3dd62453b57fe9e372a6d3ca6842b69",
+  "30a0ce7816f89637cee2e3291ec91d14",
+  "b229f2d0f950f62311eda8dda382086a",
+  "f46cb06ac8f813fac74def6c93883c3b",
+  "c9840909164b9435f84a6680a4f7ec73",
+  "9cf2ba0b7cfa0985433f9d236e16ae48",
+  "907ccfc1d520085b989e5bb2ca751ccc",
+  "c72bccddf8243401d2b4d247f275e9ad",
+  "877a53affbe0f7dadf23da608a43f066",
+  "ab05ecc5a7621c15dd31481c7f3f2a9b",
+  "6e6f9b37d7b8d13afa63a6976e4b68a1",
+  "79abbe7c21e38f664b53fa7251dcf299",
+  "98917cc31dc9f5fca92a8392eebd2b90",
+  "9d5738a33aa9e0582d5c7477520827c2",
+  "45e28593ae8208792170c6d38001a9db",
+  "fa1a1a7812c1338a15b9d98e0592bddb",
+  "e5e19fefc9601f6c829e17d1c7980ae2",
+  "d1ea8d2e8e88441fed569d18c255f908",
+  "9b75f4f32e9d70f13bdffb947328387f",
+  "7af50977ac2a65b76298149c643ee09c",
+  "fab13ec449b2e67d5207730356e93e3a",
+  "8513eb462bdecac885d153eca4941a9d",
+  "c4b06138747f7c4eaf9961b77f8f8d92",
+  "e8424dfee189fa4ee3c7511af55dcc7f",
+  "806af53af79925426f7a5d49f09690b0",
+  "3dc8a40b0b83e19991a635a4e1f97eb9",
+  "d751713988987e9331980363e24189ce",
+  "7790708e42b372a8ac701b37479b2a3f",
+  "17825c98895d3e13f1f3cf11cd27260c",
+  "e85c3bd45e20fa6b30e046862da4103a",
+  "6e11bd405fe29b665816decc7c2d5e1c",
+  "2d9b8afb10fd990356ebdbe4772fe5c6",
+  "9403c056103faeabd09e9d8a7c8cb1bf",
+  "fb84873bec906582588d4b0caaaeb854",
+  "a2edd2ea77edea9dedf81e0d9f277d45",
+  "961c9d9da6bc00a716b707b1685d275d",
+  "c5aa874a98d87b13dd60e9556e18ccee",
+  "ac02983e35bec2f3abab1127ade1c9de",
+  "7cdcb00e6ff3f54b6633dc471f9db672",
+  "60f7710eb9df4cba74a10e0bbaa41e14",
+  "b88761caef4ef812229863ea4d381391",
+  "93a4a8e3ff1883fcf6e50fb686a21ccc",
+  "c9db113a58b1ca4f460f68a3921af627",
+  "8770bcc6e56e30ab391007bd6f73bc58",
+  "1b9ede8fcfc1231064727ccca81a1c4b",
+  "7230eccc3b5013418eab687ba1323226",
+  "02c64879f59539b20ca68af3f695e39c",
+  "9bb83779cf093a828c62f41d1ce86624",
+  "2c8a420be064dd17f0d48a67f066e985",
+  "713bba05b979d3c67b632382d9c117d3",
+  "e36db179f3c58ae7102d2023f0a20889",
+  "1413fc4ab62ab2964245a6aab54d39bd",
+  "7def32191484c8ed2428f0f08207d723",
+  "d751713988987e9331980363e24189ce",
+  "2f041a189e636e3397d0efd05ad4cda8",
+  "c84c757f16068e0169f0a6601ae870df",
+  "5b780659ed61aba92696d3344d1fa5d5",
+  "2b630e4b0a26e0908672b148a69f8dd2",
+  "97e6216fb3fa87266d88898929c962a5",
+  "fab13ec449b2e67d5207730356e93e3a",
+  "27eacd77b8529ad6ba009d3600a884c5",
+  "641fa3d1327ee7a419fef55599d19ad6",
+  "c95e2f7453e3e6cc14d9b19e39f7741c",
+  "d751713988987e9331980363e24189ce",
+  "6abad9858b185e25df41b0e810c29edb",
+  "32cff91205d3cfe189d9592324016aad",
+  "fa1a1a7812c1338a15b9d98e0592bddb",
+  "1e9e4c0c533e94f20f3b8ef271f51fb6",
+  "7cbcdae375cfe786399fbd36d87d2523",
+  "3f86aa77a0d9f70c3cf0f25ae2ab2109",
+  "c2e8c5919cda90e47b75e9574e18a1f9",
+  "88b8ed7af8a51662b9f8792b94aa4522",
+  "e4dcd516dbc7ad7146349e97f9ac87c3",
+  "553fddaca7bcf076f5f79252c809b0bc",
+  "a1aca9bbcaaea8aa11516eb52294ca14",
+  "06f3a0558c0980703b7d2183b5799d5d",
+  "8682a250fa5a7d93c67d8e188775df26",
+  "15c9f1517c81d9adbcf8481156295330",
+  "1911819f57642a2fd51b2ac279e6d0ba",
+  "e3793d129416fcd99230986b72fefd17",
+  "c7daa587659ef1eb84a541f8b8e8370b",
+  "8bc6da597907b68fabb05c1751b169b8"
+ ],
+ "faults": [
+  "d45714f4ac767b8fc8fb082f27d92636",
+  "a888171a1bc2d12b242d3617ba80a0b3",
+  "22cad60179f92b76099e75ad538223b3",
+  "1cc19441f2de0ec5b5ee65f5edad7702",
+  "46b021dfc0c7d9761c7823d5376be8b0",
+  "d795798c1f60c90b83dc3d7928bdbb28",
+  "d751713988987e9331980363e24189ce",
+  "f342b954e60e3e243ae43efd43fb8b3f",
+  "d66fc5148c420d33baf7b27b88c4754b",
+  "53d744951a899bce5749167b10c4a387",
+  "6b60f2571322fce9aea6fb6bc08ae9f6",
+  "259fe88e83234d9d620513950594d6cb",
+  "b98ce96699f01d3dc8f4acdd94281c05",
+  "8c41530fad92bf479441cbf4276e225e",
+  "35eac223a0ab714addfdcd0691978040",
+  "d751713988987e9331980363e24189ce",
+  "01f36786ba7f627a909e078850e7c64c",
+  "b5a49bc22000a3d85b7c93f6133b0209",
+  "d751713988987e9331980363e24189ce",
+  "d751713988987e9331980363e24189ce",
+  "b98ce96699f01d3dc8f4acdd94281c05",
+  "03ab75ef38fce008e622c9d8d455e54f",
+  "01f36786ba7f627a909e078850e7c64c",
+  "f72393b62e5955f0632efe1c33360941",
+  "01f36786ba7f627a909e078850e7c64c",
+  "1a5e7e56f6288c294243cfdb7baad427",
+  "21573abaffb0c1686c62a870225b719f",
+  "7fadf41e9e13624caaa7383b44214e51",
+  "52c55042ebe0e45047d798d00a3afe2f",
+  "e6921ad0e306dfbebbf39164ca3489ff",
+  "871bb9839f0be10f9e7efeca3a65ad02",
+  "fa53bc985822313e4acec1f7db8aebc1",
+  "93f05769f700a671000f2b888c06a3ce",
+  "863a302ff4287df073324bcd0123db36",
+  "748e7cb33c0594a0bde36a9ec3f6bcf8",
+  "1cc19441f2de0ec5b5ee65f5edad7702",
+  "d751713988987e9331980363e24189ce",
+  "c13982f72c2f0964c377385159298abd",
+  "31196fad67f477505953f04aae9ad5d8",
+  "36491ee46f8e000804546306d8ac62b6",
+  "0014f64c31179cd33885186c1d7b821a",
+  "6cbefb6a8ad68076ceb20965a8fa7c73",
+  "06095bb158027ce43e5b7448c6b33fb4",
+  "4d9041c79e321d3dad93bdf9b83bd6e4",
+  "057f392366d5fe718178e514770a329c",
+  "caccfdaff622823cd9a9fbbe7d7e8e8c",
+  "af2670500ebf9b7763bd1a481091aed0",
+  "5a36ae6e8b69ff54479bef6f3870cfc4",
+  "7cc925aa814ae2b4521fc93e9ca8534f",
+  "52a48516551a5cd5a9fd7405fa8673ec",
+  "4ef3c0cb586a194677b38f03e6fe8b2f",
+  "01f36786ba7f627a909e078850e7c64c",
+  "da479e287d9c54cd741f09eae6bb847c",
+  "d751713988987e9331980363e24189ce",
+  "380337c75b8a8af18a8860697101553f",
+  "a16eaca3385e2636dadc7cc1c1c63fec",
+  "efdefb0fc2046a338d3e45d5e48abc86",
+  "f09952052bffdf735677c7f62474235e",
+  "cc77c4598fae870829bc0147cbb01c8b",
+  "01f36786ba7f627a909e078850e7c64c",
+  "01f36786ba7f627a909e078850e7c64c",
+  "8893dd4cc9bf03bb88ba2f8362ed00ec",
+  "a16eaca3385e2636dadc7cc1c1c63fec",
+  "3f1ca586e073dca69b8173e94add78a1",
+  "3f1ca586e073dca69b8173e94add78a1",
+  "189f47011d4ada3f8058d6b6001cedb4",
+  "9db9c5128d696c5b9cf3c2e42549be95",
+  "f196be768690da3d67d2554f61d71c33",
+  "03ab75ef38fce008e622c9d8d455e54f",
+  "1a34591644e4b5901bf11c85e8f76b78",
+  "d751713988987e9331980363e24189ce",
+  "4ef3c0cb586a194677b38f03e6fe8b2f",
+  "d45714f4ac767b8fc8fb082f27d92636",
+  "1a34591644e4b5901bf11c85e8f76b78",
+  "1cc19441f2de0ec5b5ee65f5edad7702",
+  "03ab75ef38fce008e622c9d8d455e54f",
+  "a5fcc69e65827064128a379a05c9bdfa",
+  "871bb9839f0be10f9e7efeca3a65ad02",
+  "c809e48571a92c04ffd306eb7a82c8f6",
+  "f196be768690da3d67d2554f61d71c33",
+  "53d744951a899bce5749167b10c4a387",
+  "1fbb9410c7e28a06275195e46e6c3a3e",
+  "cbd0f7a17af7b8ab18d02d7de3f2cf06",
+  "f09952052bffdf735677c7f62474235e",
+  "f196be768690da3d67d2554f61d71c33",
+  "2186e82d2cfebeaf20071bad87bc4c64",
+  "a124c01d44967c018130a2c8d4e2b212",
+  "d751713988987e9331980363e24189ce",
+  "d4c4f8e1536dd88622743a6bc02dc9d9",
+  "1cc19441f2de0ec5b5ee65f5edad7702",
+  "d795798c1f60c90b83dc3d7928bdbb28",
+  "ccf41c4693dba5e882f0c99c39cf9ea0",
+  "f09952052bffdf735677c7f62474235e",
+  "40a8d021e355a600fae26bb0f8b8e57f",
+  "6a336364c20528f5512bcc243019099b",
+  "03ab75ef38fce008e622c9d8d455e54f",
+  "f26edbfa6b0b2d5ecf696dcf0a7f90f0",
+  "5a36ae6e8b69ff54479bef6f3870cfc4",
+  "d4c4f8e1536dd88622743a6bc02dc9d9",
+  "b87937221eb470f55f08bfc541780138",
+  "5665847f23e41449fc0ec5b423739dd6",
+  "caccfdaff622823cd9a9fbbe7d7e8e8c",
+  "d795798c1f60c90b83dc3d7928bdbb28",
+  "a16d23b4015a8285bd8c384093a38b48",
+  "f27670195404b276c2995e4cb8db3d3c",
+  "bdcd5ad175c2b955b62ace0ee995864e",
+  "d45714f4ac767b8fc8fb082f27d92636",
+  "d751713988987e9331980363e24189ce",
+  "f196be768690da3d67d2554f61d71c33",
+  "f2f3a3924b293dfc1875e31e5122561f",
+  "d751713988987e9331980363e24189ce",
+  "1cc19441f2de0ec5b5ee65f5edad7702",
+  "3188a6c290d2a073de208ea10cab20f8",
+  "f70ff93b3ed16e58f9dd690e06d7ddda",
+  "d4c4f8e1536dd88622743a6bc02dc9d9",
+  "08ae799fe5b99cf3da502637239e8e05",
+  "afbdbde1d4f079ce0b84bc7e132bbd15",
+  "c809e48571a92c04ffd306eb7a82c8f6",
+  "01f36786ba7f627a909e078850e7c64c",
+  "bdb953b4245c83c757d7aadea40f37a4",
+  "dcbc140b5513384b5eb87a053c5509b3",
+  "3db8c22e48bff8f48e4a0311e08ab671",
+  "b87937221eb470f55f08bfc541780138",
+  "5357dd03c2c75b419c419081aa83d71a",
+  "5a36ae6e8b69ff54479bef6f3870cfc4",
+  "03ab75ef38fce008e622c9d8d455e54f",
+  "d751713988987e9331980363e24189ce",
+  "1cc19441f2de0ec5b5ee65f5edad7702",
+  "510a74550eba2aedb299f3a7ced9c825",
+  "53d744951a899bce5749167b10c4a387",
+  "4ef3c0cb586a194677b38f03e6fe8b2f",
+  "d751713988987e9331980363e24189ce",
+  "efdefb0fc2046a338d3e45d5e48abc86",
+  "40a8d021e355a600fae26bb0f8b8e57f",
+  "504f8214ac2a5c8b14055ec08f4da31f",
+  "ff17b518373809e144884f3a49fd134b",
+  "f196be768690da3d67d2554f61d71c33",
+  "caccfdaff622823cd9a9fbbe7d7e8e8c",
+  "d751713988987e9331980363e24189ce",
+  "d9b42b82643229b4ad026483398f87b0",
+  "68bbea14f634b1550fd739b88398c070",
+  "f8e8160c414b6f1b34cbdd5e916c1252",
+  "429c26a09106f7fed53665708dd8b2cd",
+  "f72393b62e5955f0632efe1c33360941",
+  "4662bc57c73c772211caccb2b96703ae",
+  "d4074fad9cafbf60301ae61a33b8196e",
+  "8834eb4bbb05306f42a83fc4abcab667",
+  "932d9b868e88d74e683974b98777a52c",
+  "7d9cf013acd20a02166d0ce5bc92d150",
+  "a8fb271540bdf47b1bf77248445434b9",
+  "a5fcc69e65827064128a379a05c9bdfa",
+  "d45714f4ac767b8fc8fb082f27d92636",
+  "a1120b632bd91fda8ecdca34120193a5",
+  "871bb9839f0be10f9e7efeca3a65ad02",
+  "25a03edb95ad68d1eddb0b289a506637",
+  "dc2481467e94ede287211cb929905ebb",
+  "871bb9839f0be10f9e7efeca3a65ad02",
+  "1c09932d706bb3dab7cc20463578a152",
+  "caccfdaff622823cd9a9fbbe7d7e8e8c",
+  "b79780ce538234fbf7fc7efcb3007d8f",
+  "0014f64c31179cd33885186c1d7b821a",
+  "212e3b3e354b67d2b83e65f438acb408",
+  "07ee6fa048a242cb6eb958101c47255d",
+  "a8fb271540bdf47b1bf77248445434b9",
+  "01f36786ba7f627a909e078850e7c64c",
+  "c5375c4aca60a7869c9ef51fd258ffcf",
+  "0811050a17fbe5d7d237913b789edf26",
+  "7a71252670d32568112f4af3f91f64f1",
+  "13ac47d3e2b3d3d53bdec98168f444d1",
+  "f10ac8824f3870c807e8ca14e3977bcc",
+  "01f36786ba7f627a909e078850e7c64c",
+  "68bbea14f634b1550fd739b88398c070",
+  "5c36f0c6e350879ba3114e4d3f33888f",
+  "b9a6b69ae83c6c4386a55e730bcf58f5",
+  "64d00436f473ea9eee427525a952d16c",
+  "5a36ae6e8b69ff54479bef6f3870cfc4",
+  "65079c532b7fe90c6e2c9b34f865dcb9",
+  "87d14c2b66431ccecdf9226491cb63b6",
+  "2444cd6d4f09340cb9bb84fbfc4be6d5",
+  "19667c55a3249369070cc71456c88cbe",
+  "65079c532b7fe90c6e2c9b34f865dcb9",
+  "d751713988987e9331980363e24189ce",
+  "d2cdd86c41ecbdc00bde489a77c28c20",
+  "2fafc3e24fe8d955344f62c1af920a20",
+  "01f36786ba7f627a909e078850e7c64c",
+  "9cc9ebf3205286f9322337fad1a83935",
+  "493a3a3d36ede48b7c7b4a4c6034aa6e",
+  "5089300ac37f7c47753126941e8a323b",
+  "03af01ff6c8f428cb8e362d41bd74ba3",
+  "65e4687e658f4a87e2addf472d926fe3",
+  "e4209cacd3c726fe278a5415bf421ac1",
+  "c809e48571a92c04ffd306eb7a82c8f6",
+  "d4c4f8e1536dd88622743a6bc02dc9d9",
+  "e233b4b12426fd3173c7c14937b65bd5",
+  "01f36786ba7f627a909e078850e7c64c",
+  "ff9245380bd91c588d388b8836d51b29",
+  "486ffff52a949a4e74c3988ae995f2d3",
+  "f196be768690da3d67d2554f61d71c33",
+  "660307d5b5d05188895c7238bacfdb5f",
+  "f09952052bffdf735677c7f62474235e",
+  "a5fcc69e65827064128a379a05c9bdfa",
+  "01f36786ba7f627a909e078850e7c64c",
+  "b87937221eb470f55f08bfc541780138",
+  "65e4687e658f4a87e2addf472d926fe3",
+  "d751713988987e9331980363e24189ce",
+  "a1120b632bd91fda8ecdca34120193a5",
+  "caccfdaff622823cd9a9fbbe7d7e8e8c",
+  "c809e48571a92c04ffd306eb7a82c8f6",
+  "5947d801b7480b4f4fd1e33b06546079",
+  "3a54f7c17ad68b4c8593957abf51b642",
+  "8c06f91287317ba99c230ad0cd461e17",
+  "cbd0f7a17af7b8ab18d02d7de3f2cf06",
+  "d751713988987e9331980363e24189ce",
+  "f8e8160c414b6f1b34cbdd5e916c1252",
+  "35090feb0817820efbf67356932c5174",
+  "9ae5dd08dacee31e71d27c8fc38a3eef",
+  "b98ce96699f01d3dc8f4acdd94281c05",
+  "3f1ca586e073dca69b8173e94add78a1",
+  "e2abbdac1703eb39bfbf001960da8582",
+  "d9f324e9797331a7c2202d27b0c34a3d",
+  "1eb4b4d8a59213d82c389b851ce98b6d",
+  "f09952052bffdf735677c7f62474235e",
+  "382d3a747f1984f9186e4c54c891105f",
+  "d751713988987e9331980363e24189ce",
+  "42233a67678735c9f6d438dce2876133",
+  "96803811dbbd263bea06062c1d33ebc4",
+  "a16eaca3385e2636dadc7cc1c1c63fec",
+  "f76ad469ba2ccdfc919f435e022ccdfc",
+  "a888171a1bc2d12b242d3617ba80a0b3",
+  "f196be768690da3d67d2554f61d71c33",
+  "f196be768690da3d67d2554f61d71c33",
+  "d6141d7e49a383888e9eb0c1b49fb0e9",
+  "c4ed28dc45343335cbdf8a369080f6ed",
+  "68bbea14f634b1550fd739b88398c070",
+  "ddc26f63fcc92306a9fc138f2677bcc3",
+  "43f970813293c7daba2cd3daad99beb3",
+  "ba882d745610ce88bf3a625efd347c97",
+  "f72393b62e5955f0632efe1c33360941",
+  "d795798c1f60c90b83dc3d7928bdbb28",
+  "f196be768690da3d67d2554f61d71c33",
+  "b87937221eb470f55f08bfc541780138",
+  "e52d4272253a679a641332f81f2bc438",
+  "245a52c96f125163553f5dbafb004b9d",
+  "4f4bc7c8053cc2562c06106f3aecf411",
+  "5947d801b7480b4f4fd1e33b06546079",
+  "c809e48571a92c04ffd306eb7a82c8f6",
+  "d45714f4ac767b8fc8fb082f27d92636",
+  "e0a5ef9c311939c1faff8b26b0e178c2",
+  "b98ce96699f01d3dc8f4acdd94281c05",
+  "d0be64381f742ea5fd8cf66a47541dc7",
+  "68bbea14f634b1550fd739b88398c070",
+  "f09952052bffdf735677c7f62474235e",
+  "660307d5b5d05188895c7238bacfdb5f",
+  "01f36786ba7f627a909e078850e7c64c",
+  "6c5509486378fa885241d29b1f35a3c5",
+  "d751713988987e9331980363e24189ce",
+  "a5fcc69e65827064128a379a05c9bdfa",
+  "293da6157d5ed8cd1e9fcd6900a9ea40",
+  "8b3125d725a89c70a695a27fac2d0198",
+  "d4c4f8e1536dd88622743a6bc02dc9d9",
+  "efd216d859a4bec1c4af7b258ca4edbf",
+  "f8e8ac82c6ddfe4ee1e8d49a98b7c972",
+  "65079c532b7fe90c6e2c9b34f865dcb9",
+  "03ab75ef38fce008e622c9d8d455e54f",
+  "01450ad487587e7463fcdd0bd06ceec6",
+  "a888171a1bc2d12b242d3617ba80a0b3",
+  "a5fcc69e65827064128a379a05c9bdfa",
+  "d751713988987e9331980363e24189ce",
+  "ccfb7fc369a5c4e1cdb219c65dbf8936",
+  "40c7f9eb8aa9caec9f6c9993d2dc0635",
+  "d751713988987e9331980363e24189ce",
+  "65e4687e658f4a87e2addf472d926fe3",
+  "134eb70a988f20bf6c31e3f8af00357f",
+  "8c53161cd4684a3d5049b07e14dcb654",
+  "d45714f4ac767b8fc8fb082f27d92636",
+  "f72393b62e5955f0632efe1c33360941",
+  "d751713988987e9331980363e24189ce",
+  "d751713988987e9331980363e24189ce",
+  "ddc26f63fcc92306a9fc138f2677bcc3",
+  "84c49cc9e1e532b779c74c6fdbd131f1",
+  "a5fcc69e65827064128a379a05c9bdfa",
+  "f2f7aeac6782c39f0253a6ffb29240ba",
+  "e727b4a0ba86ec599623d825078a88af",
+  "5a36ae6e8b69ff54479bef6f3870cfc4",
+  "01f36786ba7f627a909e078850e7c64c",
+  "7ca5439fc7f11e04fd884527e271b1cb",
+  "a969092d4f91e852520d55a499afa5d2",
+  "4ef3c0cb586a194677b38f03e6fe8b2f",
+  "b87937221eb470f55f08bfc541780138",
+  "4662bc57c73c772211caccb2b96703ae",
+  "1cc19441f2de0ec5b5ee65f5edad7702",
+  "c809e48571a92c04ffd306eb7a82c8f6",
+  "a8ba594bb9f3a8cfd2bead9a1afc57e5",
+  "d751713988987e9331980363e24189ce",
+  "132d82b401db2d815d1522e6c44be20f",
+  "1ea7b00ee0987c77a93f292bd02612a3",
+  "40a8d021e355a600fae26bb0f8b8e57f",
+  "6b8777ec85d741d12a79546295344d77",
+  "8b3125d725a89c70a695a27fac2d0198",
+  "00870f9b74fca551964528f25fe979b2",
+  "f196be768690da3d67d2554f61d71c33",
+  "25a03edb95ad68d1eddb0b289a506637",
+  "43f970813293c7daba2cd3daad99beb3",
+  "53d744951a899bce5749167b10c4a387",
+  "dde4f0ac9493fd9cdac0100fee023722",
+  "1cc19441f2de0ec5b5ee65f5edad7702",
+  "8983d5db28da9d97e28ad2a4cc96d0e0",
+  "8662c920bfe0bc7d0f5a485bd6470559",
+  "60270b863c67423f6fef2f69de5420e8",
+  "cbd0f7a17af7b8ab18d02d7de3f2cf06",
+  "ae934acf2a48aa270164cf84a5aa20de",
+  "d751713988987e9331980363e24189ce",
+  "d33fa94547823b7a9f32975a9c370436",
+  "01f36786ba7f627a909e078850e7c64c",
+  "1a5e7e56f6288c294243cfdb7baad427",
+  "01f36786ba7f627a909e078850e7c64c",
+  "a888171a1bc2d12b242d3617ba80a0b3",
+  "d66fc5148c420d33baf7b27b88c4754b",
+  "a5fcc69e65827064128a379a05c9bdfa",
+  "b0539b23812efca9ddf1584a71edf058",
+  "52ae5676ad6d101fc528db822d7bea0b",
+  "c2b8d8761c0b574b8f887ec7031285bc",
+  "8d9f3f678bf888293043c242a9ab73d1",
+  "87c0d7c7f97fbf879c5d3d78a1c76b38",
+  "f196be768690da3d67d2554f61d71c33",
+  "b87937221eb470f55f08bfc541780138",
+  "b9a6b69ae83c6c4386a55e730bcf58f5",
+  "9d4df79121ab5abcbe0a73016b0f1241",
+  "a888171a1bc2d12b242d3617ba80a0b3",
+  "b2ef8ee4777320a0aec1d4b740e0cf85",
+  "d45714f4ac767b8fc8fb082f27d92636",
+  "05e515d90e9809804c21f496e1bc8a7f",
+  "01f36786ba7f627a909e078850e7c64c",
+  "40c7f9eb8aa9caec9f6c9993d2dc0635",
+  "01f36786ba7f627a909e078850e7c64c",
+  "6de6fe29a97b72e30e245c9ad31724d6",
+  "09757fdb2b627799955668c761570da9",
+  "53d744951a899bce5749167b10c4a387",
+  "871bb9839f0be10f9e7efeca3a65ad02",
+  "7716a49e06d0cf788a692d2d3d7f80fc",
+  "01ef9090cbb08d3b3ba5993dbac8532b",
+  "62c7c6baa6e0f9e1c07c18cebafed08b",
+  "40c7f9eb8aa9caec9f6c9993d2dc0635",
+  "df9e36980b6450d470dfb1d9edce62d4",
+  "5a36ae6e8b69ff54479bef6f3870cfc4",
+  "f196be768690da3d67d2554f61d71c33",
+  "f342b954e60e3e243ae43efd43fb8b3f",
+  "3dc4e846e9367c3ecf0ec7d42124d64d",
+  "49bfd8cdd4fb96219799475b616ef58d",
+  "ff17b518373809e144884f3a49fd134b",
+  "c6a62a939e2302a4afee3e9f22d9649b",
+  "caccfdaff622823cd9a9fbbe7d7e8e8c",
+  "9ae124ce0e1270403ee4127d3e329bbc",
+  "2203095b4942d3b5ce81bc9b6cb9fb52",
+  "ca9aa8bb3589c66eee39d3def2fb9fed",
+  "c553c016c3615b6c4bf09b33fa4475c6",
+  "4dbc7fd17ffc3041d45cde68cec3304c",
+  "0043aaea3191da8cf5b41b006cd22da8",
+  "68bbea14f634b1550fd739b88398c070",
+  "1cc19441f2de0ec5b5ee65f5edad7702",
+  "6b60f2571322fce9aea6fb6bc08ae9f6",
+  "493a3a3d36ede48b7c7b4a4c6034aa6e",
+  "42233a67678735c9f6d438dce2876133",
+  "c4ed28dc45343335cbdf8a369080f6ed",
+  "7cdcab3be3710a4da7a71220ed95b8f7",
+  "c5032c5b78acfacc8535c2a6c6757f79",
+  "ec46c5ae16146253fa2c63e5e39a1fba",
+  "f70ff93b3ed16e58f9dd690e06d7ddda",
+  "5a36ae6e8b69ff54479bef6f3870cfc4",
+  "f196be768690da3d67d2554f61d71c33",
+  "6b60f2571322fce9aea6fb6bc08ae9f6",
+  "057f392366d5fe718178e514770a329c",
+  "1e5054913e5229e59a2c89aa89d76cb8",
+  "b98ce96699f01d3dc8f4acdd94281c05",
+  "c6a62a939e2302a4afee3e9f22d9649b",
+  "f196be768690da3d67d2554f61d71c33",
+  "5a36ae6e8b69ff54479bef6f3870cfc4",
+  "493a3a3d36ede48b7c7b4a4c6034aa6e",
+  "8651239e74288cd798f8430b211728e7",
+  "d795798c1f60c90b83dc3d7928bdbb28",
+  "c64e58a227821fb125be0305a7bdbf3b",
+  "7d9cf013acd20a02166d0ce5bc92d150",
+  "5a36ae6e8b69ff54479bef6f3870cfc4",
+  "1a34591644e4b5901bf11c85e8f76b78",
+  "177b70897d112a76bb04aa78370f13d8",
+  "c809e48571a92c04ffd306eb7a82c8f6",
+  "1a34591644e4b5901bf11c85e8f76b78",
+  "d9f324e9797331a7c2202d27b0c34a3d",
+  "a558a15dcefe8ac647d7d2ba3deb4efb",
+  "d751713988987e9331980363e24189ce",
+  "afbdbde1d4f079ce0b84bc7e132bbd15",
+  "d751713988987e9331980363e24189ce",
+  "a16eaca3385e2636dadc7cc1c1c63fec",
+  "43e60959f9ca91bb0b0b38a9627d4530",
+  "871bb9839f0be10f9e7efeca3a65ad02",
+  "f09952052bffdf735677c7f62474235e",
+  "f8e8ac82c6ddfe4ee1e8d49a98b7c972",
+  "01f36786ba7f627a909e078850e7c64c",
+  "b010bc0f9f3823cf2c20a4d1d5d47127",
+  "cf092ff769cfbd2cde7f9f30a92c9d02",
+  "d45714f4ac767b8fc8fb082f27d92636",
+  "293da6157d5ed8cd1e9fcd6900a9ea40",
+  "f27670195404b276c2995e4cb8db3d3c",
+  "1cc19441f2de0ec5b5ee65f5edad7702",
+  "68bbea14f634b1550fd739b88398c070",
+  "f09952052bffdf735677c7f62474235e",
+  "710054fbba55a39eb3ad57bc5d4a42f3",
+  "c352666d97f1d651b9f1953243268b35",
+  "b98ce96699f01d3dc8f4acdd94281c05",
+  "ea9c74a7287fabc75231f301207051b2",
+  "da479e287d9c54cd741f09eae6bb847c",
+  "660307d5b5d05188895c7238bacfdb5f",
+  "4c5edeeb5769a62726103e20d1e92623",
+  "65e4687e658f4a87e2addf472d926fe3",
+  "f196be768690da3d67d2554f61d71c33",
+  "06104fce538cf15c8f8edfbe5ce359d2",
+  "01f36786ba7f627a909e078850e7c64c",
+  "510a74550eba2aedb299f3a7ced9c825",
+  "3f1ca586e073dca69b8173e94add78a1",
+  "f196be768690da3d67d2554f61d71c33",
+  "b1de0ad1413dee0691f0600bdf070440",
+  "46b021dfc0c7d9761c7823d5376be8b0",
+  "caccfdaff622823cd9a9fbbe7d7e8e8c",
+  "38b7b6a73cb375bf108bad18f9e00a41",
+  "aebddc2af63bec9cbddd7e4e5db1b7d7",
+  "87d14c2b66431ccecdf9226491cb63b6",
+  "5a36ae6e8b69ff54479bef6f3870cfc4",
+  "ae21700d0fa614429c11b3f82b25778d",
+  "01f36786ba7f627a909e078850e7c64c",
+  "14fc37f01c3cd9a3734d0df3f688c331",
+  "510a74550eba2aedb299f3a7ced9c825",
+  "660307d5b5d05188895c7238bacfdb5f",
+  "d45714f4ac767b8fc8fb082f27d92636",
+  "b87937221eb470f55f08bfc541780138",
+  "1cc19441f2de0ec5b5ee65f5edad7702",
+  "2c01185834273e28159b43590ddca57f",
+  "293da6157d5ed8cd1e9fcd6900a9ea40",
+  "8290b21898ba517e0e1fe275905f0ca8",
+  "d45714f4ac767b8fc8fb082f27d92636",
+  "01f36786ba7f627a909e078850e7c64c",
+  "01f36786ba7f627a909e078850e7c64c",
+  "f444ad4a730ac0db38ee9943ea1be125",
+  "d751713988987e9331980363e24189ce",
+  "fe9b79c77aaab82660c2578b2e04b290",
+  "1cc19441f2de0ec5b5ee65f5edad7702",
+  "5a36ae6e8b69ff54479bef6f3870cfc4",
+  "4ef3c0cb586a194677b38f03e6fe8b2f",
+  "c809e48571a92c04ffd306eb7a82c8f6",
+  "b3048f5e7be95f0d33b8c654c234c4af",
+  "6dfc4a1bb6b5df3afa05a9919e204f45",
+  "c6803c19fd64bf318f78992d1b550dfb",
+  "b98ce96699f01d3dc8f4acdd94281c05",
+  "c809e48571a92c04ffd306eb7a82c8f6",
+  "9485e499d9f92dfe7efc378807a69eae",
+  "1fbb9410c7e28a06275195e46e6c3a3e",
+  "53d744951a899bce5749167b10c4a387",
+  "52a48516551a5cd5a9fd7405fa8673ec",
+  "f8e8ac82c6ddfe4ee1e8d49a98b7c972",
+  "b98ce96699f01d3dc8f4acdd94281c05",
+  "b9b4cbfab1e4971bd217264de2ed7f81",
+  "f8e8160c414b6f1b34cbdd5e916c1252",
+  "f8e8160c414b6f1b34cbdd5e916c1252",
+  "c809e48571a92c04ffd306eb7a82c8f6",
+  "d45714f4ac767b8fc8fb082f27d92636",
+  "510a74550eba2aedb299f3a7ced9c825",
+  "a888171a1bc2d12b242d3617ba80a0b3",
+  "01f36786ba7f627a909e078850e7c64c",
+  "f10ac8824f3870c807e8ca14e3977bcc",
+  "d0be64381f742ea5fd8cf66a47541dc7",
+  "2444cd6d4f09340cb9bb84fbfc4be6d5",
+  "01f36786ba7f627a909e078850e7c64c",
+  "5e5089aabd5939a1f62f66ad7b08313d",
+  "c809e48571a92c04ffd306eb7a82c8f6",
+  "d795798c1f60c90b83dc3d7928bdbb28",
+  "7716a49e06d0cf788a692d2d3d7f80fc",
+  "d45714f4ac767b8fc8fb082f27d92636",
+  "21330fce25a0474e1892d4499f1fd818",
+  "6c5f417b024613607016a8e37e0a65be",
+  "a16eaca3385e2636dadc7cc1c1c63fec",
+  "01f36786ba7f627a909e078850e7c64c",
+  "293da6157d5ed8cd1e9fcd6900a9ea40",
+  "1cc19441f2de0ec5b5ee65f5edad7702",
+  "a3a5830d35871b8afc0e5e0c375109bd",
+  "d751713988987e9331980363e24189ce",
+  "5a36ae6e8b69ff54479bef6f3870cfc4",
+  "fa626c2dec6e907c1a775a41c9f6222a",
+  "4c5edeeb5769a62726103e20d1e92623",
+  "a888171a1bc2d12b242d3617ba80a0b3",
+  "d45714f4ac767b8fc8fb082f27d92636",
+  "0566e056703f0ef856534682c9e99b0c",
+  "d751713988987e9331980363e24189ce",
+  "53d744951a899bce5749167b10c4a387",
+  "293da6157d5ed8cd1e9fcd6900a9ea40",
+  "b98ce96699f01d3dc8f4acdd94281c05",
+  "d751713988987e9331980363e24189ce",
+  "a16eaca3385e2636dadc7cc1c1c63fec",
+  "9ae124ce0e1270403ee4127d3e329bbc",
+  "c2b8d8761c0b574b8f887ec7031285bc",
+  "871bb9839f0be10f9e7efeca3a65ad02",
+  "f8e8160c414b6f1b34cbdd5e916c1252",
+  "863a302ff4287df073324bcd0123db36",
+  "d9f324e9797331a7c2202d27b0c34a3d",
+  "f196be768690da3d67d2554f61d71c33",
+  "254658323cf355b1edb9959e56d87594",
+  "5436c3504b81d7d1caffe6cb0343606f",
+  "d7f2347a1e9b64a609aaf1c212384760",
+  "1cc19441f2de0ec5b5ee65f5edad7702",
+  "f8e8160c414b6f1b34cbdd5e916c1252",
+  "510a74550eba2aedb299f3a7ced9c825",
+  "a948d6317f99621c3c9fcf5125b33da3",
+  "e407550740b2f4bad125a8d01f32bf50",
+  "c809e48571a92c04ffd306eb7a82c8f6",
+  "ed7ac0e1fa376da8f2c94a32f205e169",
+  "cb5ba29f053da94b661871f41dd3de84",
+  "8b3125d725a89c70a695a27fac2d0198",
+  "f27670195404b276c2995e4cb8db3d3c",
+  "d45714f4ac767b8fc8fb082f27d92636",
+  "52c55042ebe0e45047d798d00a3afe2f",
+  "d569c31edd5b2564c2d8036406a95db6",
+  "a16eaca3385e2636dadc7cc1c1c63fec",
+  "3f1ca586e073dca69b8173e94add78a1",
+  "65e4687e658f4a87e2addf472d926fe3",
+  "1cc19441f2de0ec5b5ee65f5edad7702",
+  "c6a62a939e2302a4afee3e9f22d9649b",
+  "b98ce96699f01d3dc8f4acdd94281c05",
+  "e015b1905ddbfe7c9335aef2077c5994",
+  "1cc19441f2de0ec5b5ee65f5edad7702",
+  "efabeb1b83fce4406588a21e321b36c8",
+  "d751713988987e9331980363e24189ce",
+  "1c09932d706bb3dab7cc20463578a152",
+  "44aa6ce0eef7793f359fb988bec12294",
+  "5fec7f3d6b0eb6e73d045b7228480894",
+  "53d744951a899bce5749167b10c4a387",
+  "b98ce96699f01d3dc8f4acdd94281c05",
+  "d751713988987e9331980363e24189ce",
+  "d751713988987e9331980363e24189ce",
+  "d751713988987e9331980363e24189ce",
+  "ff17b518373809e144884f3a49fd134b",
+  "c6a62a939e2302a4afee3e9f22d9649b",
+  "01f36786ba7f627a909e078850e7c64c",
+  "871bb9839f0be10f9e7efeca3a65ad02",
+  "94bfb522520fa5ed260787e848c88a66",
+  "d795798c1f60c90b83dc3d7928bdbb28",
+  "a05ba2a73d895c1aa0e81a866a1b7785",
+  "7cdcab3be3710a4da7a71220ed95b8f7",
+  "7716a49e06d0cf788a692d2d3d7f80fc",
+  "444fb0c9e14c685ae80438eb9fcc5302",
+  "a063be4be470ab4d1547a8fc0d281154",
+  "35e2965cd0cefc3664ea73a8455db664",
+  "1cc19441f2de0ec5b5ee65f5edad7702",
+  "01f36786ba7f627a909e078850e7c64c",
+  "c6a62a939e2302a4afee3e9f22d9649b",
+  "27c8114af2535578b407d92bff39e0a4",
+  "778fcef0393070299d46c69c4e71574e",
+  "a66b3cdb8c16dd48d3cde3ee2a868fd3",
+  "d751713988987e9331980363e24189ce",
+  "6b60f2571322fce9aea6fb6bc08ae9f6",
+  "665abbe5a3f45a6285b9adf0eff605c9",
+  "486ffff52a949a4e74c3988ae995f2d3",
+  "d85a493bfe13b49c32bdb63ebdda56f7",
+  "53d744951a899bce5749167b10c4a387",
+  "871bb9839f0be10f9e7efeca3a65ad02",
+  "cbae61f1ca6f938a8adbf7582844e77c",
+  "eecdc2b05bb5520851cf62ec5295cdd6",
+  "17285b3665543c3eb2652eba31a43cdd",
+  "c47c9d2084620c47be6d2f43421c4694",
+  "caccfdaff622823cd9a9fbbe7d7e8e8c",
+  "cf095d0c0a85bcc146c2a479026c8b66",
+  "01f36786ba7f627a909e078850e7c64c",
+  "d751713988987e9331980363e24189ce",
+  "9403eeb980cb988e620ddb6c64e653b9",
+  "f72393b62e5955f0632efe1c33360941",
+  "2f1eedbb6c3e7280b5cc9df6243b8f89",
+  "5fec7f3d6b0eb6e73d045b7228480894",
+  "cdb937c522e137e4fda36edac77f6f12",
+  "46b021dfc0c7d9761c7823d5376be8b0",
+  "5dd7f82ac45359a91d2f2de720392586",
+  "b15218ddd06e5b8aa505278dda8ac916",
+  "4a56535b5ff5b756073e91424cd298e4",
+  "a14ddec1bdbf29d8962d04232ebe6773",
+  "665abbe5a3f45a6285b9adf0eff605c9",
+  "01f36786ba7f627a909e078850e7c64c",
+  "f09952052bffdf735677c7f62474235e",
+  "382d3a747f1984f9186e4c54c891105f",
+  "22dde92c3907cd06536df41b20600515",
+  "f196be768690da3d67d2554f61d71c33",
+  "293da6157d5ed8cd1e9fcd6900a9ea40",
+  "510a74550eba2aedb299f3a7ced9c825",
+  "53d744951a899bce5749167b10c4a387",
+  "4ef3c0cb586a194677b38f03e6fe8b2f",
+  "293da6157d5ed8cd1e9fcd6900a9ea40",
+  "1a34591644e4b5901bf11c85e8f76b78",
+  "293da6157d5ed8cd1e9fcd6900a9ea40",
+  "8b3125d725a89c70a695a27fac2d0198"
+ ]
+}

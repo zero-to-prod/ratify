@@ -214,20 +214,6 @@ final readonly class Architecture implements JsonSerializable
         return array_merge([], ...array_map(fn (Tool $Tool): array => $Tool instanceof WritesFiles ? $Tool->files($this) : [], $this->tools()));
     }
 
-    /** @return list<string> the options that shapes use and no tool checks, which do nothing */
-    public function unchecked(): array
-    {
-        $used = [];
-
-        foreach ($this->Shapes->shapes as $shape) {
-            array_push($used, ...array_keys($shape), ...array_merge([], ...array_map(array_keys(...), array_values($shape['classes'] ?? []))));
-        }
-
-        $checked = array_map(fn (Tool $Tool): array => $Tool instanceof EnforcesShapes ? $Tool->checks() : [], $this->tools());
-
-        return array_values(array_diff(array_unique($used), Shapes::modifiers, ...$checked));
-    }
-
     /**
      * The definition with every reference resolved, and paths from the root, so that two checkouts compare. With rules or
      * coverage it says what each file is asked, and so reads them.
@@ -273,19 +259,23 @@ final readonly class Architecture implements JsonSerializable
         return $definition;
     }
 
-    /** @throws InvalidArgumentException when a rule that was given has the name of one of shapes, or no tool checks it */
+    /**
+     * Shape rules are asked about too, as an option that no tool checks would otherwise do nothing, and say nothing.
+     *
+     * @throws InvalidArgumentException when a rule that was given has the name of one of shapes, or no tool checks what a rule expects
+     */
     private function refuseUnchecked(): void
     {
-        if ($this->rules === []) {
-            return;
-        }
-
-        $ofShapes = array_flip(array_map(fn (Rule $Rule): string => $Rule->name, $this->Shapes->rules()));
-        $adapters = array_filter($this->tools(), fn (Tool $Tool): bool => $Tool instanceof Adapter);
+        $ofShapes = $this->Shapes->rules();
+        $names = array_flip(array_map(fn (Rule $Rule): string => $Rule->name, $ofShapes));
 
         foreach ($this->rules as $Rule) {
-            isset($ofShapes[$Rule->name]) && throw new InvalidArgumentException("$Rule->name is the name of a rule of `shapes`.");
+            isset($names[$Rule->name]) && throw new InvalidArgumentException("$Rule->name is the name of a rule of `shapes`.");
+        }
 
+        $adapters = array_filter($this->tools(), fn (Tool $Tool): bool => $Tool instanceof Adapter);
+
+        foreach ([...$ofShapes, ...$this->rules] as $Rule) {
             foreach ($Rule->expect as $Expectation) {
                 array_any($adapters, fn (Adapter $Adapter): bool => $Adapter->supports($Rule, $Expectation))
                     || throw new InvalidArgumentException("No tool checks that $Rule->name expects ".$Expectation::class.'.');

@@ -5,7 +5,6 @@ use Acme\Integrations\Google\Read\ListCall;
 use Acme\Rules\OpenRule;
 use Zerotoprod\Ratify\ComposerLocator;
 use Zerotoprod\Ratify\Expectations\HasNoConstructor;
-use Zerotoprod\Ratify\Kind;
 use Zerotoprod\Ratify\Resolution;
 use Zerotoprod\Ratify\Rule;
 use Zerotoprod\Ratify\ScannedSubjects;
@@ -48,49 +47,6 @@ function subjectsUnder(string $root, string $path): array
 }
 
 /**
- * What a value of an option asks, said here again and apart from the rules.
- *
- * @return array<string, array<string, mixed>> by what ends the name of the rule
- */
-function askedBy(string $option, mixed $value, string $self): array
-{
-    $of = fn (string $class, array $properties = []): array => ['expectation' => "Zerotoprod\\Ratify\\Expectations\\$class", ...$properties];
-
-    if ($option === 'parameters') {
-        assert(is_array($value));
-
-        return [
-            ...($value['inject'] ?? []) === [] ? [] : ['parameters.inject' => $of('ParametersInjected', ['inject' => $value['inject']])],
-            ...($value['order'] ?? []) === [] ? [] : ['parameters.order' => $of('ParametersOrdered', ['attributes' => $value['order']])],
-        ];
-    }
-
-    $asked = match ($option) {
-        'kind' => $of('IsKind', ['kind' => $value]),
-        'final' => $value === true ? $of('IsFinal') : null,
-        'readonly' => $value === true ? $of('IsReadonly') : null,
-        'invokable' => $value === true ? $of('IsInvokable') : null,
-        'constructor' => $value === false ? $of('HasNoConstructor') : null,
-        'extends' => is_string($value) ? $of('Extending', ['class' => $value]) : ($value === false ? $of('ExtendsNothing') : null),
-        'implements' => $of('Implementing', ['class' => $value]),
-        'traits' => $value === [] ? null : $of('UsesTraits', ['classes' => $value]),
-        'attributes' => $value === [] ? null : $of('HasAttributes', ['classes' => $value]),
-        'withoutAttributes' => $value === [] ? null : $of('LacksAttributes', ['classes' => $value]),
-        'suffix' => $of('HasSuffix', ['suffix' => $value]),
-        'withoutSuffix' => $of('LacksSuffix', ['suffix' => $value]),
-        'methods' => $value === [] ? null : $of('HasMethods', ['methods' => $value]),
-        'publicMethods' => $of('NoPublicMethodsBesides', ['methods' => $value]),
-        'returns' => $of('Returns', ['type' => $value]),
-        'mayUse' => $of('MayUse', ['names' => [$self, ...(array) $value]]),
-        'mayNotUse' => $value === [] ? null : $of('MayNotUse', ['names' => $value]),
-        'usedOnlyBy' => $of('UsedOnlyBy', ['names' => $value]),
-        default => throw new InvalidArgumentException($option),
-    };
-
-    return $asked === null ? [] : [$option => $asked];
-}
-
-/**
  * @param  array<string, array<string, list<string>>>  $asked
  * @return array<string, array<string, list<string>>>
  */
@@ -111,71 +67,35 @@ function ordered(array $asked): array
 }
 
 /**
- * What Shapes holds each class to that its file is named for, and what its rules ask of it.
+ * What the rules of the shapes ask of each class that its file is named for, by option, with whether it is to be fixed.
  *
- * @return array{array<string, array<string, list<string>>>, array<string, array<string, list<string>>>}
+ * @return array<string, array<string, list<string>>>
  */
-function parity(Shapes $Shapes): array
+function askedByRules(Shapes $Shapes): array
 {
     $subjects = array_values(array_filter(subjectsUnder($Shapes->root, $Shapes->path), fn (Subject $Subject): bool => $Subject->class !== null
         && $Subject->class === $Shapes->namespaceOf("$Shapes->root/$Subject->path")));
-    $kinds = array_column(array_map(fn (Subject $Subject): array => [$Subject->class, $Subject->kind], $subjects), 1, 0);
-    $expected = [];
-    $got = [];
-    // Each value with whether it is to be fixed, which the folder that holds the class says.
-    $add = function (string $class, array $asked, bool $fix, string $prefix = '') use (&$expected, $kinds): void {
-        foreach ($asked as $suffix => $expectation) {
-            $option = explode('.', $suffix)[0];
-
-            if (in_array($option, ['kind', 'mayUse', 'mayNotUse', 'usedOnlyBy'], true) || $kinds[$class] === Kind::Class_) {
-                $expected[$class][$prefix.$suffix][] = json_encode([$expectation, $fix], JSON_THROW_ON_ERROR);
-            }
-        }
-    };
-
-    foreach ($Shapes->all as $namespace => $shape) {
-        foreach (array_diff(array_keys($shape), [...Shapes::modifiers, 'classes', 'onlyHere']) as $option) {
-            foreach (array_intersect($Shapes->held($namespace, $option), array_keys($kinds)) as $class) {
-                $add($class, askedBy($option, $shape[$option] ?? null, $namespace), $shape['fix'] ?? true);
-            }
-        }
-
-        foreach (array_keys($shape['classes'] ?? []) as $name) {
-            if (isset($kinds["$namespace\\$name"])) {
-                foreach ($Shapes->shapeOf($namespace, $name) as $option => $value) {
-                    $add("$namespace\\$name", askedBy($option, $value, "$namespace\\$name"), $shape['fix'] ?? true, 'classes.');
-                }
-            }
-        }
-
-        foreach ($shape['onlyHere'] ?? [] as $option) {
-            $valueOf = fn (array $of): ?string => is_string($value = $of[$option] ?? null) ? ($value === 'string enum' ? 'enum' : $value) : null;
-            $value = $valueOf($shape);
-
-            if ($value === null) {
-                continue;
-            }
-
-            $homes = array_keys(array_filter($Shapes->all, fn (array $other): bool => $valueOf($other) === $value));
-            $expectation = ['expectation' => 'Zerotoprod\Ratify\Expectations\MayNot'.['kind' => 'BeKind', 'suffix' => 'HaveSuffix', 'extends' => 'Extend', 'implements' => 'Implement'][$option], 'value' => $value];
-
-            foreach (array_keys($kinds) as $class) {
-                if (! array_any($homes, fn (string $home): bool => str_starts_with($class, "$home\\"))) {
-                    $expected[$class]["onlyHere.$option"][] = json_encode([$expectation, $shape['fix'] ?? true], JSON_THROW_ON_ERROR);
-                }
-            }
-        }
-    }
+    $asked = [];
 
     foreach (new Resolution($Shapes->rules(), $subjects)->bound() as $Bound) {
-        // A folder has no `.`, so the name splits at its first one.
-        // A class may be written with a `<Name>`, and each answer is by class already.
-        // Where folders that are as deep differ on `fix`, a rule has two parts.
-        $asked = (string) preg_replace(['/^classes\.[^.]+\./', '/\.(un)?fixed$/'], ['classes.', ''], explode('.', $Bound->Rule->name, 2)[1]);
-        $got[(string) $Bound->Subject->class][$asked][] = json_encode([$Bound->Expectation, $Bound->Rule->fix], JSON_THROW_ON_ERROR);
+        // A folder has no `.`, so the name splits at its first one. A class may be written with a `<Name>`, and each answer
+        // is by class already. Where folders that are as deep differ on `fix`, a rule has two parts.
+        $option = (string) preg_replace(['/^classes\.[^.]+\./', '/\.(un)?fixed$/'], ['classes.', ''], explode('.', $Bound->Rule->name, 2)[1]);
+        $asked[(string) $Bound->Subject->class][$option][] = json_encode([$Bound->Expectation, $Bound->Rule->fix], JSON_THROW_ON_ERROR);
     }
 
-    return [ordered($expected), ordered($got)];
+    return ordered($asked);
+}
+
+/**
+ * What the lookups of Shapes, which settled precedence before the rules did, answered for these cases.
+ *
+ * @return array{cases: array<string, array<string, array<string, list<string>>>>, random: list<string>, faults: list<string>}
+ */
+function precedence(): array
+{
+    /** @var array{cases: array<string, array<string, array<string, list<string>>>>, random: list<string>, faults: list<string>} */
+    return json_decode((string) file_get_contents(__DIR__.'/Fixtures/precedence.json'), true, flags: JSON_THROW_ON_ERROR);
 }
 
 /**
@@ -195,10 +115,8 @@ function parityShapes(array $shapes): Shapes
     return new Shapes(parityProject(), 'Acme', 'src', $shapes);
 }
 
-it('asks of each class what Shapes does', function (array $shapes) {
-    [$expected, $got] = parity(parityShapes($shapes));
-
-    expect($got)->toBe($expected)->not->toBeEmpty();
+it('asks of each class what precedence says', function (array $shapes) {
+    expect(askedByRules(parityShapes($shapes)))->toBe(precedence()['cases'][(string) $this->dataName()])->not->toBeEmpty();
 })->with([
     'a deeper override' => [['Acme\Actions' => ['suffix' => 'Action'], 'Acme\Actions\Deep' => ['suffix' => 'Open']]],
     'a deeper false' => [['Acme' => ['final' => true, 'extends' => false, 'traits' => ['A']], 'Acme\Rules' => ['final' => false, 'extends' => null, 'traits' => []]]],
@@ -229,7 +147,7 @@ it('asks of each class what Shapes does', function (array $shapes) {
     ]]],
 ]);
 
-it('asks what Shapes does of any definition that it takes', function () {
+it('asks what precedence says of any definition that it takes', function () {
     $folders = [
         'Acme', 'Acme\Actions', 'Acme\Actions\Deep', 'Acme\Rules', 'Acme\Integrations', 'Acme\Integrations\<System>', 'Acme\Integrations\Google',
         'Acme\Integrations\<System>\Read', 'Acme\<Kind>\Google\Read', 'Acme\Integrations\Google\Read', 'Acme\Integrations\Google\Read\Old',
@@ -267,24 +185,14 @@ it('asks what Shapes does of any definition that it takes', function () {
             continue;
         }
 
-        [$expected, $got] = parity($Shapes);
-        $taken++;
+        // The shapes are compared too, so that a failure says which they were.
+        $expected = precedence()['random'][$taken++];
 
-        expect([$shapes, $got])->toBe([$shapes, $expected]);
+        expect([$shapes, md5((string) json_encode(askedByRules($Shapes)))])->toBe([$shapes, $expected]);
     }
 
-    expect($taken)->toBeGreaterThan(300);
+    expect($taken)->toBe(count(precedence()['random']));
 });
-
-it('asks of another project what its Shapes do', function () {
-    $json = json_decode((string) file_get_contents((string) getenv('PARITY_JSON')), true, flags: JSON_THROW_ON_ERROR);
-    assert(is_array($json) && is_array($json['shapes']));
-    $Shapes = new Shapes((string) getenv('PARITY_ROOT'), (string) getenv('PARITY_NAMESPACE'), (string) getenv('PARITY_PATH'), $json['shapes']);
-    [$expected, $got] = parity($Shapes);
-    fwrite(STDERR, sprintf("\n%d classes, %d values, %d rules\n", count($expected), array_sum(array_map(fn (array $options): int => array_sum(array_map(count(...), $options)), $expected)), count($Shapes->rules())));
-
-    expect($got)->toBe($expected);
-})->skip(fn (): bool => getenv('PARITY_ROOT') === false, 'PARITY_ROOT, PARITY_NAMESPACE, PARITY_PATH and PARITY_JSON are not set.');
 
 it('names each rule for its folder and option, and says it in data', function (array $shapes, array $expected) {
     $rules = parityShapes($shapes)->rules();

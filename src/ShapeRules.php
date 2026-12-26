@@ -11,7 +11,7 @@ use Zerotoprod\Ratify\Selectors\Not;
 
 /**
  * `shapes` as rules that only add. Where a shape gives way to another, its selector leaves that out, so that one rule holds for a
- * class and an option, as with Shapes::held().
+ * class and an option. Precedence is settled here, so that no tool has to.
  *
  * @internal
  *
@@ -28,7 +28,8 @@ final readonly class ShapeRules
     /** @var array<string, string> the namespace with `*`, by the one with its `<Name>`s */
     private array $patterns;
 
-    public function __construct(private Shapes $Shapes)
+    /** @param  array<string, Options>  $all  by namespace on disk, as Shapes has settled it */
+    public function __construct(private Shapes $Shapes, private array $all)
     {
         /** @var array<string, Options> $written */
         $written = $Shapes->written;
@@ -306,7 +307,7 @@ final readonly class ShapeRules
     {
         $rules = [];
 
-        foreach ($this->Shapes->all as $folder => $shape) {
+        foreach ($this->all as $folder => $shape) {
             foreach ($shape['onlyHere'] ?? [] as $option) {
                 $value = self::valueOf($shape, $option);
 
@@ -316,7 +317,7 @@ final readonly class ShapeRules
 
                 $homes = [];
 
-                foreach ($this->Shapes->all as $namespace => $other) {
+                foreach ($this->all as $namespace => $other) {
                     if (self::valueOf($other, $option) === $value) {
                         $homes[] = new In($namespace);
                     }

@@ -6,7 +6,6 @@ use Tests\Fixtures\CheckerRule;
 use Tests\Fixtures\Formatter;
 use Tests\Fixtures\Layer;
 use Tests\Fixtures\Preset;
-use Tests\Fixtures\ShapeChecker;
 use Zerotoprod\Ratify\Architecture;
 use Zerotoprod\Ratify\Coverage;
 use Zerotoprod\Ratify\Difference;
@@ -133,12 +132,6 @@ it('reads nothing without rules, and finds no classes without a vendor directory
     expect(printed($Architecture))->not->toHaveKey('asked');
     file_put_contents("$root/src/Rules/Broken.php", '<?php namespace Acme\Rules; class Broken extends \Gone {}');
     expect($Architecture->Subjects->all()[0]->unresolved)->toBe(['Gone']);
-});
-
-it('works with a tool that checks only shapes', function () {
-    $Architecture = ruled(shapes: ['Acme\Rules' => ['final' => true]], plugins: [new ShapeChecker]);
-
-    expect($Architecture->unchecked())->toBeEmpty()->and(printed($Architecture))->not->toHaveKey('rules');
 });
 
 it('shows what a change of rules does', function (Closure $before, Closure $after, array $weaker) {

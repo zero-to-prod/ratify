@@ -1,6 +1,7 @@
 <?php
 
 use Acme\Integrations\Google\GoogleClient;
+use Acme\Integrations\Google\Read\ListCall;
 use Acme\Rules\OpenRule;
 use Tests\Fixtures\Checker;
 use Tests\Fixtures\Layer;
@@ -28,11 +29,16 @@ it('joins what a plugin brings for a folder with what the definition has', funct
     expect($Shapes->written)->toEqual(['Acme\Integrations\<System>\Read' => [
         'suffix' => 'Call', 'except' => ['suffix' => ['Acme\Integrations\<System>\Read\Old']], 'mayUse' => ['Acme\Integrations\<System>\<System>Client'],
     ]])
-        ->and($Shapes->all['Acme\Integrations\Google\Read'])->toMatchArray(['suffix' => 'Call', 'mayUse' => [GoogleClient::class]]);
+        ->and(askedOfClass($Shapes, ListCall::class))->toBe([
+            'HasSuffix' => ['suffix' => 'Call'], 'MayUse' => ['names' => ['Acme\Integrations\Google\Read', GoogleClient::class]],
+        ]);
 });
 
 it('takes a folder that only a plugin has a shape for, by its case', function () {
-    expect(shaped([], [new Shape(Layer::rules, ['mayUse' => [Layer::rules]])])->Shapes->all)->toBe(['Acme\Rules' => ['mayUse' => ['Acme\Rules'], 'except' => []]]);
+    $Shapes = shaped([], [new Shape(Layer::rules, ['mayUse' => [Layer::rules]])])->Shapes;
+
+    expect(array_keys($Shapes->written))->toBe(['Acme\Rules'])
+        ->and(askedOfClass($Shapes, OpenRule::class))->toBe(['MayUse' => ['names' => ['Acme\Rules', 'Acme\Rules']]]);
 });
 
 it('is the same for any order', function () {
@@ -79,9 +85,13 @@ it('refuses a plugin that loosens', function (string $option, mixed $value) {
 it('lets a folder be missing only when all that have a shape for it do', function () {
     $optional = new Shape('Acme\Jobs', ['final' => true, 'optional' => true]);
 
-    expect(shaped([], [$optional])->Shapes->all['Acme\Jobs'])->toHaveKey('optional', true)
-        ->and(shaped([], [$optional, new Shape('Acme\Jobs', ['suffix' => 'Job', 'optional' => true])])->Shapes->all['Acme\Jobs'])->toHaveKey('optional', true)
-        ->and(shaped(['Acme\Jobs' => ['suffix' => 'Job']], [$optional])->Shapes->all['Acme\Jobs'])->toHaveKey('final', true)->not->toHaveKey('optional');
+    $isOptional = fn (Architecture $Architecture): bool => $Architecture->Shapes->coverage()[0]->optional;
+    $joined = shaped(['Acme\Jobs' => ['suffix' => 'Job']], [$optional]);
+
+    expect($isOptional(shaped([], [$optional])))->toBeTrue()
+        ->and($isOptional(shaped([], [$optional, new Shape('Acme\Jobs', ['suffix' => 'Job', 'optional' => true])])))->toBeTrue()
+        ->and($isOptional($joined))->toBeFalse()
+        ->and(array_column($joined->allRules(), 'name'))->toBe(['Acme\Jobs.final', 'Acme\Jobs.suffix']);
 });
 
 it('refuses a shape that no tool reads, and one that is not an array', function () {

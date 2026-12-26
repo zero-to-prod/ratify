@@ -2,6 +2,7 @@
 
 use Acme\Actions\SendAction;
 use Acme\Integrations\Google\GoogleClient;
+use Acme\Integrations\Google\Read\ListCall;
 use Acme\Rules\MinimumRule;
 use Acme\Rules\OpenRule;
 use Tests\Fixtures\Layer;
@@ -37,46 +38,27 @@ it('refuses what it cannot use', function (array $shapes, string $message) {
     'two keys for the same folders' => [['Acme\Sources\<System>' => [], 'Acme\Sources\<Connection>' => []], 'the same folders as another shape'],
 ]);
 
-it('refuses a file that returns something else', function (string $code, string $message) {
-    $file = (string) tempnam(sys_get_temp_dir(), 'architecture');
-    file_put_contents($file, "<?php return $code;");
-
-    try {
-        expect(fn () => Shapes::load($file))->toThrow(InvalidArgumentException::class, $message);
-    } finally {
-        unlink($file);
-    }
-})->with([
-    'no array' => ['1', 'does not return an Architecture or an array'],
-    'a misspelled key' => ["['shape' => []]", 'unknown keys: shape'],
-    'the wrong kind of value' => ["['namespace' => 'Acme', 'path' => 1]", 'needs a string'],
-    'no namespace' => ["['path' => 'src']", 'needs a string'],
-    'no path' => ["['namespace' => 'Acme']", 'needs a string'],
-]);
-
 it('fills in what a name stands for', function () {
-    $shapes = shapes(['Acme\Integrations\<System>\Read' => ['mayUse' => ['Acme\Integrations\<System>\<System>Client']]])->all;
+    $Shapes = shapes(['Acme\Integrations\<System>\Read' => ['mayUse' => ['Acme\Integrations\<System>\<System>Client']]]);
 
-    expect($shapes)->toHaveKey('Acme\Integrations\Google\Read')
-        ->and($shapes['Acme\Integrations\Google\Read']['mayUse'] ?? null)->toBe([GoogleClient::class]);
+    expect(askedOfClass($Shapes, ListCall::class))->toBe(['MayUse' => ['names' => ['Acme\Integrations\Google\Read', GoogleClient::class]]]);
 });
 
 it('takes a case as its value', function () {
-    $shapes = shapes([Layer::calls->value => ['mayUse' => [Layer::calls, Layer::rules, 'Acme\Actions\Can*'], 'except' => ['final' => Layer::rules]]])->all;
+    $Shapes = shapes([Layer::calls->value => ['mayUse' => [Layer::calls, Layer::rules, 'Acme\Actions\Can*'], 'except' => ['final' => Layer::rules]]]);
 
-    expect($shapes['Acme\Integrations\Google\Read'] ?? null)->toBe([
-        'mayUse' => ['Acme\Integrations\Google\Read', 'Acme\Rules', 'Acme\Actions\Can*'],
-        'except' => [],
+    expect(askedOfClass($Shapes, ListCall::class))->toBe([
+        'MayUse' => ['names' => ['Acme\Integrations\Google\Read', 'Acme\Integrations\Google\Read', 'Acme\Rules', 'Acme\Actions\Can*']],
     ]);
 });
 
 it('takes each option from the most specific pattern', function () {
-    $shapes = shapes([
+    $Shapes = shapes([
         'Acme\Integrations\Google' => ['final' => false],
         'Acme\Integrations\<System>' => ['final' => true, 'readonly' => true],
-    ])->all;
+    ]);
 
-    expect($shapes['Acme\Integrations\Google'])->toMatchArray(['final' => false, 'readonly' => true]);
+    expect(askedOfClass($Shapes, GoogleClient::class))->toBe(['IsReadonly' => []]);
 });
 
 it('refuses two that only their order settles', function (array $first, array $second, string $option) {
@@ -92,8 +74,8 @@ it('refuses two that only their order settles', function (array $first, array $s
 ]);
 
 it('takes two that are as specific when nothing is left to their order', function (array $shapes) {
-    expect(shapes($shapes)->all['Acme\Integrations\Google\Read'])->toEqual(shapes(array_reverse($shapes))->all['Acme\Integrations\Google\Read'])
-        ->toMatchArray(['final' => true, 'readonly' => true]);
+    expect(askedOfClass(shapes($shapes), ListCall::class))->toBe(askedOfClass(shapes(array_reverse($shapes)), ListCall::class))
+        ->toBe(['IsFinal' => [], 'IsReadonly' => []]);
 })->with([
     'they agree' => [['Acme\Integrations\<System>\Read' => ['final' => true], 'Acme\<Kind>\Google\Read' => ['final' => true, 'readonly' => true]]],
     'one that is more specific settles it' => [[
@@ -102,26 +84,15 @@ it('takes two that are as specific when nothing is left to their order', functio
     ]],
 ]);
 
-it('reads the shapes of a definition, or of an array', function () {
-    $file = __DIR__.'/Fixtures/project/shapes.php';
-
-    expect(Shapes::load(__DIR__.'/Fixtures/project/architecture.php')->shapes)->toHaveKey('Acme\Integrations\*\Read')
-        ->and(Shapes::load($file)->all)->toHaveKey('Acme\Rules')
-        ->and(Shapes::load($file)->root)->toBe(dirname($file));
-});
-
-it('says which folder holds a class to an option', function () {
+it('leaves to the folder above what a deeper one exempts', function () {
     $Shapes = shapes([
         'Acme' => ['final' => true, 'suffix' => 'Thing'],
         'Acme\Rules' => ['final' => true, 'except' => [OpenRule::class]],
         'Acme\Actions' => ['classes' => ['SendAction' => ['readonly' => true]]],
     ]);
+    $held = ['HasSuffix' => ['suffix' => 'Thing'], 'IsFinal' => []];
 
-    expect($Shapes->held('Acme\Rules', 'final'))->toBe([MinimumRule::class])
-        ->and($Shapes->held('Acme', 'final'))->toContain(OpenRule::class, SendAction::class)->not->toContain(MinimumRule::class)
-        ->and($Shapes->held('Acme\Rules', 'suffix'))->toBeEmpty()
-        ->and(shapes(['Acme\Rules' => []])->held('Acme\Rules', 'final'))->toBeEmpty()
-        ->and($Shapes->nearest(OpenRule::class))->toBe('Acme\Rules')
-        ->and($Shapes->nearest(GoogleClient::class))->toBe('Acme')
-        ->and($Shapes->shapeOf('Acme\Actions', 'SendAction'))->toBe(['readonly' => true]);
+    expect(askedOfClass($Shapes, OpenRule::class))->toBe($held)
+        ->and(askedOfClass($Shapes, MinimumRule::class))->toBe($held)
+        ->and(askedOfClass($Shapes, SendAction::class))->toBe([...$held, 'IsReadonly' => []]);
 });

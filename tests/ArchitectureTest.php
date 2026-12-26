@@ -68,11 +68,12 @@ it('gives a tool the paths that each of its rules is off in', function () {
     ]);
 });
 
-it('finds an option that nothing checks', function () {
-    $shape = ['suffix' => 'Rule', 'readonly' => true, 'optional' => true, 'classes' => ['OpenRule' => ['kind' => 'class']]];
-
-    expect(architecture(['Acme\Rules' => $shape])->unchecked())->toBe(['readonly', 'classes', 'kind']);
-});
+it('refuses an option of a shape that no tool checks', function (array $shape, string $rule) {
+    expect(fn () => architecture(['Acme\Rules' => $shape]))->toThrow(InvalidArgumentException::class, "No tool checks that $rule expects");
+})->with([
+    'of a folder' => [['suffix' => 'Rule', 'readonly' => true], 'Acme\Rules.readonly'],
+    'of one class' => [['classes' => ['OpenRule' => ['kind' => 'class']]], 'Acme\Rules.classes.OpenRule.kind'],
+]);
 
 it('has the files that tools write', function () {
     expect(architecture(planted: ['planted'])->files())->toBe(['formatter.json' => '["docs","planted"]']);

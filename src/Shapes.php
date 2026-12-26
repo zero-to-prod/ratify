@@ -6,7 +6,7 @@ use InvalidArgumentException;
 use Symfony\Component\Finder\Finder;
 
 /**
- * What each folder is held to, and which shape holds for a class. It knows no tool, so that every tool can use it.
+ * What each folder is held to. It knows no tool, so that every tool can use it. A tool reads it as rules() and coverage().
  *
  * A `<Name>` in the namespace of a shape and in its options is here `*` and `$1`, which Shape makes of them.
  *
@@ -24,7 +24,7 @@ final readonly class Shapes
     public array $written;
 
     /** @var array<string, Options> by namespace on disk, the least specific first, with `except` by option */
-    public array $all;
+    private array $all;
 
     /** @var list<string> what each PHP file is named for, whether or not it declares a class */
     public array $classes;
@@ -61,38 +61,13 @@ final readonly class Shapes
         $this->all = $this->resolve();
     }
 
-    /** @throws InvalidArgumentException when the file does not return what the constructor takes */
-    public static function load(string $file): self
-    {
-        $architecture = require $file;
-
-        if ($architecture instanceof Architecture) {
-            return $architecture->Shapes;
-        }
-
-        is_array($architecture) || throw new InvalidArgumentException("$file does not return an Architecture or an array.");
-        $unknown = array_diff(array_keys($architecture), ['namespace', 'path', 'shapes', 'complete']);
-        $unknown === [] || throw new InvalidArgumentException("$file has unknown keys: ".implode(', ', $unknown).'.');
-
-        $namespace = $architecture['namespace'] ?? null;
-        $path = $architecture['path'] ?? null;
-        $shapes = $architecture['shapes'] ?? [];
-        $complete = $architecture['complete'] ?? $shapes !== [];
-
-        if (! is_string($namespace) || ! is_string($path) || ! is_array($shapes) || ! is_bool($complete)) {
-            throw new InvalidArgumentException("$file needs a string as `namespace` and `path`, an array as `shapes`, and true or false as `complete`.");
-        }
-
-        return new self(dirname($file), $namespace, $path, $shapes, $complete);
-    }
-
     /**
      * The namespaces on disk that a pattern stands for, with `$1` in its options as what the first `*` stood for.
      * A pattern without `*` stands for itself, whether or not it is there.
      *
      * @return array<string, Options>
      */
-    public function matching(string $pattern): array
+    private function matching(string $pattern): array
     {
         if (! str_contains($pattern, '*')) {
             return [$pattern => $this->shapes[$pattern]];
@@ -116,28 +91,10 @@ final readonly class Shapes
         return $matching;
     }
 
-    /**
-     * The classes that this namespace, rather than a deeper one, holds to the option.
-     *
-     * @return list<string>
-     */
-    public function held(string $namespace, string $option): array
-    {
-        return array_values(array_filter($this->below($namespace), function (string $class) use ($namespace, $option): bool {
-            foreach (array_reverse($this->all) as $above => $shape) {
-                if (str_starts_with($class, "$above\\") && array_key_exists($option, $shape) && ! $this->isExempt($shape, $option, $class)) {
-                    return $above === $namespace;
-                }
-            }
-
-            return false;
-        }));
-    }
-
     /** @return list<Rule> what `shapes` asks, as rules that only add */
     public function rules(): array
     {
-        return new ShapeRules($this)->rules();
+        return new ShapeRules($this, $this->all)->rules();
     }
 
     /** @return list<Coverage> one for each written shape, with its coversBelow, optional and classes; none when not `complete` */
@@ -154,24 +111,6 @@ final readonly class Shapes
 
             return new Coverage($folder, $shape['coversBelow'] ?? true, $shape['optional'] ?? false, array_map(strval(...), array_keys($shape['classes'] ?? [])));
         }, array_keys($this->written), array_keys($this->shapes));
-    }
-
-    /** @return list<string> */
-    public function below(string $namespace): array
-    {
-        return array_values(array_filter($this->classes, fn (string $class): bool => str_starts_with($class, "$namespace\\")));
-    }
-
-    /** @return Options what `classes` asks of one class */
-    public function shapeOf(string $namespace, string $class): array
-    {
-        return Shape::checked("$namespace\\$class", $this->all[$namespace]['classes'][$class] ?? []);
-    }
-
-    /** The deepest namespace with a shape that covers the class. */
-    public function nearest(string $class): ?string
-    {
-        return array_find(array_reverse(array_keys($this->all)), fn (string $above): bool => str_starts_with($class, "$above\\"));
     }
 
     public function directory(string $namespace): string
@@ -234,11 +173,5 @@ final readonly class Shapes
     private function nameOf(string $pattern): string
     {
         return array_combine(array_keys($this->shapes), array_keys($this->written))[$pattern];
-    }
-
-    /** @param  Options  $shape */
-    private function isExempt(array $shape, string $option, string $class): bool
-    {
-        return array_any((array) ($shape['except'][$option] ?? []), fn (string $name): bool => $class === $name || str_starts_with($class, "$name\\"));
     }
 }
