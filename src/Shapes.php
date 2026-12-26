@@ -134,6 +134,12 @@ final readonly class Shapes
         }));
     }
 
+    /** @return list<Rule> what `shapes` asks, as rules that only add */
+    public function rules(): array
+    {
+        return new ShapeRules($this)->rules();
+    }
+
     /** @return list<string> */
     public function below(string $namespace): array
     {
