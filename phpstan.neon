@@ -1,0 +1,11 @@
+includes:
+    - vendor/pestphp/pest/extension.neon
+    - vendor/pestphp/pest-plugin-phpstan/extension.neon
+
+parameters:
+    level: 9
+    # The oldest version supported, so that nothing newer is used by mistake.
+    phpVersion: 80400
+    paths:
+        - src
+        - tests

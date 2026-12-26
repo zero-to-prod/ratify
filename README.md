@@ -1,16 +1,16 @@
-# Zerotoprod\:namespace
+# Zerotoprod\Ratify
 
 ![](art/logo.png)
 
-[![Repo](https://img.shields.io/badge/github-gray?logo=github)](https://github.com/zero-to-prod/:slug)
-[![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/zero-to-prod/:slug/test.yml?label=test)](https://github.com/zero-to-prod/:slug/actions)
-[![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/zero-to-prod/:slug/backwards_compatibility.yml?label=backwards_compatibility)](https://github.com/zero-to-prod/:slug/actions)
-[![Packagist Downloads](https://img.shields.io/packagist/dt/zero-to-prod/:slug?color=blue)](https://packagist.org/packages/zero-to-prod/:slug/stats)
-[![php](https://img.shields.io/packagist/php-v/zero-to-prod/:slug.svg?color=purple)](https://packagist.org/packages/zero-to-prod/:slug/stats)
-[![Packagist Version](https://img.shields.io/packagist/v/zero-to-prod/:slug?color=f28d1a)](https://packagist.org/packages/zero-to-prod/:slug)
-[![License](https://img.shields.io/packagist/l/zero-to-prod/:slug?color=pink)](https://github.com/zero-to-prod/:slug/blob/main/LICENSE.md)
-[![wakatime](https://wakatime.com/badge/github/zero-to-prod/:slug.svg)](https://wakatime.com/badge/github/zero-to-prod/:slug)
-[![Hits-of-Code](https://hitsofcode.com/github/zero-to-prod/:slug?branch=main)](https://hitsofcode.com/github/zero-to-prod/:slug/view?branch=main)
+[![Repo](https://img.shields.io/badge/github-gray?logo=github)](https://github.com/zero-to-prod/ratify)
+[![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/zero-to-prod/ratify/test.yml?label=test)](https://github.com/zero-to-prod/ratify/actions)
+[![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/zero-to-prod/ratify/backwards_compatibility.yml?label=backwards_compatibility)](https://github.com/zero-to-prod/ratify/actions)
+[![Packagist Downloads](https://img.shields.io/packagist/dt/zero-to-prod/ratify?color=blue)](https://packagist.org/packages/zero-to-prod/ratify/stats)
+[![php](https://img.shields.io/packagist/php-v/zero-to-prod/ratify.svg?color=purple)](https://packagist.org/packages/zero-to-prod/ratify/stats)
+[![Packagist Version](https://img.shields.io/packagist/v/zero-to-prod/ratify?color=f28d1a)](https://packagist.org/packages/zero-to-prod/ratify)
+[![License](https://img.shields.io/packagist/l/zero-to-prod/ratify?color=pink)](https://github.com/zero-to-prod/ratify/blob/main/LICENSE.md)
+[![wakatime](https://wakatime.com/badge/github/zero-to-prod/ratify.svg)](https://wakatime.com/badge/github/zero-to-prod/ratify)
+[![Hits-of-Code](https://hitsofcode.com/github/zero-to-prod/ratify?branch=main)](https://hitsofcode.com/github/zero-to-prod/ratify/view?branch=main)
 
 ## Contents
 
@@ -20,23 +20,30 @@
 - [Documentation Publishing](#documentation-publishing)
     - [Automatic Documentation Publishing](#automatic-documentation-publishing)
 - [Usage](#usage)
-- [Local Development](./LOCAL_DEVELOPMENT.md)
+- [Local Development](#local-development)
 - [Contributing](#contributing)
 
 ## Introduction
 
-:description
+One definition of an architecture, for every tool that checks it.
+
+A project says once which folders it has, what the classes in each are held to, and what is exempt and why. Each tool, such as a
+static analyser, a refactoring tool or a test runner, reads that definition through a small plugin. The definition can be printed as JSON
+and compared with another, which says what became weaker.
+
+The package names no tool, and has no plugin of its own. It needs only PHP and `symfony/finder`, and `zero-to-prod/package-helper` for the
+script that publishes this document.
 
 ## Requirements
 
-- PHP 7.1 or higher.
+- PHP 8.4 or higher.
 
 ## Installation
 
-Install `Zerotoprod\:namespace` via [Composer](https://getcomposer.org/):
+Install `Zerotoprod\Ratify` via [Composer](https://getcomposer.org/):
 
 ```bash
-composer require zero-to-prod/:slug
+composer require --dev zero-to-prod/ratify
 ```
 
 This will add the package to your project’s dependencies and create an autoloader entry for it.
@@ -50,11 +57,11 @@ This can be useful for providing documentation for AI agents.
 This can be done using the included script:
 
 ```bash
-# Publish to default location (./docs/zero-to-prod/:slug)
-vendor/bin/zero-to-prod-:slug
+# Publish to default location (./docs/zero-to-prod/ratify)
+vendor/bin/zero-to-prod-ratify
 
 # Publish to custom directory
-vendor/bin/zero-to-prod-:slug /path/to/your/docs
+vendor/bin/zero-to-prod-ratify /path/to/your/docs
 ```
 
 #### Automatic Documentation Publishing
@@ -65,10 +72,10 @@ You can automatically publish documentation by adding the following to your `com
 {
   "scripts": {
     "post-install-cmd": [
-      "zero-to-prod-:slug"
+      "zero-to-prod-ratify"
     ],
     "post-update-cmd": [
-      "zero-to-prod-:slug"
+      "zero-to-prod-ratify"
     ]
   }
 }
@@ -77,12 +84,90 @@ You can automatically publish documentation by adding the following to your `com
 
 ## Usage
 
+List the folders in an enum, by namespace. A `<Name>` is one segment that may be anything.
 
+```php
+enum Layer: string
+{
+    case rules = 'Acme\Rules';
+    case calls = 'Acme\Integrations\<System>\Read';
+}
+```
+
+Return the definition from a file, such as `architecture.php` at the root of the project:
+
+```php
+use Zerotoprod\Ratify\Architecture;
+use Zerotoprod\Ratify\Exemption;
+
+return new Architecture(
+    root: __DIR__,
+    layers: Layer::class,
+    namespace: 'Acme',
+    path: 'src',
+    shapes: [
+        Layer::rules->value => ['final' => true, 'readonly' => true, 'suffix' => 'Rule'],
+        Layer::calls->value => ['final' => true, 'mayUse' => ['Acme\Integrations\<System>\<System>Client']],
+    ],
+    planted: ['tests/Fixtures'],
+    exemptions: [
+        new Exemption(['checker.final'], in: ['Acme\Rules\OpenRule'], because: 'Others extend it.'),
+    ],
+    plugins: [new Checker(paths: ['src'])],
+);
+```
+
+It refuses a folder, class, path or rule that is not there, and an option of a shape that it does not know.
+
+### Plugins
+
+A plugin tells one tool what the definition says. It implements `Plugin`, and what else it can do:
+
+| Interface | For a tool |
+|---|---|
+| `Plugin` | With a name, settings, and the settings that say what it leaves out |
+| `OwnsRules` | Whose rules an exemption may name. `Architecture::exempt()` gives it the paths that each is off in |
+| `EnforcesShapes` | That holds classes to the shapes. `Architecture::unchecked()` lists the options that no plugin checks |
+| `WritesFiles` | That cannot read PHP. `Architecture::files()` has what to write for it |
+
+The configuration file of the tool loads the definition and asks for its plugin:
+
+```php
+$Architecture = Architecture::load(__DIR__.'/architecture.php');
+$Checker = $Architecture->plugin(Checker::class);
+```
+
+### Comparing two definitions
+
+```php
+use Zerotoprod\Ratify\Difference;
+
+$before = json_decode(file_get_contents('before.json'), true); // json_encode($Architecture) of an earlier commit
+echo new Difference($before, $Architecture->jsonSerialize());
+```
+
+It prints what is weaker, or may be, and then what is stronger or neutral. It prints nothing when nothing differs.
+
+### Moving a folder
+
+`new FolderMove($Architecture, 'rules', 'Acme\Decisions')` moves the folder of a case with `move()`. Its `classes` has the new name of each
+class, for a tool that renames, `naming()` finds the files to give that tool, and `left()` lists what still has the old name.
+
+## Local Development
+
+The checks run on PHP 8.4, the oldest version supported, so that nothing newer is used by mistake:
+
+```bash
+docker build --target composer --tag ratify-8.4 docker/8.4
+docker run --rm --volume "$PWD":/app ratify-8.4 composer update
+docker run --rm --volume "$PWD":/app ratify-8.4 composer check # changes nothing
+docker run --rm --volume "$PWD":/app ratify-8.4 composer fix
+```
 
 ## Contributing
 
 Contributions, issues, and feature requests are welcome!
-Feel free to check the [issues](https://github.com/zero-to-prod/:slug/issues) page if you want to contribute.
+Feel free to check the [issues](https://github.com/zero-to-prod/ratify/issues) page if you want to contribute.
 
 1. Fork the repository.
 2. Create a new branch (`git checkout -b feature-branch`).
