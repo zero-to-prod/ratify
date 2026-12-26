@@ -2,6 +2,7 @@
 
 use Acme\Rules\OpenRule;
 use Tests\Fixtures\Checker;
+use Tests\Fixtures\CheckerRule;
 use Tests\Fixtures\Formatter;
 use Tests\Fixtures\Layer;
 use Tests\Fixtures\MissingLayer;
@@ -21,7 +22,7 @@ function project(): string
  */
 function architecture(array $shapes = [], array $planted = [], array $exemptions = [], Checker $Checker = new Checker(['src'])): Architecture
 {
-    return new Architecture(project(), Layer::class, 'Acme', 'src', $shapes, $planted, $exemptions, [$Checker, new Formatter(['docs'])]);
+    return new Architecture(project(), Layer::class, 'Acme', 'src', $shapes, $planted, $exemptions, [$Checker, new Formatter(['docs']), new CheckerRule('checker.final'), new CheckerRule('checker.suffix')]);
 }
 
 it('refuses what is not there', function (Closure $build, string $message) {
@@ -32,9 +33,9 @@ it('refuses what is not there', function (Closure $build, string $message) {
         'MissingLayer::ghosts names Acme\<System>\Ghosts, and there is no such folder.',
     ],
     'planted files' => [fn () => architecture(planted: ['tests/Missing']), 'planted names tests/Missing, which does not exist.'],
-    'an exemption for a rule that no plugin owns' => [
+    'an exemption for a rule that no tool owns' => [
         fn () => architecture(exemptions: [new Exemption(['checker.finl'], ['src'], 'A test.')]),
-        'exemptions names checker.finl, which is a rule of none of the plugins: checker, formatter.',
+        'exemptions names checker.finl, which is a rule of none of the tools: checker, formatter.',
     ],
     'an exemption for a class' => [
         fn () => architecture(exemptions: [new Exemption(['checker.final'], ['Acme\Rules\MissingRule'], 'A test.')]),
@@ -54,7 +55,7 @@ it('refuses a file that returns something else', function () {
     expect(fn () => Architecture::load(project().'/shapes.php'))->toThrow(InvalidArgumentException::class, 'does not return an Architecture');
 });
 
-it('gives a plugin the paths that each of its rules is off in', function () {
+it('gives a tool the paths that each of its rules is off in', function () {
     $root = project();
     $Architecture = architecture(exemptions: [
         new Exemption(['checker.final'], [Layer::calls, OpenRule::class, 'planted'], 'A test.'),
@@ -73,7 +74,7 @@ it('finds an option that nothing checks', function () {
     expect(architecture(['Acme\Rules' => $shape])->unchecked())->toBe(['readonly', 'classes', 'kind']);
 });
 
-it('has the files that plugins write', function () {
+it('has the files that tools write', function () {
     expect(architecture(planted: ['planted'])->files())->toBe(['formatter.json' => '["docs","planted"]']);
 });
 
@@ -95,7 +96,7 @@ it('prints a definition with every reference resolved, and paths from the root',
         'exemptions' => [[
             'rules' => ['checker.final', 'checker.suffix'], 'in' => ['Acme\Integrations\<System>\Read', OpenRule::class], 'because' => 'A trial.', 'mayBeUnused' => false,
         ]],
-        'plugins' => ['checker' => ['paths' => ['src'], 'skip' => ['src/Actions'], 'roots' => ['src']], 'formatter' => ['exclude' => ['planted']]],
+        'plugins' => ['checker' => ['paths' => ['src'], 'skip' => ['src/Actions'], 'roots' => ['src'], 'rules' => ['checker.final' => [], 'checker.suffix' => ['strict' => true]]], 'formatter' => ['exclude' => ['planted']]],
         'exclusions' => ['checker' => ['skip'], 'formatter' => ['exclude']],
     ]);
 });

@@ -14,6 +14,8 @@ final readonly class Architecture implements JsonSerializable
 
     public Shapes $Shapes;
 
+    public PluginSet $PluginSet;
+
     /**
      * @param  class-string<BackedEnum>  $layers  the folders, by namespace, in which `<Name>` is one segment
      * @param  string  $namespace  what holds the folders, such as `Acme`
@@ -21,9 +23,9 @@ final readonly class Architecture implements JsonSerializable
      * @param  array<array-key, mixed>  $shapes  as Shapes takes them
      * @param  list<string>  $planted  paths from the root, of files that break rules on purpose
      * @param  list<Exemption>  $exemptions
-     * @param  list<Plugin>  $plugins
+     * @param  list<Plugin>  $plugins  the tools and what they read, in any order
      *
-     * @throws InvalidArgumentException when it names a folder, class, path or rule that is not there
+     * @throws InvalidArgumentException when it names a folder, class, path or rule that is not there, or the plugins do not fit together
      */
     public function __construct(
         public string $root,
@@ -33,9 +35,10 @@ final readonly class Architecture implements JsonSerializable
         array $shapes = [],
         public array $planted = [],
         public array $exemptions = [],
-        private array $plugins = [],
+        array $plugins = [],
     ) {
         $this->Shapes = new Shapes($root, $namespace, $path, $shapes);
+        $this->PluginSet = new PluginSet($plugins);
 
         foreach ($layers::cases() as $Layer) {
             $this->paths($Layer) !== [] || throw new InvalidArgumentException("$layers::$Layer->name names $Layer->value, and there is no such folder.");
@@ -47,8 +50,8 @@ final readonly class Architecture implements JsonSerializable
 
         foreach ($exemptions as $Exemption) {
             foreach ($Exemption->rules as $rule) {
-                array_any($plugins, fn (Plugin $Plugin): bool => $Plugin instanceof OwnsRules && $Plugin->owns($rule))
-                    || throw new InvalidArgumentException("exemptions names $rule, which is a rule of none of the plugins: ".implode(', ', array_map(fn (Plugin $Plugin): string => $Plugin->name(), $plugins)).'.');
+                array_any($this->tools(), fn (Tool $Tool): bool => $Tool instanceof OwnsRules && $Tool->owns($rule, $this))
+                    || throw new InvalidArgumentException("exemptions names $rule, which is a rule of none of the tools: ".implode(', ', array_map(fn (Tool $Tool): string => $Tool->key(), $this->tools())).'.');
             }
 
             foreach ($Exemption->in as $place) {
@@ -66,22 +69,18 @@ final readonly class Architecture implements JsonSerializable
     }
 
     /**
-     * @template T of Plugin
+     * One of the tools, for the file that configures it.
+     *
+     * @template T of Tool
      *
      * @param  class-string<T>  $class
      * @return T
      *
-     * @throws InvalidArgumentException when it is not one of the plugins
+     * @throws InvalidArgumentException when it is not one of them
      */
-    public function plugin(string $class): Plugin
+    public function plugin(string $class): Tool
     {
-        foreach ($this->plugins as $Plugin) {
-            if ($Plugin instanceof $class) {
-                return $Plugin;
-            }
-        }
-
-        throw new InvalidArgumentException("$class is not one of the plugins.");
+        return $this->PluginSet->read($class)[0] ?? throw new InvalidArgumentException("$class is not one of the plugins.");
     }
 
     /**
@@ -110,7 +109,7 @@ final readonly class Architecture implements JsonSerializable
     }
 
     /**
-     * The rules of the plugin that are off, and the paths they are off in.
+     * The rules of the tool that are off, and the paths they are off in.
      *
      * @return array<string, list<string>>
      */
@@ -119,7 +118,7 @@ final readonly class Architecture implements JsonSerializable
         $exempt = [];
 
         foreach ($this->exemptions as $Exemption) {
-            foreach (array_filter($Exemption->rules, $OwnsRules->owns(...)) as $rule) {
+            foreach (array_filter($Exemption->rules, fn (string $rule): bool => $OwnsRules->owns($rule, $this)) as $rule) {
                 $exempt[$rule] = array_values(array_unique([...$exempt[$rule] ?? [], ...array_merge([], ...array_map($this->paths(...), $Exemption->in))]));
             }
         }
@@ -127,13 +126,13 @@ final readonly class Architecture implements JsonSerializable
         return $exempt;
     }
 
-    /** @return array<string, string> what the plugins write, by path from the root */
+    /** @return array<string, string> what the tools write, by path from the root */
     public function files(): array
     {
-        return array_merge([], ...array_map(fn (Plugin $Plugin): array => $Plugin instanceof WritesFiles ? $Plugin->files($this) : [], $this->plugins));
+        return array_merge([], ...array_map(fn (Tool $Tool): array => $Tool instanceof WritesFiles ? $Tool->files($this) : [], $this->tools()));
     }
 
-    /** @return list<string> the options that shapes use and no plugin checks, which do nothing */
+    /** @return list<string> the options that shapes use and no tool checks, which do nothing */
     public function unchecked(): array
     {
         $used = [];
@@ -142,7 +141,7 @@ final readonly class Architecture implements JsonSerializable
             array_push($used, ...array_keys($shape), ...array_merge([], ...array_map(array_keys(...), array_values($shape['classes'] ?? []))));
         }
 
-        $checked = array_map(fn (Plugin $Plugin): array => $Plugin instanceof EnforcesShapes ? $Plugin->checks() : [], $this->plugins);
+        $checked = array_map(fn (Tool $Tool): array => $Tool instanceof EnforcesShapes ? $Tool->checks() : [], $this->tools());
 
         return array_values(array_diff(array_unique($used), Shapes::modifiers, ...$checked));
     }
@@ -162,9 +161,9 @@ final readonly class Architecture implements JsonSerializable
             $layers[$Layer->name] = ['namespace' => $Layer->value, 'path' => $this->Shapes->directory((string) $Layer->value)];
         }
 
-        foreach ($this->plugins as $Plugin) {
-            $plugins[$Plugin->name()] = $Plugin;
-            $exclusions[$Plugin->name()] = $Plugin->exclusions();
+        foreach ($this->tools() as $Tool) {
+            $plugins[$Tool->key()] = $Tool->settings($this);
+            $exclusions[$Tool->key()] = $Tool->exclusions();
         }
 
         $definition = json_decode(json_encode([
@@ -178,6 +177,12 @@ final readonly class Architecture implements JsonSerializable
         });
 
         return $definition;
+    }
+
+    /** @return list<Tool> */
+    private function tools(): array
+    {
+        return $this->PluginSet->read(Tool::class);
     }
 
     private static function nameOf(BackedEnum|string $place): string

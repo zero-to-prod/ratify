@@ -3,23 +3,36 @@
 namespace Tests\Fixtures;
 
 use Zerotoprod\Ratify\Architecture;
-use Zerotoprod\Ratify\Plugin;
+use Zerotoprod\Ratify\MustAgree;
+use Zerotoprod\Ratify\Tool;
 use Zerotoprod\Ratify\WritesFiles;
 
 /** A tool that cannot read PHP. */
-final readonly class Formatter implements Plugin, WritesFiles
+final readonly class Formatter implements Tool, WritesFiles
 {
+    use MustAgree;
+
     /** @param  list<string>  $exclude */
     public function __construct(private array $exclude = []) {}
 
-    public function name(): string
+    public function plugins(): array
+    {
+        return [];
+    }
+
+    public function key(): string
     {
         return 'formatter';
     }
 
-    public function jsonSerialize(): array
+    public function settings(Architecture $Architecture): array
     {
         return ['exclude' => $this->exclude];
+    }
+
+    public function reads(): array
+    {
+        return [];
     }
 
     public function exclusions(): array

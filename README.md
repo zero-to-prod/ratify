@@ -113,7 +113,10 @@ return new Architecture(
     exemptions: [
         new Exemption(['checker.final'], in: ['Acme\Rules\OpenRule'], because: 'Others extend it.'),
     ],
-    plugins: [new Checker(paths: ['src'])],
+    plugins: [
+        new Checker(paths: ['src']),
+        new CheckerRule('checker.final'),
+    ],
 );
 ```
 
@@ -121,16 +124,49 @@ It refuses a folder, class, path or rule that is not there, and an option of a s
 
 ### Plugins
 
-A plugin tells one tool what the definition says. It implements `Plugin`, and what else it can do:
+Everything in `plugins` is registered the same way, and in any order:
+
+| | Implements | Example |
+|---|---|---|
+| A value that a tool reads | `Contribution` | `new CheckerRule('final', ['strict' => true])` |
+| A tool | `Tool` | `new Checker(paths: ['src'])` |
+| A preset, which brings others | `Plugin` | `new StrictClasses` |
+
+`plugins()` returns what a plugin brings with it, which may be a preset too. `reads()` of a tool names the types it reads, which
+`$Architecture->PluginSet->read(CheckerRule::class)` gives it, or every contribution of an interface.
+
+```php
+final readonly class CheckerRule implements Contribution
+{
+    use MustAgree;
+
+    /** @param  array<string, mixed>  $options */
+    public function __construct(public string $name, public array $options = []) {}
+
+    public function plugins(): array
+    {
+        return [];
+    }
+
+    public function key(): string
+    {
+        return $this->name;
+    }
+}
+```
+
+Those of one class with one key become one, by `combine()`. With `MustAgree`, one given twice counts once, and two that differ are refused.
+Also refused are a contribution that no tool reads, two tools with one name, and a plugin that brings itself.
+
+What else a tool can do is an interface of its own:
 
 | Interface | For a tool |
 |---|---|
-| `Plugin` | With a name, settings, and the settings that say what it leaves out |
 | `OwnsRules` | Whose rules an exemption may name. `Architecture::exempt()` gives it the paths that each is off in |
-| `EnforcesShapes` | That holds classes to the shapes. `Architecture::unchecked()` lists the options that no plugin checks |
+| `EnforcesShapes` | That holds classes to the shapes. `Architecture::unchecked()` lists the options that no tool checks |
 | `WritesFiles` | That cannot read PHP. `Architecture::files()` has what to write for it |
 
-The configuration file of the tool loads the definition and asks for its plugin:
+The configuration file of the tool loads the definition and asks for the tool:
 
 ```php
 $Architecture = Architecture::load(__DIR__.'/architecture.php');

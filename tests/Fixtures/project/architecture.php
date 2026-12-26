@@ -2,8 +2,10 @@
 
 use Acme\Rules\OpenRule;
 use Tests\Fixtures\Checker;
+use Tests\Fixtures\CheckerRule;
 use Tests\Fixtures\Formatter;
 use Tests\Fixtures\Layer;
+use Tests\Fixtures\Preset;
 use Zerotoprod\Ratify\Architecture;
 use Zerotoprod\Ratify\Exemption;
 
@@ -19,5 +21,5 @@ return new Architecture(
     ],
     planted: ['planted'],
     exemptions: [new Exemption(['checker.final', 'checker.suffix'], in: [Layer::calls, OpenRule::class], because: 'A trial.')],
-    plugins: [new Checker(['src'], skip: ['src/Actions'], roots: [__DIR__.'/src']), new Formatter(['planted'])],
+    plugins: [new Checker(['src'], skip: ['src/Actions'], roots: [__DIR__.'/src']), new Formatter(['planted']), new Preset([new CheckerRule('checker.final'), new CheckerRule('checker.suffix', ['strict' => true])])],
 );

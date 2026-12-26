@@ -2,13 +2,17 @@
 
 namespace Tests\Fixtures;
 
+use Zerotoprod\Ratify\Architecture;
 use Zerotoprod\Ratify\EnforcesShapes;
+use Zerotoprod\Ratify\MustAgree;
 use Zerotoprod\Ratify\OwnsRules;
-use Zerotoprod\Ratify\Plugin;
+use Zerotoprod\Ratify\Tool;
 
 /** A tool that holds classes to shapes, and has rules that can be off. */
-final readonly class Checker implements EnforcesShapes, OwnsRules, Plugin
+final readonly class Checker implements EnforcesShapes, OwnsRules, Tool
 {
+    use MustAgree;
+
     /**
      * @param  list<string>  $paths
      * @param  list<string>  $skip
@@ -16,14 +20,24 @@ final readonly class Checker implements EnforcesShapes, OwnsRules, Plugin
      */
     public function __construct(private array $paths, private array $skip = [], private array $roots = []) {}
 
-    public function name(): string
+    public function plugins(): array
+    {
+        return [];
+    }
+
+    public function key(): string
     {
         return 'checker';
     }
 
-    public function jsonSerialize(): array
+    public function settings(Architecture $Architecture): array
     {
-        return ['paths' => $this->paths, 'skip' => $this->skip, 'roots' => $this->roots];
+        return ['paths' => $this->paths, 'skip' => $this->skip, 'roots' => $this->roots, 'rules' => self::rules($Architecture)];
+    }
+
+    public function reads(): array
+    {
+        return [CheckerRule::class];
     }
 
     public function exclusions(): array
@@ -31,9 +45,9 @@ final readonly class Checker implements EnforcesShapes, OwnsRules, Plugin
         return ['skip'];
     }
 
-    public function owns(string $rule): bool
+    public function owns(string $rule, Architecture $Architecture): bool
     {
-        return in_array($rule, ['checker.final', 'checker.suffix'], true);
+        return isset(self::rules($Architecture)[$rule]);
     }
 
     public function checks(): array
@@ -44,5 +58,17 @@ final readonly class Checker implements EnforcesShapes, OwnsRules, Plugin
     public function fixes(): array
     {
         return [];
+    }
+
+    /** @return array<string, array<string, mixed>> */
+    private static function rules(Architecture $Architecture): array
+    {
+        $rules = [];
+
+        foreach ($Architecture->PluginSet->read(CheckerRule::class) as $CheckerRule) {
+            $rules[$CheckerRule->key()] = $CheckerRule->options;
+        }
+
+        return $rules;
     }
 }
