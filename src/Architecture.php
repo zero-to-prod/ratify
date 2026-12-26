@@ -173,11 +173,10 @@ final readonly class Architecture implements JsonSerializable
             $exclusions[$Tool->key()] = $Tool->exclusions();
         }
 
-        $definition = json_decode(json_encode([
+        $definition = (array) json_decode(json_encode([
             'version' => self::version, 'layers' => $layers, 'shapes' => $this->Shapes->written,
             'planted' => $this->planted, 'exemptions' => $this->exemptions, 'plugins' => $plugins, 'exclusions' => $exclusions,
         ], JSON_THROW_ON_ERROR), true, flags: JSON_THROW_ON_ERROR);
-        assert(is_array($definition));
 
         array_walk_recursive($definition, function (mixed &$value): void {
             $value = is_string($value) && str_starts_with($value, "$this->root/") ? substr($value, strlen("$this->root/")) : $value;
