@@ -17,6 +17,8 @@ jobs:
         with:
           php-version: "8.4"
       - name: Install the backwards compatibility checker
-        run: composer require --working-dir="${RUNNER_TEMP}/bc" --no-interaction --no-progress roave/backward-compatibility-check:^8.27
+        run: |
+          mkdir -p "${RUNNER_TEMP}/bc"
+          composer require --working-dir="${RUNNER_TEMP}/bc" --no-interaction --no-progress roave/backward-compatibility-check:^8.27
       - name: Check for Backwards Compatibility Breaks
         run: "${RUNNER_TEMP}/bc/vendor/bin/roave-backward-compatibility-check"

@@ -21,7 +21,9 @@ jobs:
         with:
           php-version: "8.4"
       - name: Install the backwards compatibility checker
-        run: composer require --working-dir="${RUNNER_TEMP}/bc" --no-interaction --no-progress roave/backward-compatibility-check:^8.27
+        run: |
+          mkdir -p "${RUNNER_TEMP}/bc"
+          composer require --working-dir="${RUNNER_TEMP}/bc" --no-interaction --no-progress roave/backward-compatibility-check:^8.27
 
       - name: Check for Backwards Compatibility Breaks
         id: bc_check
@@ -40,7 +42,7 @@ jobs:
 
           if [[ "${{ steps.bc_check.outputs.bc_breaks }}" == "true" ]]; then
             PREV_TAG=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || echo 'v0.0.0')
-            PREV_MAJOR=${PREV_TAG#v} | cut -d'.' -f1
+            PREV_MAJOR=$(echo "${PREV_TAG#v}" | cut -d'.' -f1)
           
             if [ "${BASH_REMATCH[1]}" -le "$PREV_MAJOR" ]; then
               echo "Breaking changes require major version bump"
