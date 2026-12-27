@@ -14,7 +14,11 @@ use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\Parser;
 use PhpParser\ParserFactory;
 
-/** Parses the newest PHP it knows, whichever PHP runs it. */
+/**
+ * Parses the newest PHP it knows, whichever PHP runs it.
+ *
+ * @internal
+ */
 final class ParserReader implements Reader
 {
     private ?Parser $Parser = null;
@@ -22,13 +26,18 @@ final class ParserReader implements Reader
     public function read(string $file): array
     {
         $code = is_file($file) ? @file_get_contents($file) : false;
-        $code !== false || throw new UnreadableFile($file);
+
+        return $this->parse($code === false ? throw new UnreadableFile($file) : $code, $file);
+    }
+
+    public function parse(string $code, string $path): array
+    {
         $this->Parser ??= new ParserFactory()->createForNewestSupportedVersion();
 
         try {
             $nodes = new NodeTraverser(new NameResolver)->traverse($this->Parser->parse($code) ?? []);
         } catch (Error $Error) {
-            throw new UnreadableFile($file, $Error);
+            throw new UnreadableFile($path, $Error);
         }
 
         return array_values(array_map(self::declaration(...), new NodeFinder()->findInstanceOf($nodes, ClassLike::class)));

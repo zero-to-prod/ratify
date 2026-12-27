@@ -10,7 +10,10 @@ final readonly class Named implements Selector
 {
     use TakesClasses;
 
-    private const string key = 'named';
+    public static function name(): string
+    {
+        return 'named';
+    }
 
     public function match(Subject $Subject): ?array
     {

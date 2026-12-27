@@ -1,11 +1,15 @@
 <?php
 
 use Symfony\Component\Finder\Finder;
-use Zerotoprod\Ratify\Architecture;
 use Zerotoprod\Ratify\FolderMove;
+use Zerotoprod\Ratify\Ratify;
 
-/** A small project in a folder of its own, with an enum that has a name of its own, as PHP cannot load one twice. */
-function projectToMove(): Architecture
+/**
+ * A small project in a folder of its own, with an enum that has a name of its own, as PHP cannot load one twice.
+ *
+ * @return array{Ratify, class-string<BackedEnum>}
+ */
+function projectToMove(): array
 {
     $id = 'Move'.bin2hex(random_bytes(6));
     $root = sys_get_temp_dir()."/$id";
@@ -32,7 +36,7 @@ function projectToMove(): Architecture
     $layers = "$id\\Layers";
     assert(is_subclass_of($layers, BackedEnum::class));
 
-    return new Architecture((string) realpath($root), $layers, 'Acme', 'src');
+    return [new Ratify((string) realpath($root), [], ['Acme' => 'src']), $layers];
 }
 
 /** Empties the folder first, as PHP removes no other. */
@@ -46,27 +50,27 @@ function removeFolder(string $folder): void
 }
 
 /** @return list<string> the files of src/ */
-function movedFiles(Architecture $Architecture): array
+function movedFiles(Ratify $Ratify): array
 {
-    return array_values(array_map(fn (SplFileInfo $File): string => substr($File->getPathname(), strlen("$Architecture->root/src/")), iterator_to_array(Finder::create()->files()->in("$Architecture->root/src")->sortByName())));
+    return array_values(array_map(fn (SplFileInfo $File): string => substr($File->getPathname(), strlen("$Ratify->root/src/")), iterator_to_array(Finder::create()->files()->in("$Ratify->root/src")->sortByName())));
 }
 
 beforeEach(function () {
-    $this->Architecture = projectToMove();
+    [$this->Ratify, $this->layers] = projectToMove();
 });
 
 afterEach(function () {
-    removeFolder($this->Architecture->root);
+    removeFolder($this->Ratify->root);
 });
 
 it('moves a folder with what is in it', function () {
-    $root = $this->Architecture->root;
-    $FolderMove = new FolderMove($this->Architecture, 'rules', 'Acme\Checks\Decisions');
+    $root = $this->Ratify->root;
+    $FolderMove = new FolderMove($this->Ratify, $this->layers, 'rules', 'Acme\Checks\Decisions');
     $FolderMove->move();
 
     expect($FolderMove->folders)->toBe(['src/Rules' => 'src/Checks/Decisions'])
         ->and($FolderMove->classes)->toEqual(['Acme\Rules\OneRule' => 'Acme\Checks\Decisions\OneRule', 'Acme\Rules\Deep\TwoRule' => 'Acme\Checks\Decisions\Deep\TwoRule'])
-        ->and(movedFiles($this->Architecture))->toContain('Checks/Decisions/OneRule.php', 'Checks/Decisions/Deep/TwoRule.php', 'Checks/Decisions/_register.php', 'RulesOld/Three.php')
+        ->and(movedFiles($this->Ratify))->toContain('Checks/Decisions/OneRule.php', 'Checks/Decisions/Deep/TwoRule.php', 'Checks/Decisions/_register.php', 'RulesOld/Three.php')
         ->and(file_exists("$root/src/Rules"))->toBeFalse()
         ->and(file_get_contents("$root/src/Checks/Decisions/OneRule.php"))->toContain('namespace Acme\Checks\Decisions;')
         ->and(file_get_contents("$root/src/Checks/Decisions/Deep/TwoRule.php"))->toContain('namespace Acme\Checks\Decisions\Deep;')
@@ -76,8 +80,8 @@ it('moves a folder with what is in it', function () {
 });
 
 it('moves each folder that a name stands for, and leaves no empty one', function () {
-    $root = $this->Architecture->root;
-    $FolderMove = new FolderMove($this->Architecture, 'calls', 'Acme\Remote\<System>\Fetch');
+    $root = $this->Ratify->root;
+    $FolderMove = new FolderMove($this->Ratify, $this->layers, 'calls', 'Acme\Remote\<System>\Fetch');
     $FolderMove->move();
 
     expect($FolderMove->folders)->toBe(['src/Integrations/Google/Read' => 'src/Remote/Google/Fetch', 'src/Integrations/Mail/Read' => 'src/Remote/Mail/Fetch'])
@@ -88,16 +92,16 @@ it('moves each folder that a name stands for, and leaves no empty one', function
 });
 
 it('changes the cases below the folder', function () {
-    $FolderMove = new FolderMove($this->Architecture, 'database', 'Acme\Database');
+    $FolderMove = new FolderMove($this->Ratify, $this->layers, 'database', 'Acme\Database');
     $FolderMove->move();
 
     expect($FolderMove->classes)->toBe(['Acme\Storage\DB\Pgsql\Read\FindQuery' => 'Acme\Database\Pgsql\Read\FindQuery'])
-        ->and(file_get_contents($this->Architecture->root.'/Layers.php'))
+        ->and(file_get_contents($this->Ratify->root.'/Layers.php'))
         ->toContain("case database = 'Acme\Database';", "case databaseRead = 'Acme\Database\<Connection>\Read';", "case rules = 'Acme\Rules';");
 });
 
 it('refuses what it cannot move', function (string $case, string $to, string $message) {
-    expect(fn () => new FolderMove($this->Architecture, $case, $to))->toThrow(InvalidArgumentException::class, $message);
+    expect(fn () => new FolderMove($this->Ratify, $this->layers, $case, $to))->toThrow(InvalidArgumentException::class, $message);
 })->with([
     'a case that is not there' => ['rulez', 'Acme\Decisions', 'has no case rulez'],
     'the whole project' => ['app', 'Acme\Decisions', 'app is all of Acme'],
@@ -110,10 +114,10 @@ it('refuses what it cannot move', function (string $case, string $to, string $me
 ]);
 
 it('finds what still has the old name', function (string $case, string $to, string $line, bool $isFound) {
-    $root = $this->Architecture->root;
+    $root = $this->Ratify->root;
     file_put_contents("$root/README.md", "$line\n");
 
-    expect(new FolderMove($this->Architecture, $case, $to)->left(['README.md']))->toBe($isFound ? ["README.md:1: $line"] : []);
+    expect(new FolderMove($this->Ratify, $this->layers, $case, $to)->left(['README.md']))->toBe($isFound ? ["README.md:1: $line"] : []);
 })->with([
     'a namespace' => ['rules', 'Acme\Decisions', 'namespace Acme\Rules\Fixtures;', true],
     'an escaped one' => ['rules', 'Acme\Decisions', '"Acme\\\\Rules"', true],
@@ -131,30 +135,36 @@ it('finds what still has the old name', function (string $case, string $to, stri
 ]);
 
 it('finds the folder of its tests', function () {
-    expect(new FolderMove($this->Architecture, 'rules', 'Acme\Decisions')->left(['tests/Unit/Rules/OneTest.php', 'tests/Unit/Rules/TwoTest.php', 'tests/Unit/OldRules/One.php']))
+    expect(new FolderMove($this->Ratify, $this->layers, 'rules', 'Acme\Decisions')->left(['tests/Unit/Rules/OneTest.php', 'tests/Unit/Rules/TwoTest.php', 'tests/Unit/OldRules/One.php']))
         ->toBe(['tests/Unit/Rules/ is named for it']);
 });
 
 it('finds only the files that name the folder', function () {
-    $root = $this->Architecture->root;
+    $root = $this->Ratify->root;
     file_put_contents("$root/uses.php", "<?php\n\nuse Acme\\Rules\\OneRule;\n");
     file_put_contents("$root/other.php", "<?php\n\nuse Acme\\RulesOld\\Three;\n");
     file_put_contents("$root/README.md", 'Acme\Rules');
 
-    expect(new FolderMove($this->Architecture, 'rules', 'Acme\Decisions')->naming(['uses.php', 'other.php', 'README.md', 'gone.php']))->toBe(['uses.php']);
+    expect(new FolderMove($this->Ratify, $this->layers, 'rules', 'Acme\Decisions')->naming(['uses.php', 'other.php', 'README.md', 'gone.php']))->toBe(['uses.php']);
 });
 
 it('keeps a folder that still has a hidden file', function () {
-    $root = $this->Architecture->root;
+    $root = $this->Ratify->root;
     touch("$root/src/Integrations/Mail/.keep");
-    new FolderMove($this->Architecture, 'calls', 'Acme\Remote\<System>\Fetch')->move();
+    new FolderMove($this->Ratify, $this->layers, 'calls', 'Acme\Remote\<System>\Fetch')->move();
 
     expect(file_exists("$root/src/Integrations/Mail/.keep"))->toBeTrue();
 });
 
 it('moves the folder and not a class of the same name', function () {
-    $root = $this->Architecture->root;
+    $root = $this->Ratify->root;
     file_put_contents("$root/src/Rules.php", "<?php\n\nnamespace Acme;\n\nclass Rules {}\n");
 
-    expect(new FolderMove($this->Architecture, 'rules', 'Acme\Decisions')->folders)->toBe(['src/Rules' => 'src/Decisions']);
+    expect(new FolderMove($this->Ratify, $this->layers, 'rules', 'Acme\Decisions')->folders)->toBe(['src/Rules' => 'src/Decisions']);
+});
+
+it('refuses a folder that is in no source', function () {
+    $Ratify = new Ratify($this->Ratify->root, [], ['Other' => 'src']);
+
+    expect(fn () => new FolderMove($Ratify, $this->layers, 'rules', 'Other\Rules'))->toThrow(InvalidArgumentException::class, 'Acme\Rules is in none of the namespaces of source.');
 });

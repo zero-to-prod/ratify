@@ -10,10 +10,13 @@ final readonly class UsingTrait implements Selector
 {
     use TakesAncestors;
 
-    private const string key = 'usingTrait';
+    public static function name(): string
+    {
+        return 'usingTrait';
+    }
 
     public function match(Subject $Subject): ?array
     {
-        return $this->matchAny($Subject, $Subject->traits);
+        return $this->matchAny($Subject, $Subject->traits());
     }
 }

@@ -1,0 +1,389 @@
+<?php
+
+namespace Zerotoprod\Ratify;
+
+use BackedEnum;
+use InvalidArgumentException;
+use JsonSerializable;
+use LogicException;
+
+/**
+ * What ratify.php returns: one definition for every tool. It names no tool, and nothing of this project. Making one reads
+ * none of the project's files. What depends on them is in problems().
+ */
+final readonly class Ratify implements JsonSerializable
+{
+    public Source $Source;
+
+    /** @var list<string> paths from the root, or namespaces, of files that break rules on purpose */
+    public array $planted;
+
+    /** What `source` declares, without what is planted. No file is read until one is asked for. */
+    public Subjects $Subjects;
+
+    /** @var list<Contribution> */
+    private array $contributions;
+
+    private Contributions $Contributions;
+
+    /** @var list<Exemption> */
+    private array $exemptions;
+
+    /** @var list<Covers> */
+    private array $covers;
+
+    private Rows $Rows;
+
+    private DeferredSubjects $Deferred;
+
+    /**
+     * @param  list<Contribution|Preset|Replace|Omit|Covers|Exemption>  $define  in any order
+     * @param  array<string, string>|null  $source  folder from the root, by namespace. null: `autoload.psr-4` of composer.json
+     * @param  list<BackedEnum|string>  $planted
+     *
+     * @throws InvalidDefinition with all the mistakes that it shows by itself
+     */
+    public function __construct(public string $root, array $define, ?array $source = null, array $planted = [])
+    {
+        $this->Source = new Source($root, $source ?? self::autoloaded($root));
+        $this->planted = Name::all($planted);
+        $exemptions = [];
+        $covers = [];
+        $others = [];
+
+        foreach ($define as $One) {
+            if ($One instanceof Exemption) {
+                $exemptions[] = $One;
+            } elseif ($One instanceof Covers) {
+                $covers[] = $One;
+            } else {
+                $others[] = $One;
+            }
+        }
+
+        $this->exemptions = $exemptions;
+        $this->covers = $covers;
+        $this->Contributions = new Contributions($others);
+        $contributions = array_map(fn (Given $Given): Contribution => $Given->Contribution, $this->Contributions->given);
+        usort($contributions, fn (Contribution $one, Contribution $other): int => [$one::class, $one->key()] <=> [$other::class, $other->key()]);
+        $this->contributions = $contributions;
+
+        $Validation = new Validation($this, $this->Contributions->given);
+        $Validation->source($this->planted);
+        $Validation->tools();
+        $Validation->shapes();
+        $Validation->rules();
+        $Validation->names();
+        $Validation->covers($covers);
+        $Validation->exemptions($exemptions);
+        $mistakes = array_values(array_unique([...$this->Contributions->mistakes, ...$Validation->mistakes]));
+        $mistakes === [] || throw new InvalidDefinition($mistakes);
+
+        $places = array_map(fn (string $name): Place => new Place($name, $this->Source), $this->planted);
+        $this->Subjects = $this->Deferred = new DeferredSubjects($this->Source, fn (): array => array_merge([], ...array_map(
+            fn (Place $Place): array => array_map(strval(...), array_keys($Place->found())),
+            $places,
+        )));
+        $this->Rows = new Rows($this, $Validation->held, $covers, $exemptions, $places);
+    }
+
+    /** @throws InvalidArgumentException when the file does not return one */
+    public static function load(string $file): self
+    {
+        $Ratify = require $file;
+
+        return $Ratify instanceof self ? $Ratify : throw new InvalidArgumentException("$file does not return a Ratify.");
+    }
+
+    /**
+     * Whether a value of MayUse, MayNotUse or UsedOnlyBy means a class or function: it is named, or is below what is named. The
+     * value may have a `<Name>` or a `*`. So that every tool takes the same value for the same thing.
+     */
+    public static function names(string $value, string $symbol): bool
+    {
+        return Place::names(ltrim($value, '\\'), ltrim($symbol, '\\'));
+    }
+
+    /**
+     * The one tool of a class, for the file that configures it.
+     *
+     * @template T of Tool
+     *
+     * @param  class-string<T>  $class
+     * @return T
+     *
+     * @throws InvalidArgumentException when there is none, or there are several
+     */
+    public function tool(string $class): Tool
+    {
+        $tools = $this->read($class);
+
+        return match (count($tools)) {
+            1 => $tools[0],
+            0 => throw new InvalidArgumentException("$class is not one of the tools."),
+            default => throw new InvalidArgumentException("There are several of $class: ".implode(', ', array_map(fn (Tool $Tool): string => $Tool->key(), $tools)).'. Find the one that is meant with read().'),
+        };
+    }
+
+    /**
+     * What was given of a type, which may be an interface.
+     *
+     * @template T of object
+     *
+     * @param  class-string<T>  $type
+     * @return list<T>
+     */
+    public function read(string $type): array
+    {
+        return array_values(array_filter($this->contributions, fn (Contribution $Contribution): bool => $Contribution instanceof $type));
+    }
+
+    /**
+     * What the definition itself gives of a type, and not a preset.
+     *
+     * @internal
+     *
+     * @template T of Contribution
+     *
+     * @param  class-string<T>  $type
+     * @return list<T>
+     */
+    public function own(string $type): array
+    {
+        $own = array_filter($this->Contributions->given, fn (Given $Given): bool => in_array([], $Given->paths, true));
+
+        return array_values(array_filter(array_map(fn (Given $Given): Contribution => $Given->Contribution, $own), fn (Contribution $Contribution): bool => $Contribution instanceof $type));
+    }
+
+    /**
+     * What the tool has to check in the whole project, without what is exempt.
+     *
+     * @throws InvalidArgumentException when the tool is not in the definition
+     */
+    public function checks(Adapter $Adapter): Asked
+    {
+        $Rows = $this->rows($Adapter);
+
+        return $Rows->askedBy($Adapter, $Rows->all());
+    }
+
+    /**
+     * What a file declares, for checksFor() and fixesFor(), with all that is above it, as checks() has it. A file that declares nothing is one
+     * too. For what is above, it reads the project.
+     *
+     * @param  string  $path  from the root, or absolute
+     * @param  string|null  $code  as an editor has it. null: that of the file
+     * @return list<Subject> none when the path is in no namespace of `source`, or is planted, as nothing is asked there
+     *
+     * @throws UnreadableFile
+     */
+    public function subjectsIn(string $path, ?string $code = null): array
+    {
+        $from = $this->fromRoot($path);
+
+        if (! $this->rows()->isAskable($from)) {
+            return [];
+        }
+
+        $file = Place::isAbsolute($path) ? $path : "$this->root/$path";
+        $code ??= is_file($file) ? (string) file_get_contents($file) : throw new UnreadableFile($file);
+
+        return $this->Deferred->in($from, $code);
+    }
+
+    /**
+     * The same for one subject, which the tool has made of what it has parsed. It reads no file.
+     *
+     * @throws UnsaidSubject when it does not say what a rule depends on
+     * @throws InvalidArgumentException when the tool is not in the definition, or the class is in `source` and its path is not in the root
+     */
+    public function checksFor(Adapter $Adapter, Subject $Subject): Asked
+    {
+        $Rows = $this->rows($Adapter);
+
+        return $Rows->askedBy($Adapter, $Rows->of($this->placed($Subject)));
+    }
+
+    /**
+     * What is asked of what each file declares, for the command to list.
+     *
+     * @internal
+     *
+     * @return array<string, list<array{class: string|null, line: int|null, asked: list<array{expect: string, rule: string, tools: list<string>}>, undecided: list<array{rule: string, message: string, tools: list<string>}>}>>
+     */
+    public function askedByFile(): array
+    {
+        return $this->rows()->byFile();
+    }
+
+    /**
+     * What a tool may change one subject to: what is decided, not exempt, and has `fix`. It reads no file. That the tool leaves
+     * something is not a pass, as only an Adapter says that.
+     *
+     * @return list<Bound>
+     *
+     * @throws UnsaidSubject when it does not say what a rule depends on
+     */
+    public function fixesFor(Fixer $Fixer, Subject $Subject): array
+    {
+        $Rows = $this->rows($Fixer);
+
+        return $Rows->fixedBy($Fixer, $Rows->of($this->placed($Subject)));
+    }
+
+    /**
+     * Another one whenever the definition is, also when what changed is an enum or a preset that it uses. A tool that keeps
+     * its results has to make them depend on this, or it reports what an earlier definition asked. It reads no file.
+     */
+    public function fingerprint(): string
+    {
+        return hash('sha256', json_encode($this->printed(withAsked: false), JSON_THROW_ON_ERROR));
+    }
+
+    /** @return list<Off> the rules of the tool itself that are off, one for each rule and place */
+    public function off(OwnsRules $Tool): array
+    {
+        $off = [];
+
+        foreach ($this->exemptions as $Exemption) {
+            foreach ($Exemption->of as $of) {
+                if (! $Tool->owns($of, $this)) {
+                    continue;
+                }
+
+                foreach ($Exemption->in as $in) {
+                    foreach (new Place($in, $this->Source)->found() as $path => $class) {
+                        $off["$of $path"] ??= new Off($of, $path, $class, $Exemption->because, $Exemption->optional);
+                    }
+                }
+            }
+        }
+
+        return array_values($off);
+    }
+
+    /** @return list<Problem> what is wrong with the definition, and takes a look at the project to find. Report them in one place, and not in each tool */
+    public function problems(): array
+    {
+        return $this->rows()->problems();
+    }
+
+    /**
+     * What the tools want written, by path from the root.
+     *
+     * @return array<string, string>
+     *
+     * @throws InvalidDefinition when two want to write one file, and differ, or one is not in the root
+     */
+    public function files(): array
+    {
+        $files = [];
+        $by = [];
+        $mistakes = [];
+
+        foreach ($this->read(Tool::class) as $Tool) {
+            foreach ($Tool instanceof WritesFiles ? $Tool->files($this) : [] as $path => $contents) {
+                if ($path === '' || Place::isAbsolute($path) || str_contains('/'.str_replace('\\', '/', $path).'/', '/../')) {
+                    $mistakes[] = "{$Tool->key()} writes \"$path\", which is not in the root.";
+                }
+
+                if (isset($files[$path]) && $files[$path] !== $contents) {
+                    $mistakes[] = "$by[$path] and {$Tool->key()} both write $path, and differ.";
+                }
+
+                $files[$path] = $contents;
+                $by[$path] = $Tool->key();
+            }
+        }
+
+        return $mistakes === [] ? $files : throw new InvalidDefinition($mistakes);
+    }
+
+    /**
+     * The definition, what it asks of each class, and what is wrong with it.
+     *
+     * @internal
+     *
+     * @param  bool  $withAsked  false: null for all that has to read the project
+     * @return array<string, mixed>
+     */
+    public function printed(bool $withAsked = true): array
+    {
+        return new Printed($this, $this->Contributions, $this->rows(), $this->exemptions, $this->covers, $this->planted)->all($withAsked);
+    }
+
+    /** @return array<string, mixed> */
+    public function jsonSerialize(): array
+    {
+        return $this->printed();
+    }
+
+    /**
+     * @param  Tool|null  $Tool  the one that asks
+     *
+     * @throws InvalidArgumentException when it is not in the definition, as nothing would then say that it checks nothing
+     */
+    private function rows(?Tool $Tool = null): Rows
+    {
+        // @phpstan-ignore isset.initializedProperty (a tool may be asking while this is being made)
+        isset($this->Rows) || throw new LogicException(Rows::early);
+        $Tool === null || array_any($this->read(Tool::class), fn (Tool $One): bool => $One === $Tool || Values::agree($One, $Tool))
+            || throw new InvalidArgumentException(Given::classOf($Tool)." {$Tool->key()} is not one of the tools. Give it to the definition, and find it with tool() or read().");
+
+        return $this->Rows;
+    }
+
+    private function placed(Subject $Subject): Subject
+    {
+        $path = $this->fromRoot($Subject->path);
+        // It would be asked nothing, which is no answer for a class that the definition is about.
+        (Place::isAbsolute($path) || str_starts_with($path, '../')) && $Subject->class !== null && $this->Source->rootOf($Subject->class) !== null
+            && throw new InvalidArgumentException("$Subject->class is in $Subject->path, which is not in $this->root.");
+
+        return $Subject->at($path);
+    }
+
+    /** A path that is in the root, from there. Another stays as it is. */
+    private function fromRoot(string $path): string
+    {
+        $path = (string) preg_replace('#(?<=.)/{2,}#', '/', str_replace('\\', '/', $path));
+
+        if (! Place::isAbsolute($path)) {
+            return (string) preg_replace('#^(?:\./)+#', '', $path);
+        }
+
+        $isIn = function (string $path): ?string {
+            foreach ([$this->root, (string) realpath($this->root)] as $root) {
+                $root = rtrim(str_replace('\\', '/', $root), '/').'/';
+
+                if ($root !== '/' && str_starts_with($path, $root)) {
+                    return substr($path, strlen($root));
+                }
+            }
+
+            return null;
+        };
+
+        // A link may lead to it, which only the disk says.
+        return $isIn($path) ?? $isIn(str_replace('\\', '/', (string) realpath($path))) ?? $path;
+    }
+
+    /** @return array<string, string> */
+    private static function autoloaded(string $root): array
+    {
+        $file = "$root/composer.json";
+        $composer = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
+        $autoload = is_array($composer) ? $composer['autoload'] ?? null : null;
+        $maps = is_array($autoload) ? $autoload['psr-4'] ?? null : null;
+        $source = [];
+
+        foreach (is_array($maps) ? $maps : [] as $namespace => $path) {
+            // One namespace in several folders is for the definition to choose from.
+            if (is_string($path) && $namespace !== '') {
+                $source[(string) $namespace] = $path;
+            }
+        }
+
+        return $source;
+    }
+}

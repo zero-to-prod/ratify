@@ -1,0 +1,728 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Ratify definition, version 3",
+  "description": "`asked` says what each class is held to, and is what a tool reads. A tool reports a row that has its name in `tools` and an expectation that it does not know as not checked, and never as a pass, and so it does all that has its name in `undecided`. A file that declares nothing, such as one of functions, may be asked something too. It ignores a field that it does not know.",
+  "type": "object",
+  "required": [
+    "version",
+    "source",
+    "shapes",
+    "rules",
+    "covers",
+    "exemptions",
+    "replaced",
+    "omitted",
+    "skipped",
+    "planted",
+    "tools",
+    "contributions",
+    "asked",
+    "undecided",
+    "off",
+    "problems"
+  ],
+  "properties": {
+    "version": {
+      "const": 3
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "shapes": {
+      "type": "object",
+      "description": "What each folder says of each slot, by folder and then by slot, with what every preset adds to it. For people, and to compare. A tool reads `asked`.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "object",
+          "required": [
+            "expect",
+            "because",
+            "fix",
+            "except",
+            "optional",
+            "from"
+          ],
+          "properties": {
+            "expect": {
+              "description": "null: what a folder above asks is not asked here.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/expectation"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "because": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "fix": {
+              "type": "boolean"
+            },
+            "except": {
+              "type": "object",
+              "description": "Why each of these classes and folders is given back to the folder above.",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "optional": {
+              "description": "Whether the folder may be missing.",
+              "type": "boolean"
+            },
+            "from": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "rules": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "select",
+          "expect",
+          "because",
+          "fix",
+          "optional",
+          "from"
+        ],
+        "properties": {
+          "select": {
+            "type": "object",
+            "description": "For people, and to compare. A tool reads `asked`.",
+            "minProperties": 1
+          },
+          "expect": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/expectation"
+            }
+          },
+          "because": {
+            "type": "string"
+          },
+          "fix": {
+            "type": "boolean"
+          },
+          "optional": {
+            "type": "boolean"
+          },
+          "from": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "covers": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "below",
+          "optional",
+          "classes"
+        ],
+        "properties": {
+          "below": {
+            "type": "boolean"
+          },
+          "optional": {
+            "type": "boolean"
+          },
+          "classes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "exemptions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "of",
+          "in",
+          "because",
+          "optional"
+        ],
+        "properties": {
+          "of": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "in": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "because": {
+            "type": "string"
+          },
+          "optional": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "replaced": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "type",
+          "key",
+          "because",
+          "from",
+          "with",
+          "was"
+        ],
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "because": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "with": true,
+          "was": {
+            "description": "What was taken away, which may come to be more when a preset does.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "value",
+                "from"
+              ],
+              "properties": {
+                "value": true,
+                "from": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "omitted": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "type",
+          "key",
+          "because",
+          "from",
+          "was"
+        ],
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "because": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "was": {
+            "description": "What was taken away, which may come to be more when a preset does.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "value",
+                "from"
+              ],
+              "properties": {
+                "value": true,
+                "from": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "skipped": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "from",
+          "tools"
+        ],
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "planted": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "tools": {
+      "description": "The settings of each tool, by its key. What it leaves out is an `exclusion`.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object"
+      }
+    },
+    "contributions": {
+      "type": "object",
+      "description": "What the tools read, by class and then by key, whether or not their settings say it.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "object",
+          "required": [
+            "value",
+            "from"
+          ],
+          "properties": {
+            "value": true,
+            "from": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "asked": {
+      "description": "By path from the root, and then by class. A file that declares nothing has the class `` and an anonymous class has `@` and its line. null: it was not asked for.",
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "rule",
+                  "expect",
+                  "because",
+                  "message",
+                  "line",
+                  "fix",
+                  "tools"
+                ],
+                "properties": {
+                  "rule": {
+                    "type": "string"
+                  },
+                  "expect": {
+                    "$ref": "#/$defs/expectation"
+                  },
+                  "because": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "message": {
+                    "description": "What to report when it is broken: the rule, and why when that was said.",
+                    "type": "string"
+                  },
+                  "line": {
+                    "description": "That of the declaration. null: the file declares nothing.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "fix": {
+                    "type": "boolean"
+                  },
+                  "tools": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "fixers": {
+                    "description": "Those that may change it to this, which is not a check. Left out when there is none.",
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "undecided": {
+      "description": "In the form of `asked`: what cannot be said, which is not a pass.",
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "rule",
+                  "message",
+                  "line",
+                  "tools"
+                ],
+                "properties": {
+                  "rule": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "line": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "tools": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "off": {
+      "description": "Where the rules of a tool itself are off, by tool. null: it was not asked for.",
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "rule",
+                "path",
+                "class",
+                "because",
+                "optional"
+              ],
+              "properties": {
+                "rule": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "class": {
+                  "description": "When it is off for this class, and not for all of the path.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "because": {
+                  "type": "string"
+                },
+                "optional": {
+                  "description": "Whether there may be nothing to ignore.",
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "problems": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "kind",
+              "about",
+              "message"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string"
+              },
+              "about": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "expectation": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "description": "Its name, with true, its value, or its values. Those of a tool or a project have a name with the vendor or tool before it.",
+      "properties": {
+        "isFinal": {
+          "const": true
+        },
+        "isReadonly": {
+          "const": true
+        },
+        "isInvokable": {
+          "description": "By an `__invoke()` that is written in it or inherited.",
+          "const": true
+        },
+        "hasNoConstructor": {
+          "description": "It inherits none either.",
+          "const": true
+        },
+        "isKind": {
+          "anyOf": [
+            {
+              "enum": [
+                "class",
+                "enum",
+                "interface",
+                "trait"
+              ]
+            },
+            {
+              "type": "object",
+              "required": [
+                "value",
+                "backing"
+              ],
+              "properties": {
+                "value": {
+                  "enum": [
+                    "class",
+                    "enum",
+                    "interface",
+                    "trait"
+                  ]
+                },
+                "backing": {
+                  "enum": [
+                    "string",
+                    "int"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "mayNotBeKind": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "class",
+              "enum",
+              "interface",
+              "trait"
+            ]
+          }
+        },
+        "hasSuffix": {
+          "type": "string"
+        },
+        "lacksSuffix": {
+          "description": "It ends with none of them.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "mustExtend": {
+          "description": "At any depth. null: it extends nothing.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "mayNotExtend": {
+          "description": "None of them, at any depth.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "mustImplement": {
+          "description": "Each of them, at any depth.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "mayNotImplement": {
+          "description": "None of them, at any depth.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "usesTraits": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "hasAttributes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "lacksAttributes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "hasMethods": {
+          "description": "Written in it or inherited. Case is ignored.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "noPublicMethodsBesides": {
+          "description": "Written in it or inherited. Case is ignored, and what PHP gives every enum does not count.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "returns": {
+          "type": "object",
+          "required": [
+            "value",
+            "of"
+          ],
+          "properties": {
+            "value": {
+              "description": "A type is what it means, and not how it is written: `?int` is `int|null`, and the order and the case of the names say nothing. Names are in full.",
+              "type": "string"
+            },
+            "of": {
+              "description": "The methods. One that is not there, or has no type, does not keep it.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "parametersInjected": {
+          "description": "The attribute that a parameter has, by the namespace of its class. In the public methods that are written in it.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "parametersOrdered": {
+          "description": "Attributes of parameters, in the order that they come in.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "mayUse": {
+          "$ref": "#/$defs/used",
+          "description": "It may use only these. It may always use itself, and what PHP itself declares."
+        },
+        "mayNotUse": {
+          "$ref": "#/$defs/used",
+          "description": "It may use none of these. It may always use itself."
+        },
+        "usedOnlyBy": {
+          "$ref": "#/$defs/used",
+          "description": "Only these classes, and itself, may use it. With none, nothing may. It is broken in another file than the one that it is asked of."
+        }
+      }
+    },
+    "used": {
+      "description": "What is used is each class and function that code names: in `new`, a call, a type, `extends`, `implements`, `use` of a trait, an attribute, `instanceof`, `catch`, `::class`, or before `::`. That holds for a file of functions as for a class. What a docblock names is not used, nor is what is imported and not named, nor a constant of a namespace. A name means itself and all that is below it: a namespace, a class or a function. `*` is anything within one segment. Case is ignored.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

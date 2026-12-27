@@ -10,10 +10,13 @@ final readonly class Implementing implements Selector
 {
     use TakesAncestors;
 
-    private const string key = 'implementing';
+    public static function name(): string
+    {
+        return 'implementing';
+    }
 
     public function match(Subject $Subject): ?array
     {
-        return $this->matchAny($Subject, $Subject->interfaces);
+        return $this->matchAny($Subject, $Subject->interfaces());
     }
 }

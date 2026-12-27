@@ -1,10 +1,13 @@
 <?php
 
+use Composer\InstalledVersions;
 use Symfony\Component\Finder\Finder;
 
-arch('the core uses nothing but itself, PHP, Finder and the parser')
+arch('the core uses nothing but itself, PHP, Finder, Console, the parser and what Composer knows')
     ->expect('Zerotoprod\Ratify')
-    ->toOnlyUse(['Zerotoprod\Ratify', 'Symfony\Component\Finder', 'PhpParser']);
+    ->toOnlyUse(['Zerotoprod\Ratify', 'Symfony\Component\Finder', 'Symfony\Component\Console', 'PhpParser'])
+    // It is in no folder that Pest looks in.
+    ->ignoring(InstalledVersions::class);
 
 it('names no tool, and no project, in the core', function () {
     $named = [];

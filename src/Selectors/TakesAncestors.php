@@ -4,6 +4,7 @@ namespace Zerotoprod\Ratify\Selectors;
 
 use Zerotoprod\Ratify\Subject;
 use Zerotoprod\Ratify\UnresolvedSubject;
+use Zerotoprod\Ratify\UnsaidSubject;
 
 /**
  * A selector of subjects by what one of their lists has. A class may have several that fit, so it captures none.
@@ -25,6 +26,7 @@ trait TakesAncestors
      * @return array{}|null
      *
      * @throws UnresolvedSubject
+     * @throws UnsaidSubject when it does not say whether anything was not found
      */
     private function matchAny(Subject $Subject, array $has, bool $mayBeShort = true): ?array
     {
@@ -36,6 +38,6 @@ trait TakesAncestors
             }
         }
 
-        return $mayBeShort && $Subject->unresolved !== [] ? throw new UnresolvedSubject($Subject) : null;
+        return $mayBeShort && $Subject->unresolved() !== [] ? throw new UnresolvedSubject($Subject) : null;
     }
 }

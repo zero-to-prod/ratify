@@ -2,12 +2,28 @@
 
 namespace Zerotoprod\Ratify\Expectations;
 
+use BackedEnum;
+use UnitEnum;
 use Zerotoprod\Ratify\Expectation;
+use Zerotoprod\Ratify\Kind;
+use Zerotoprod\Ratify\Name;
 
-/** It does not implement the interface, which other folders keep to themselves. */
+/** It implements none of the interfaces. */
 final readonly class MayNotImplement implements Expectation
 {
     use HoldsValue;
 
-    public function __construct(public string $value) {}
+    /** @var list<string> */
+    public array $values;
+
+    /** @param  BackedEnum|string|array<BackedEnum|string>  ...$values  one by one, or as a list */
+    public function __construct(UnitEnum|string|array ...$values)
+    {
+        $this->values = Name::all($values);
+    }
+
+    public static function kinds(): array
+    {
+        return [Kind::Class_, Kind::Enum, Kind::Interface_];
+    }
 }

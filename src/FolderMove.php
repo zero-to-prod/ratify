@@ -2,6 +2,7 @@
 
 namespace Zerotoprod\Ratify;
 
+use BackedEnum;
 use InvalidArgumentException;
 use ReflectionEnum;
 use RuntimeException;
@@ -23,12 +24,21 @@ final readonly class FolderMove
     /** @var array<string, string> the new name of each class in them, by its old one */
     public array $classes;
 
-    /** @throws InvalidArgumentException when it cannot be moved there */
-    public function __construct(private Architecture $Architecture, string $case, string $to)
+    /** The namespace of `source` that the folder is in. */
+    private string $namespace;
+
+    /**
+     * @param  class-string<BackedEnum>  $layers  the enum that names the folders, which move() edits
+     *
+     * @throws InvalidArgumentException when it cannot be moved there
+     */
+    public function __construct(private Ratify $Ratify, private string $layers, string $case, string $to)
     {
-        $from = array_column($Architecture->layers::cases(), 'value', 'name')[$case] ?? null;
-        is_string($from) || throw new InvalidArgumentException("$Architecture->layers has no case $case.");
-        $root = $Architecture->Shapes->namespace;
+        $from = array_column($layers::cases(), 'value', 'name')[$case] ?? null;
+        is_string($from) || throw new InvalidArgumentException("$layers has no case $case.");
+        $Source = $Ratify->Source;
+        $root = $Source->rootOf($from) ?? throw new InvalidArgumentException("$from is in none of the namespaces of source.");
+        $this->namespace = $root;
         $this->from = $from;
         $this->to = trim($to, '\\');
 
@@ -40,21 +50,22 @@ final readonly class FolderMove
 
         $folders = [];
 
-        foreach ($Architecture->paths($from) as $path) {
+        foreach (new Place($from, $Source)->found() as $path => $class) {
             // A class may have the name of the folder.
-            if (! is_dir($path)) {
+            if ($class !== null) {
                 continue;
             }
 
-            $new = $Architecture->Shapes->directory((string) $this->renamed($Architecture->Shapes->namespaceOf($path)));
-            ! file_exists($new) || throw new InvalidArgumentException($this->relative($new).' is there already.');
-            $folders[$this->relative($path)] = $this->relative($new);
+            $new = (string) $Source->pathOf((string) $this->renamed((string) $Source->classOf($path)));
+            ! file_exists("$Ratify->root/$new") || throw new InvalidArgumentException("$new is there already.");
+            $folders[$path] = $new;
         }
 
         $this->folders = $folders;
         $classes = [];
 
-        foreach ($Architecture->Shapes->classes as $class) {
+        foreach ($Source->files() as $file) {
+            $class = (string) $Source->classOf($file);
             $folder = substr($class, 0, (int) strrpos($class, '\\'));
 
             // A file that begins in lower case declares no class.
@@ -73,7 +84,7 @@ final readonly class FolderMove
      */
     public function move(): void
     {
-        $root = $this->Architecture->root;
+        $root = $this->Ratify->root;
 
         foreach ($this->folders as $old => $new) {
             is_dir(dirname("$root/$new")) || mkdir(dirname("$root/$new"), recursive: true);
@@ -93,7 +104,7 @@ final readonly class FolderMove
             }
         }
 
-        $this->edit((string) new ReflectionEnum($this->Architecture->layers)->getFileName(), '/^(\s*case\s+\w+\s*=\s*[\'"])([^\'"]+)/m');
+        $this->edit((string) new ReflectionEnum($this->layers)->getFileName(), '/^(\s*case\s+\w+\s*=\s*[\'"])([^\'"]+)/m');
     }
 
     /**
@@ -104,10 +115,10 @@ final readonly class FolderMove
      */
     public function naming(array $files): array
     {
-        $name = '/(?<!\w)'.implode('\\\\{1,2}', [...explode('\\', $this->Architecture->Shapes->namespace), ...$this->segments()]).'(?!\w)/';
+        $name = '/(?<!\w)'.implode('\\\\{1,2}', [...explode('\\', $this->namespace), ...$this->segments()]).'(?!\w)/';
 
         return array_values(array_filter($files, fn (string $file): bool => str_ends_with($file, '.php')
-            && is_file("{$this->Architecture->root}/$file") && preg_match($name, (string) file_get_contents("{$this->Architecture->root}/$file")) === 1));
+            && is_file("{$this->Ratify->root}/$file") && preg_match($name, (string) file_get_contents("{$this->Ratify->root}/$file")) === 1));
     }
 
     /**
@@ -118,8 +129,8 @@ final readonly class FolderMove
      */
     public function left(array $files): array
     {
-        $root = $this->Architecture->Shapes->namespace;
-        $path = basename($this->Architecture->Shapes->directory($root));
+        $root = $this->namespace;
+        $path = basename((string) $this->Ratify->Source->pathOf($root));
         $segments = $this->segments();
         $within = implode('\/', $segments);
         $last = substr((string) strrchr("/$within", '/'), 1);
@@ -134,7 +145,7 @@ final readonly class FolderMove
                 $left["$folder[1]/"] = "$folder[1]/ is named for it";
             }
 
-            foreach (is_file("{$this->Architecture->root}/$file") ? file("{$this->Architecture->root}/$file", FILE_IGNORE_NEW_LINES) ?: [] : [] as $index => $line) {
+            foreach (is_file("{$this->Ratify->root}/$file") ? file("{$this->Ratify->root}/$file", FILE_IGNORE_NEW_LINES) ?: [] : [] as $index => $line) {
                 if (preg_match($name, $line) === 1) {
                     $left[] = "$file:".($index + 1).': '.mb_strimwidth(trim($line), 0, 160, '...');
                 }
@@ -149,7 +160,7 @@ final readonly class FolderMove
     {
         return array_map(
             fn (string $segment): string => str_starts_with($segment, '<') ? '(?:<\w+>|\*|\$\d|\w+)' : $segment,
-            explode('\\', substr($this->from, strlen("{$this->Architecture->Shapes->namespace}\\"))),
+            explode('\\', substr($this->from, strlen("{$this->namespace}\\"))),
         );
     }
 
@@ -180,11 +191,6 @@ final readonly class FolderMove
     private static function write(string $file, string $contents): void
     {
         file_put_contents($file, $contents) !== false || throw new RuntimeException("$file cannot be written.");
-    }
-
-    private function relative(string $path): string
-    {
-        return substr($path, strlen("{$this->Architecture->root}/"));
     }
 
     /** @return list<string> */

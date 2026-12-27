@@ -27,12 +27,11 @@ function folderOf(array $files): string
 
 /**
  * @param  list<string>  $paths
- * @param  array<string, string>  $aliases
  * @param  list<string>  $without
  */
-function subjectsOf(string $root, array $paths = ['.'], array $aliases = [], array $without = []): ScannedSubjects
+function subjectsOf(string $root, array $paths = ['.'], array $without = []): ScannedSubjects
 {
-    return new ScannedSubjects($root, $paths, new ComposerLocator(dirname(__DIR__).'/vendor'), aliases: $aliases, without: $without);
+    return new ScannedSubjects($root, $paths, new ComposerLocator(dirname(__DIR__).'/vendor'), without: $without);
 }
 
 /**
@@ -74,7 +73,7 @@ it('agrees with reflection', function () {
             default => Kind::Class_,
         };
 
-        expect([$Subject->class, $Subject->kind, sorted($Subject->parents), sorted($Subject->interfaces), sorted($Subject->traits), $Subject->attributes, $Subject->unresolved])
+        expect([$Subject->class, $Subject->kind, sorted($Subject->parents()), sorted($Subject->interfaces()), sorted($Subject->traits()), $Subject->attributes(), $Subject->unresolved()])
             ->toBe([$Class->getName(), $kind, sorted(class_parents($Subject->class) ?: []), sorted($Class->getInterfaceNames()), sorted(reflectedTraits($Subject->class)), array_map(fn (ReflectionAttribute $Attribute): string => $Attribute->getName(), $Class->getAttributes()), []]);
     }
 
@@ -90,10 +89,10 @@ it('has one subject for each declaration, and one for a file without any, by pat
     ]);
 
     expect(subjectsOf($root)->all())->toEqual([
-        new Subject('a/.hidden.php'),
-        new Subject('a/view.blade.php'),
-        new Subject('b.php', 'One', Kind::Class_, 3),
-        new Subject('b.php', 'Two', Kind::Enum, 4, 'int', interfaces: ['UnitEnum', 'BackedEnum']),
+        new Subject('a/.hidden.php', parents: [], interfaces: [], traits: [], attributes: [], unresolved: []),
+        new Subject('a/view.blade.php', parents: [], interfaces: [], traits: [], attributes: [], unresolved: []),
+        new Subject('b.php', 'One', Kind::Class_, 3, parents: [], interfaces: [], traits: [], attributes: [], unresolved: []),
+        new Subject('b.php', 'Two', Kind::Enum, 4, 'int', parents: [], interfaces: ['UnitEnum', 'BackedEnum'], traits: [], attributes: [], unresolved: []),
     ]);
 });
 
@@ -108,28 +107,42 @@ it('names what nothing is found for', function () {
     $root = folderOf(['One.php' => '<?php namespace Acme; class One extends Gone implements Lost { use Missing; }']);
 
     expect(subjectsOf($root)->all()[0])
-        ->parents->toBe(['Acme\Gone'])
-        ->interfaces->toBe(['Acme\Lost'])
-        ->traits->toBe(['Acme\Missing'])
-        ->unresolved->toBe(['Acme\Gone', 'Acme\Lost', 'Acme\Missing']);
+        ->parents()->toBe(['Acme\Gone'])
+        ->interfaces()->toBe(['Acme\Lost'])
+        ->traits()->toBe(['Acme\Missing'])
+        ->unresolved()->toBe(['Acme\Gone', 'Acme\Lost', 'Acme\Missing']);
 });
 
-it('takes a name without case, and for what it is an alias of', function () {
-    $root = folderOf(['One.php' => '<?php namespace Acme; #[\Mark] class One extends \base {} class Real {} class Mark {}']);
-    $Subjects = subjectsOf($root, aliases: ['Base' => 'acme\REAL', 'mark' => 'Acme\Mark']);
+it('takes a name without case', function () {
+    $root = folderOf(['One.php' => '<?php namespace Acme; class One extends REAL {} class Real {}']);
+    $Subjects = subjectsOf($root);
 
-    expect($Subjects->all()[0])->parents->toBe(['Acme\Real'])->attributes->toBe(['Acme\Mark'])
-        ->and($Subjects->of('\BASE')?->class)->toBe('Acme\Real')
+    expect($Subjects->all()[0])->parents()->toBe(['Acme\Real'])
+        ->and($Subjects->of('\acme\REAL')?->class)->toBe('Acme\Real')
         ->and($Subjects->of('Nothing'))->toBeNull();
+});
+
+it('reads code that is not on the disk, with what is above it', function () {
+    $root = folderOf(['src/One.php' => '<?php namespace Acme; class One {}', 'src/Base.php' => '<?php namespace Acme; class Base implements \Countable {}']);
+    $Subjects = subjectsOf($root, ['src']);
+    [$One, $Two] = $Subjects->in('src/One.php', '<?php namespace Acme; class One extends Base {} class Two extends One {}');
+
+    expect([$One->class, $One->parents(), $One->interfaces()])->toBe(['Acme\One', ['Acme\Base'], ['Countable']])
+        ->and($Two->parents())->toBe(['Acme\One', 'Acme\Base'])
+        // What was on the disk is still that.
+        ->and($Subjects->of('Acme\One')?->parents())->toBe([])
+        ->and($Subjects->of('Acme\Two'))->toBeNull()
+        ->and($Subjects->in('src/helpers.php', '<?php'))->toEqual([new Subject('src/helpers.php', parents: [], interfaces: [], traits: [], attributes: [], unresolved: [])])
+        ->and(fn () => $Subjects->in('src/One.php', '<?php class {'))->toThrow(UnreadableFile::class, 'src/One.php cannot be read');
 });
 
 it('ends a cycle', function () {
     $root = folderOf(['One.php' => '<?php class A extends B {} class B extends A {} interface C extends D {} interface D extends C {} trait E { use F; } trait F { use E; }']);
     $Subjects = subjectsOf($root);
 
-    expect($Subjects->of('A')?->parents)->toBe(['B'])
-        ->and($Subjects->of('C')?->interfaces)->toBe(['D', 'C'])
-        ->and($Subjects->of('E')?->traits)->toBe(['F', 'E']);
+    expect($Subjects->of('A')?->parents())->toBe(['B'])
+        ->and($Subjects->of('C')?->interfaces())->toBe(['D', 'C'])
+        ->and($Subjects->of('E')?->traits())->toBe(['F', 'E']);
 });
 
 it('answers with the first by path of two declarations', function () {
@@ -143,8 +156,8 @@ it('asks PHP first, then the scanned files, then the locator', function () {
     $root = folderOf(['polyfill.php' => '<?php interface Countable extends Nothing {} ']);
     $Subjects = subjectsOf($root);
 
-    expect($Subjects->of('countable'))->toEqual(new Subject('', 'Countable', Kind::Interface_))
-        ->and($Subjects->of('ArrayIterator'))->path->toBe('')->interfaces->toContain('Countable')
+    expect($Subjects->of('countable'))->toEqual(new Subject('', 'Countable', Kind::Interface_, parents: [], interfaces: [], traits: [], attributes: [], unresolved: []))
+        ->and($Subjects->of('ArrayIterator'))->path->toBe('')->interfaces()->toContain('Countable')
         ->and($Subjects->of('RoundingMode'))->kind->toBe(Kind::Enum)
         ->and($Subjects->of(Finder::class)?->path)->toEndWith('/vendor/symfony/finder/Finder.php');
 });
@@ -209,6 +222,10 @@ it('locates by the maps of Composer and then the extra places', function () {
         ->and($Locator->locate('Extra\Two'))->toBe("$root/extra/Two.php")
         ->and($Locator->locate('Acme\Gone'))->toBeNull();
 });
+
+it('takes the interface that every backed enum has for an interface', function (string $class) {
+    expect(anything([])->Subjects->of($class)?->kind)->toBe(Kind::Interface_);
+})->with(['UnitEnum', 'BackedEnum']);
 
 it('refuses a vendor directory without maps', function () {
     expect(fn () => new ComposerLocator(__DIR__))->toThrow(InvalidArgumentException::class, 'is not a map of Composer');

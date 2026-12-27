@@ -10,10 +10,13 @@ final readonly class HasAttribute implements Selector
 {
     use TakesAncestors;
 
-    private const string key = 'hasAttribute';
+    public static function name(): string
+    {
+        return 'hasAttribute';
+    }
 
     public function match(Subject $Subject): ?array
     {
-        return $this->matchAny($Subject, $Subject->attributes, mayBeShort: false);
+        return $this->matchAny($Subject, $Subject->attributes(), mayBeShort: false);
     }
 }

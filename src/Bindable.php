@@ -4,7 +4,11 @@ namespace Zerotoprod\Ratify;
 
 use JsonSerializable;
 
-/** Holds names in which `<Name>` stands for what is not yet said. */
+/**
+ * Holds names in which `<Name>` stands for what is not yet said. HoldsData answers it.
+ *
+ * @internal
+ */
 interface Bindable extends JsonSerializable
 {
     /** @return list<string> every <Name> written in it, without the brackets, each once */

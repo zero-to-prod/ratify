@@ -1,32 +1,103 @@
 <?php
 
+use Tests\Fixtures\Anything;
 use Tests\TestCase;
-use Zerotoprod\Ratify\ComposerLocator;
-use Zerotoprod\Ratify\Resolution;
-use Zerotoprod\Ratify\ScannedSubjects;
-use Zerotoprod\Ratify\Shapes;
+use Zerotoprod\Ratify\Asked;
+use Zerotoprod\Ratify\Contribution;
+use Zerotoprod\Ratify\Covers;
+use Zerotoprod\Ratify\Exemption;
+use Zerotoprod\Ratify\InvalidDefinition;
+use Zerotoprod\Ratify\Omit;
+use Zerotoprod\Ratify\Preset;
+use Zerotoprod\Ratify\Problem;
+use Zerotoprod\Ratify\Ratify;
+use Zerotoprod\Ratify\Replace;
 
 pest()->extend(TestCase::class)->in(__DIR__);
 
-/**
- * What the rules of the shapes ask of one class.
- *
- * @return array<string, array<string, mixed>> the values of each expectation, by its short name
- */
-function askedOfClass(Shapes $Shapes, string $class): array
+function project(): string
 {
-    $subjects = new ScannedSubjects($Shapes->root, [$Shapes->path], new ComposerLocator(dirname(__DIR__).'/vendor'))->all();
+    return __DIR__.'/Fixtures/project';
+}
+
+function example(): Ratify
+{
+    return Ratify::load(__DIR__.'/Fixtures/example/ratify.php');
+}
+
+/**
+ * A definition of project/, with a tool that checks anything unless told otherwise.
+ *
+ * @param  list<Contribution|Preset|Replace|Omit|Covers|Exemption>  $define
+ * @param  list<BackedEnum|string>  $planted
+ */
+function definition(array $define, array $planted = [], ?string $root = null): Ratify
+{
+    return new Ratify($root ?? project(), $define, ['Acme' => 'src'], $planted);
+}
+
+/**
+ * @param  list<Contribution|Preset|Replace|Omit|Covers|Exemption>  $define
+ */
+function anything(array $define, ?string $root = null): Ratify
+{
+    return definition([new Anything, ...$define], root: $root);
+}
+
+function asked(Ratify $Ratify): Asked
+{
+    return $Ratify->checks($Ratify->read(Anything::class)[0]);
+}
+
+/** @return array<string, array<string, mixed>> what a class is asked, with the rule that asks it as the key */
+function askedOf(Ratify $Ratify, string $class): array
+{
     $asked = [];
 
-    foreach (new Resolution($Shapes->rules(), $subjects)->bound() as $Bound) {
+    foreach (asked($Ratify)->bounds as $Bound) {
         if ($Bound->Subject->class === $class) {
-            $values = $Bound->Expectation->jsonSerialize();
-            assert(is_array($values) && is_string($values['expectation']));
-            $asked[substr((string) strrchr($values['expectation'], '\\'), 1)] = array_diff_key($values, ['expectation' => true]);
+            /** @var array<string, mixed> $printed */
+            $printed = $Bound->Expectation->jsonSerialize();
+            $asked[$Bound->rule] = $printed;
         }
     }
 
     ksort($asked);
 
     return $asked;
+}
+
+/** @return list<string> */
+function mistakesOf(Closure $make): array
+{
+    try {
+        $make();
+    } catch (InvalidDefinition $InvalidDefinition) {
+        return $InvalidDefinition->mistakes;
+    }
+
+    return [];
+}
+
+/** @return list<string> */
+function problemsOf(Ratify $Ratify): array
+{
+    return array_map(fn (Problem $Problem): string => "{$Problem->kind->value}: $Problem->message", $Ratify->problems());
+}
+
+/**
+ * A folder of its own with these files.
+ *
+ * @param  array<string, string>  $files
+ */
+function folderWith(array $files): string
+{
+    $root = sys_get_temp_dir().'/Ratify'.bin2hex(random_bytes(6));
+
+    foreach ($files as $path => $contents) {
+        is_dir(dirname("$root/$path")) || mkdir(dirname("$root/$path"), recursive: true);
+        file_put_contents("$root/$path", $contents);
+    }
+
+    return (string) realpath($root);
 }

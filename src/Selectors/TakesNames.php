@@ -3,10 +3,10 @@
 namespace Zerotoprod\Ratify\Selectors;
 
 use BackedEnum;
-use InvalidArgumentException;
+use Zerotoprod\Ratify\Name;
 
 /**
- * A selector by some names, under the key that its `key` constant gives.
+ * A selector by some names. One without any is held, and refused by the definition that has it.
  *
  * @internal
  */
@@ -15,11 +15,9 @@ trait TakesNames
     /** @var list<string> */
     private readonly array $names;
 
-    /** @throws InvalidArgumentException when given nothing */
     public function __construct(BackedEnum|string ...$names)
     {
-        $names !== [] || throw new InvalidArgumentException(self::class.' needs a name.');
-        $names = array_unique(array_map(fn (BackedEnum|string $name): string => trim($name instanceof BackedEnum ? (string) $name->value : $name, '\\'), $names));
+        $names = array_unique(Name::all($names));
         sort($names, SORT_STRING);
         $this->names = $names;
     }
@@ -43,6 +41,6 @@ trait TakesNames
     /** @return array<string, list<string>> */
     public function jsonSerialize(): array
     {
-        return [self::key => $this->names];
+        return [self::name() => $this->names];
     }
 }

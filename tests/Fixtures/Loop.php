@@ -2,13 +2,13 @@
 
 namespace Tests\Fixtures;
 
-use Zerotoprod\Ratify\Plugin;
+use Zerotoprod\Ratify\Preset;
 
 /** Brings another that is the same, by way of a preset. */
-final readonly class Loop implements Plugin
+final readonly class Loop implements Preset
 {
-    public function plugins(): array
+    public function define(): array
     {
-        return [new Preset([new self])];
+        return [new Bundle([new self])];
     }
 }

@@ -1,311 +1,245 @@
 <?php
 
+use Acme\Rules\OpenRule;
+use Tests\Fixtures\Anything;
+use Tests\Fixtures\Bundle;
+use Tests\Fixtures\Checker;
+use Tests\Fixtures\CheckerRule;
+use Tests\Fixtures\Formatter;
+use Tests\Fixtures\FormatterRule;
+use Zerotoprod\Ratify\Change;
+use Zerotoprod\Ratify\Covers;
 use Zerotoprod\Ratify\Difference;
+use Zerotoprod\Ratify\Except;
+use Zerotoprod\Ratify\Exemption;
+use Zerotoprod\Ratify\Expectation;
+use Zerotoprod\Ratify\Expectations\HasSuffix;
 use Zerotoprod\Ratify\Expectations\IsFinal;
 use Zerotoprod\Ratify\Expectations\IsReadonly;
-use Zerotoprod\Ratify\Kind;
-use Zerotoprod\Ratify\Resolution;
+use Zerotoprod\Ratify\Expectations\MustImplement;
+use Zerotoprod\Ratify\ForTool;
+use Zerotoprod\Ratify\Omit;
+use Zerotoprod\Ratify\Ratify;
+use Zerotoprod\Ratify\Replace;
 use Zerotoprod\Ratify\Rule;
-use Zerotoprod\Ratify\Selectors\AllOf;
-use Zerotoprod\Ratify\Selectors\HasAttribute;
 use Zerotoprod\Ratify\Selectors\In;
-use Zerotoprod\Ratify\Selectors\Not;
-use Zerotoprod\Ratify\Subject;
+use Zerotoprod\Ratify\Selectors\Named;
+use Zerotoprod\Ratify\Severity;
+use Zerotoprod\Ratify\Shape;
+use Zerotoprod\Ratify\Without;
 
-/** @return array<string, mixed> */
-function plantedExemption(string $rule, string $place, string $because): array
+/** @return list<string> each change, with what it is */
+function differences(Ratify $before, Ratify $after): array
 {
-    return ['rules' => [$rule], 'in' => [$place], 'because' => $because, 'mayBeUnused' => false];
-}
-
-/** @return array<string, array<string, list<string>>> */
-function plantedRules(): array
-{
-    return ['QueryRule' => [], 'RevealRule' => ['allowedIn' => ['Acme\Values']]];
-}
-
-/** @return array<string, array<string, mixed>> */
-function plantedShapes(): array
-{
-    return ['Acme\Rules' => ['final' => true, 'mayUse' => ['Acme\Values'], 'optional' => true]];
-}
-
-/** @return array<string, array<string, mixed>> */
-function plantedPlugins(): array
-{
-    return ['checker' => ['level' => 9, 'paths' => ['src', 'tests'], 'excludePaths' => ['old'], 'rules' => plantedRules()], 'formatter' => ['exclude' => ['old']]];
+    return array_map(fn (Change $Change): string => "{$Change->severity->value}: $Change", new Difference($before->jsonSerialize(), $after->jsonSerialize())->changes);
 }
 
 /**
- * @param  array<string, mixed>  $changed
- * @return array<string, mixed>
+ * @param  array<string, mixed>  $before
+ * @param  array<string, mixed>  $after
+ * @param  array<string, string>  $renames
+ * @return list<string>
  */
-function definition(array $changed = []): array
+function printedDifferences(array $before, array $after, array $renames = []): array
 {
-    return [
-        'version' => 1,
-        'layers' => ['rules' => ['namespace' => 'Acme\Rules', 'path' => 'src/Rules']],
-        'shapes' => plantedShapes(),
-        'planted' => ['tests/Fixtures'],
-        'exemptions' => [plantedExemption('RevealRule', 'tests', 'Tests reveal.')],
-        'plugins' => plantedPlugins(),
-        'exclusions' => ['checker' => ['excludePaths'], 'formatter' => ['exclude']],
-        ...$changed,
-    ];
-}
-
-/**
- * @param  array<string, mixed>  $changed
- * @return array<string, mixed>
- */
-function withChecker(array $changed): array
-{
-    return definition(['plugins' => [...plantedPlugins(), 'checker' => [...plantedPlugins()['checker'], ...$changed]]]);
-}
-
-/**
- * @param  array<string, mixed>  $shape
- * @return array<string, mixed>
- */
-function withShape(array $shape): array
-{
-    return definition(['shapes' => ['Acme\Rules' => $shape]]);
-}
-
-/** @return array<string, mixed> */
-function withExemption(string $rule, string $place, string $because = 'Tests reveal.', bool $mayBeUnused = false): array
-{
-    return definition(['exemptions' => [['rules' => ['RevealRule', $rule], 'in' => ['tests', $place], 'because' => $because, 'mayBeUnused' => $mayBeUnused]]]);
+    return array_map(fn (Change $Change): string => "{$Change->severity->value}: $Change", new Difference($before, $after, $renames)->changes);
 }
 
 it('says nothing when nothing differs', function () {
-    expect((string) new Difference(definition(), definition()))->toBeEmpty()
-        // The order of keys and of paths means nothing.
-        ->and((string) new Difference(definition(), withChecker(['paths' => ['tests', 'src']])))->toBeEmpty()
-        ->and((string) new Difference(definition(), withShape(['mayUse' => ['Acme\Values'], 'optional' => true, 'final' => true])))->toBeEmpty();
+    $Difference = new Difference(example()->jsonSerialize(), example()->jsonSerialize());
+
+    expect((string) $Difference)->toBeEmpty()->and($Difference->mayBeWeaker())->toBeFalse();
 });
 
-it('says what is weaker', function (array $after, array $weaker, array $other = []) {
-    $Difference = new Difference(definition(), $after);
-
-    expect($Difference->weaker)->toBe($weaker)->and($Difference->other)->toBe($other);
+it('compares what is written, and not what is asked by another rule', function (array $before, array $after, string ...$changes) {
+    // Neither side is asked of a class that is there, so that only what is written differs.
+    // @phpstan-ignore argument.type, argument.type (a data set has lists)
+    expect(differences(anything($before), anything($after)))->toBe($changes);
 })->with([
-    'a shape is gone' => [fn (): array => definition(['shapes' => []]), ['shapes > Acme\Rules is gone']],
-    'an option is gone' => [fn (): array => withShape(['mayUse' => ['Acme\Values'], 'optional' => true]), ['shapes > Acme\Rules > final is gone, and was true']],
-    'an option differs' => [
-        fn (): array => withShape(['final' => true, 'mayUse' => ['Acme\Models'], 'optional' => true]),
-        ['shapes > Acme\Rules > mayUse no longer has Acme\Values, and now has Acme\Models'],
+    'a shape is new, and gone' => [
+        [new Shape('Acme\A', new IsFinal)], [new Shape('Acme\B', new IsFinal)],
+        'weaker: shapes > Acme\A > isFinal is gone, and was {"expect":{"isFinal":true},"because":null,"fix":true,"except":[],"optional":false,"from":["definition"]}',
+        'stronger: shapes > Acme\B > isFinal is new: {"expect":{"isFinal":true},"because":null,"fix":true,"except":[],"optional":false,"from":["definition"]}',
     ],
-    'an option that limits the others is new' => [
-        fn (): array => withShape(['final' => true, 'mayUse' => ['Acme\Values'], 'optional' => true, 'except' => ['Acme\Rules\One']]),
-        ['shapes > Acme\Rules > except is new: ["Acme\\\\Rules\\\\One"]'],
+    'what a shape says' => [
+        [new Shape('Acme\A', [new IsFinal, new HasSuffix('A')], because: 'So.')],
+        [new Shape('Acme\A', [new IsReadonly, new HasSuffix('B')], without: new Without(MustImplement::class, 'No.'), except: new Except('Acme\A\B', 'It is.', of: HasSuffix::class), fix: false, optional: true)],
+        'unknown: shapes > Acme\A > hasSuffix > expect > hasSuffix was A, and is B',
+        'neutral: shapes > Acme\A > hasSuffix > because is gone, and was So.',
+        'weaker: shapes > Acme\A > hasSuffix > fix was true, and is false',
+        'weaker: shapes > Acme\A > hasSuffix > except > Acme\A\B is new: It is.',
+        'weaker: shapes > Acme\A > hasSuffix > optional was false, and is true',
+        'weaker: shapes > Acme\A > isFinal is gone, and was {"expect":{"isFinal":true},"because":"So.","fix":true,"except":[],"optional":false,"from":["definition"]}',
+        'stronger: shapes > Acme\A > isReadonly is new: {"expect":{"isReadonly":true},"because":null,"fix":false,"except":[],"optional":true,"from":["definition"]}',
+        'weaker: shapes > Acme\A > mustImplement is new: {"expect":null,"because":"No.","fix":false,"except":[],"optional":true,"from":["definition"]}',
     ],
-    'a new shape turns an option off' => [
-        fn (): array => definition(['shapes' => [...plantedShapes(), 'Acme\Rules\Old' => ['final' => false]]]),
-        ['shapes > Acme\Rules\Old > final is new: false'], ['shapes > Acme\Rules\Old is new'],
+    'what is excepted, and what is switched off' => [
+        [new Shape('Acme', new IsFinal), new Shape('Acme\A', [new IsFinal, new HasSuffix('A')], except: new Except(['Acme\A\B', 'Acme\A\C'], 'It is.', of: HasSuffix::class))],
+        [new Shape('Acme', new IsFinal), new Shape('Acme\A', new HasSuffix('A'), without: new Without(IsFinal::class, 'No.'), except: new Except('Acme\A\B', 'So.', of: HasSuffix::class))],
+        'neutral: shapes > Acme\A > hasSuffix > except > Acme\A\B was It is., and is So.',
+        'stronger: shapes > Acme\A > hasSuffix > except > Acme\A\C is gone, and was It is.',
+        'weaker: shapes > Acme\A > isFinal > expect was {"isFinal":true}, and is nothing',
+        'neutral: shapes > Acme\A > isFinal > because is new: No.',
     ],
-    'an exemption is new' => [
-        fn (): array => definition(['exemptions' => [plantedExemption('RevealRule', 'tests', 'Tests reveal.'), plantedExemption('QueryRule', 'src', 'A trial.')]]),
-        ['exemptions > QueryRule in src is new: A trial.'],
+    'what is no longer switched off' => [
+        [new Shape('Acme', new IsFinal), new Shape('Acme\A', without: new Without(IsFinal::class, 'No.'))], [new Shape('Acme', new IsFinal)],
+        'stronger: shapes > Acme\A > isFinal is gone, and was {"expect":null,"because":"No.","fix":true,"except":[],"optional":false,"from":["definition"]}',
     ],
-    'an exemption covers more' => [fn (): array => withExemption('RevealRule', 'src'), ['exemptions > RevealRule in src is new: Tests reveal.']],
-    'an exemption has another reason' => [fn (): array => withExemption('RevealRule', 'tests', 'Why not.'), ['exemptions > RevealRule in tests > because was Tests reveal., and is Why not.']],
-    'an exemption may be unused' => [fn (): array => withExemption('RevealRule', 'tests', mayBeUnused: true), ['exemptions > RevealRule in tests > mayBeUnused was false, and is true']],
-    'more is planted' => [fn (): array => definition(['planted' => ['tests/Fixtures', 'src']]), ['planted > src is new']],
-    'a layer is elsewhere' => [
-        fn (): array => definition(['layers' => ['rules' => ['namespace' => 'Acme\Old', 'path' => 'src/Rules']]]),
-        ['layers > rules > namespace was Acme\Rules, and is Acme\Old'],
+    'a second preset adds to a folder that the first has a shape for' => [
+        [new Bundle([new Shape('Acme\A', new IsFinal)], 'one')],
+        [new Bundle([new Shape('Acme\A', new IsFinal)], 'one'), new Bundle([new Shape('Acme\A', new IsReadonly)], 'two')],
+        'stronger: shapes > Acme\A > isReadonly is new: {"expect":{"isReadonly":true},"because":null,"fix":true,"except":[],"optional":true,"from":["Tests\\\\Fixtures\\\\Bundle"]}',
     ],
-    'a plugin is gone' => [fn (): array => definition(['plugins' => ['formatter' => ['exclude' => ['old']]]]), ['plugins > checker is gone']],
-    'a rule is gone' => [fn (): array => withChecker(['rules' => ['QueryRule' => []]]), ['checker > rules > RevealRule is gone']],
-    'the settings of a rule differ' => [
-        fn (): array => withChecker(['rules' => ['QueryRule' => ['method' => 'run'], 'RevealRule' => ['allowedIn' => ['Acme\Values', 'Acme\Models']]]]),
-        ['checker > rules > QueryRule > method is new: run', 'checker > rules > RevealRule > allowedIn now has Acme\Models'],
+    'another word for a <Name>' => [
+        [new Shape('Acme\<A>\Read', new HasSuffix('<A>Call'), except: new Except('Acme\<A>\Read\Old', 'So.'))],
+        [new Shape('Acme\<B>\Read', new HasSuffix('<B>Call'), except: new Except('Acme\<B>\Read\Old', 'So.'))],
     ],
-    'a setting of a rule is gone' => [
-        fn (): array => withChecker(['rules' => ['QueryRule' => [], 'RevealRule' => []]]),
-        ['checker > rules > RevealRule > allowedIn is gone, and was ["Acme\\\\Values"]'],
+    'a rule' => [
+        [new Rule('a', new In('Acme\A'), new IsFinal, 'So.', optional: false), new Rule('b', 'Acme\A', new IsFinal, 'So.', fix: false)],
+        [new Rule('a', new Named('Acme\A'), new IsFinal, 'So.', optional: true), new Rule('b', 'Acme\A', new IsFinal, 'Yes.')],
+        'unknown: rules > a > select was {"in":["Acme\\\\A"]}, and is {"named":["Acme\\\\A"]}',
+        'weaker: rules > a > optional was false, and is true',
+        'neutral: rules > b > because was So., and is Yes.',
+        'stronger: rules > b > fix was false, and is true',
     ],
-    'a path is gone' => [fn (): array => withChecker(['paths' => ['src']]), ['checker > paths > tests is gone']],
-    'a path is left out' => [fn (): array => withChecker(['excludePaths' => ['old', 'src']]), ['checker > excludePaths > src is new']],
-    'another tool leaves out more' => [fn (): array => definition(['plugins' => [...plantedPlugins(), 'formatter' => ['exclude' => ['old', 'src']]]]), ['formatter > exclude > src is new']],
-    'a setting differs' => [fn (): array => withChecker(['level' => 8]), ['checker > level was 9, and is 8']],
-    'a key that is not known is new' => [fn (): array => definition(['later' => ['one' => true]]), ['later is new: {"one":true}']],
+    'what a rule expects' => [
+        [new Rule('a', 'Acme\A', [new IsFinal, new HasSuffix('A')], 'So.')], [new Rule('a', 'Acme\A', [new IsReadonly, new HasSuffix('A')], 'So.')],
+        'weaker: rules > a > expect > isFinal is gone, and was true',
+        'stronger: rules > a > expect > isReadonly is new: true',
+    ],
+    'the first Covers' => [[], [new Covers('Acme')], 'stronger: covers > Acme is new: {"below":true,"optional":false,"classes":[]}'],
+    'the last Covers' => [[new Covers('Acme')], [], 'weaker: covers > Acme is gone, and was {"below":true,"optional":false,"classes":[]}'],
+    'one more, and what one says' => [
+        [new Covers('Acme', classes: 'A')], [new Covers('Acme', below: false, optional: true), new Covers('Acme\A')],
+        'stronger: covers > Acme > below was true, and is false',
+        'weaker: covers > Acme > optional was false, and is true',
+        'weaker: covers > Acme > classes is gone, and was A',
+        'unknown: covers > Acme\A is new: {"below":true,"optional":false,"classes":[]}',
+    ],
 ]);
 
-it('says every change of a key that it does not know', function (array $before, array $after, array $weaker) {
-    $Difference = new Difference(definition($before), definition($after));
+it('compares what is exempt, planted, overridden, left out and skipped', function () {
+    $Shape = new Shape('Acme\A', new IsFinal);
+    $Bundle = new Bundle([new CheckerRule('one'), new CheckerRule('two'), new ForTool(Formatter::class, fn (): array => [new FormatterRule('a')])]);
+    $before = definition([new Anything, $Shape, new Exemption(IsFinal::class, ['src/A', 'src/B'], 'So.')], ['src/A']);
+    $after = definition([new Anything, $Shape, new Exemption(IsFinal::class, ['src/B', 'src/C'], 'So.', optional: true)], ['src/A', 'src/B']);
+    $replaced = fn (int $is, string $because): Ratify => anything([$Bundle, new Replace(new CheckerRule('one', ['is' => $is]), $because), new Omit(CheckerRule::class, 'two', $because)]);
 
-    expect($Difference->weaker)->toBe($weaker)->and($Difference->other)->toBeEmpty();
-})->with([
-    'it is gone' => [['later' => ['one' => true]], [], ['later is gone, and was {"one":true}']],
-    'it is gone, and was nothing' => [['later' => null], [], ['later is gone, and was null']],
-    'a value within differs' => [['later' => ['one' => true]], ['later' => ['one' => false]], ['later > one was true, and is false']],
-    'a list within differs' => [['later' => ['one', 'two']], ['later' => ['one']], ['later no longer has two']],
-    'it is the same' => [['later' => ['one' => true]], ['later' => ['one' => true]], []],
-]);
-
-it('says what is stronger or neutral', function (array $after, array $other) {
-    $Difference = new Difference(definition(), $after);
-
-    expect($Difference->other)->toBe($other)->and($Difference->weaker)->toBeEmpty();
-})->with([
-    'a shape is new' => [fn (): array => definition(['shapes' => [...plantedShapes(), 'Acme\Values' => ['final' => true]]]), ['shapes > Acme\Values is new']],
-    'an option is new' => [fn (): array => withShape(['final' => true, 'mayUse' => ['Acme\Values'], 'optional' => true, 'extends' => false]), ['shapes > Acme\Rules > extends is new: false']],
-    'an option that limits the others is gone' => [fn (): array => withShape(['final' => true, 'mayUse' => ['Acme\Values']]), ['shapes > Acme\Rules > optional is gone, and was true']],
-    'an exemption is gone' => [fn (): array => definition(['exemptions' => []]), ['exemptions > RevealRule in tests is gone']],
-    'less is planted' => [fn (): array => definition(['planted' => []]), ['planted > tests/Fixtures is gone']],
-    'a plugin is new' => [fn (): array => definition(['plugins' => [...plantedPlugins(), 'other' => []]]), ['plugins > other is new']],
-    'a rule is new' => [
-        fn (): array => withChecker(['rules' => [...plantedRules(), 'StoreRule' => []]]), ['checker > rules > StoreRule is new'],
-    ],
-    'a path is new' => [fn (): array => withChecker(['paths' => ['src', 'tests', 'config']]), ['checker > paths > config is new']],
-    'less is left out' => [fn (): array => withChecker(['excludePaths' => []]), ['checker > excludePaths > old is gone']],
-]);
-
-it('takes what a tool leaves out from whichever has it', function (array $without) {
-    $more = definition(['plugins' => [...plantedPlugins(), 'formatter' => ['exclude' => ['old', 'src']]]]);
-    $before = array_diff_key(definition(), in_array('before', $without, true) ? ['exclusions' => true] : []);
-    $after = array_diff_key($more, in_array('after', $without, true) ? ['exclusions' => true] : []);
-
-    expect(new Difference($before, $after)->weaker)->toBe(['formatter > exclude > src is new']);
-})->with([
-    'a file printed before there was a list' => [['before']],
-    'a definition that no longer has it' => [['after']],
-]);
-
-it('says nothing of the list itself', function () {
-    expect((string) new Difference(array_diff_key(definition(), ['exclusions' => true]), definition()))->toBeEmpty();
+    expect(differences($before, $after))->toBe([
+        'stronger: exemptions > isFinal in src/A is gone, and was {"because":"So.","optional":false}',
+        'weaker: exemptions > isFinal in src/B > optional was false, and is true',
+        'weaker: exemptions > isFinal in src/C is new: {"because":"So.","optional":true}',
+        'weaker: planted is new: src/B',
+    ])
+        ->and(array_map(fn (string $line): string => explode(' is new', $line)[0], differences(anything([]), $replaced(1, 'So.'))))->toBe([
+            'unknown: replaced > '.CheckerRule::class.' one by definition',
+            'weaker: omitted > '.CheckerRule::class.' two by definition',
+            'weaker: skipped',
+            'stronger: contributions > '.CheckerRule::class.' one',
+        ])
+        ->and(differences($replaced(1, 'So.'), $replaced(1, 'Yes.')))->toBe([
+            'neutral: replaced > '.CheckerRule::class.' one by definition > because was So., and is Yes.',
+            'neutral: omitted > '.CheckerRule::class.' two by definition > because was So., and is Yes.',
+        ])
+        ->and(differences($replaced(1, 'So.'), $replaced(2, 'So.')))->toBe([
+            'unknown: replaced > '.CheckerRule::class.' one by definition > with was {"options":{"is":1}}, and is {"options":{"is":2}}',
+            'unknown: contributions > '.CheckerRule::class.' one > options was {"is":1}, and is {"is":2}',
+        ]);
 });
 
-it('puts what is weaker first', function () {
-    expect((string) new Difference(definition(), withChecker(['paths' => ['src', 'config']])))
-        ->toBe("Weaker, or a change that may be:\n- checker > paths > tests is gone\n\nStronger, or neutral:\n- checker > paths > config is new\n");
+it('compares the settings of tools, where more of an exclusion is weaker', function () {
+    $tools = fn (array $settings): array => ['version' => 3, 'tools' => ['a' => $settings]];
+
+    expect(differences(definition([new Checker(['src', 'tests']), new Formatter]), definition([new Checker(['src', 'lib'], skip: ['src/A']), new CheckerRule('b'), new Anything])))->toBe([
+        'weaker: tools > checker > paths is gone, and was tests',
+        'stronger: tools > checker > paths is new: lib',
+        'weaker: tools > checker > skip is new: src/A',
+        'weaker: tools > formatter is gone, and was {"exclude":{"exclusion":[]}}',
+        'stronger: tools > anything is new: {"path":""}',
+        'stronger: contributions > Tests\Fixtures\CheckerRule b is new: {"value":{"options":[]},"from":["definition"]}',
+    ])
+        ->and(printedDifferences($tools(['level' => 1, 'x' => ['a']]), $tools(['level' => 2, 'x' => ['exclusion' => ['a']], 'y' => ['exclusion' => ['b']]])))->toBe([
+            'unknown: tools > a > level was 1, and is 2',
+            'unknown: tools > a > x was ["a"], and is {"exclusion":["a"]}',
+            'weaker: tools > a > y is new: b',
+        ])
+        ->and(printedDifferences($tools(['y' => ['exclusion' => ['b']]]), $tools([])))->toBe(['stronger: tools > a > y is gone, and was b']);
 });
 
-it('refuses what another version printed', function () {
-    new Difference(definition(['version' => 0]), definition());
-})->throws(InvalidArgumentException::class, 'cannot be compared');
+it('says of each class what it is no longer asked, whichever rule asked it', function () {
+    $rule = fn (string $name, string $folder): Rule => new Rule($name, $folder, new IsFinal, 'So.');
+    $moved = array_filter(differences(anything([new Shape('Acme\Rules', new IsFinal)]), anything([$rule('sealed', 'Acme\Rules')])), fn (string $line): bool => str_contains($line, ' in '));
+    $Difference = new Difference(anything([new Shape('Acme\Rules', [new IsFinal, new HasSuffix('Rule')])])->jsonSerialize(), anything([new Shape('Acme\Rules', new HasSuffix('X'), except: new Except(OpenRule::class, 'So.'))])->jsonSerialize());
+    $ofClasses = array_values(array_filter($Difference->changes, fn (Change $Change): bool => $Change->path !== null));
 
-/**
- * @param  array<string, mixed>  $changed
- * @return array<string, mixed>
- */
-function writtenRule(array $changed = []): array
-{
-    return ['select' => ['in' => ['Acme']], 'expect' => [['expectation' => 'IsFinal']], 'because' => 'It is so.', 'fix' => true, 'optional' => false, 'tip' => null, ...$changed];
-}
+    expect($moved)->toBeEmpty()
+        ->and($ofClasses)->toEqual([
+            new Change(Severity::Unknown, 'Acme\Rules\MinimumRule > hasSuffix', 'src/Rules/MinimumRule.php', 'Rule', 'X'),
+            new Change(Severity::Weaker, 'Acme\Rules\MinimumRule > isFinal', 'src/Rules/MinimumRule.php', 'true', null),
+            new Change(Severity::Weaker, 'Acme\Rules\OpenRule > hasSuffix', 'src/Rules/OpenRule.php', 'Rule', null),
+            new Change(Severity::Weaker, 'Acme\Rules\OpenRule > isFinal', 'src/Rules/OpenRule.php', 'true', null),
+        ])
+        ->and($Difference->mayBeWeaker())->toBeTrue()
+        ->and((string) $Difference)->toStartWith("Weaker:\n- shapes > Acme\\Rules > hasSuffix > except > Acme\\Rules\\OpenRule is new: So.\n")
+        ->toContain("\nMay be weaker:\n- ", 'Acme\Rules\OpenRule > isFinal in src/Rules/OpenRule.php is gone, and was true');
+});
 
-it('compares rules as they are written', function (array $before, array $after, array $weaker, array $other = []) {
-    $Difference = new Difference(definition(['rules' => $before]), definition(['rules' => $after]));
+it('says when what is asked is no longer checked, or came to be undecided', function () {
+    $define = [new Shape('Acme\Rules', new IsFinal)];
+    $asked = fn (string $file, string $class, array $rows, array $undecided = []): array => ['version' => 3, 'asked' => [$file => [$class => $rows]], 'undecided' => $undecided];
+    $final = ['expect' => ['isFinal' => true], 'tools' => ['a']];
 
-    expect($Difference->weaker)->toBe($weaker)->and($Difference->other)->toBe($other);
-})->with([
-    'the same' => [['a' => writtenRule()], ['a' => writtenRule()], []],
-    'gone' => [['a' => writtenRule()], [], ['rules > a is gone']],
-    'new' => [[], ['a' => writtenRule()], [], ['rules > a is new']],
-    'another selector' => [['a' => writtenRule()], ['a' => writtenRule(['select' => ['in' => ['Acme\One']]])], ['rules > a > select was {"in":["Acme"]}, and is {"in":["Acme\\\\One"]}']],
-    'another expectation' => [
-        ['a' => writtenRule()], ['a' => writtenRule(['expect' => [['expectation' => 'IsReadonly']]])],
-        ['rules > a > expect no longer has {"expectation":"IsFinal"}'], ['rules > a > expect now has {"expectation":"IsReadonly"}'],
-    ],
-    'no fixing' => [['a' => writtenRule()], ['a' => writtenRule(['fix' => false])], ['rules > a > fix was true, and is false']],
-    'fixing' => [['a' => writtenRule(['fix' => false])], ['a' => writtenRule()], [], ['rules > a > fix was false, and is true']],
-    'optional' => [['a' => writtenRule()], ['a' => writtenRule(['optional' => true])], ['rules > a > optional was false, and is true']],
-    'required' => [['a' => writtenRule(['optional' => true])], ['a' => writtenRule()], [], ['rules > a > optional was true, and is false']],
-    'another reason and tip' => [
-        ['a' => writtenRule()], ['a' => writtenRule(['because' => 'So.', 'tip' => 'Do.'])],
-        [], ['rules > a > because was It is so., and is So.', 'rules > a > tip was null, and is Do.'],
-    ],
-    'a key that is not known' => [['a' => writtenRule()], ['a' => writtenRule(['only' => 1])], ['rules > a > only was null, and is 1']],
-]);
+    expect(differences(definition([...$define, new Checker(['src'])]), definition([...$define, new Checker(['src'], skip: ['src/Rules'])])))->toBe([
+        'weaker: tools > checker > skip is new: src/Rules',
+        'weaker: Acme\Rules\MinimumRule > {"isFinal":true}, as checked in src/Rules/MinimumRule.php is gone, and was checker',
+        'weaker: Acme\Rules\OpenRule > {"isFinal":true}, as checked in src/Rules/OpenRule.php is gone, and was checker',
+    ])
+        ->and(printedDifferences($asked('a.php', 'A', [$final]), $asked('a.php', 'A', [['tools' => ['a', 'b']] + $final], ['a.php' => ['A' => [['rule' => 'r']]]])))->toBe([
+            'stronger: A > {"isFinal":true}, as checked in a.php is new: b',
+            'unknown: A > r in a.php was decided, and is undecided',
+        ])
+        // One on each side is the same class, whatever it is named, and a renamed file is the same file.
+        ->and(printedDifferences($asked('a.php', 'A', [$final]), $asked('b.php', 'B', []), ['a.php' => 'b.php']))->toBe(['weaker: B > isFinal in b.php is gone, and was true'])
+        ->and(printedDifferences($asked('a.php', '', [$final]), $asked('a.php', '', [])))->toBe(['weaker: the file > isFinal in a.php is gone, and was true'])
+        ->and(printedDifferences($asked('a.php', 'A', [$final]), $asked('b.php', 'B', [])))->toBeEmpty()
+        ->and(printedDifferences(['version' => 3, 'asked' => ['a.php' => ['A' => [$final], 'B' => []]]], ['version' => 3, 'asked' => ['a.php' => ['B' => [$final], 'C' => []]]]))->toBe(['stronger: B > isFinal in a.php is new: true']);
+});
 
-it('compares what is accounted for', function (array $before, array $after, array $weaker, array $other = []) {
-    $of = fn (array $folders): array => definition(['coverage' => array_map(fn (array $changed): array => ['below' => true, 'optional' => false, 'classes' => [], ...$changed], $folders)]);
-    $Difference = new Difference($of($before), $of($after));
+it('says when one has not been asked, and lists what it does not know', function () {
+    expect(printedDifferences(['version' => 3, 'asked' => null], ['version' => 3, 'asked' => []]))->toBe(['neutral: asked, which is not compared, was not printed, and is printed'])
+        ->and(printedDifferences(['version' => 3, 'asked' => []], ['version' => 3, 'asked' => null]))->toBe(['neutral: asked, which is not compared, was printed, and is not printed'])
+        ->and(printedDifferences(['version' => 3, 'asked' => null], ['version' => 3, 'asked' => null]))->toBeEmpty()
+        ->and(printedDifferences(['version' => 3, 'later' => 1], ['version' => 3, 'later' => 2, 'more' => ['a' => 1]]))->toBe(['unknown: later was 1, and is 2', 'unknown: more is new: {"a":1}'])
+        ->and(printedDifferences(['version' => 3, 'source' => ['A' => 'a', 'B' => 'b']], ['version' => 3, 'source' => ['A' => 'x', 'C' => 'c']]))->toBe(['unknown: source > A was a, and is x', 'weaker: source > B is gone, and was b', 'stronger: source > C is new: c'])
+        ->and(fn () => new Difference(['version' => 1], ['version' => 3]))->toThrow(InvalidArgumentException::class, 'cannot be compared');
+});
 
-    expect($Difference->weaker)->toBe($weaker)->and($Difference->other)->toBe($other);
-})->with([
-    'a folder gone' => [['Acme' => []], [], ['coverage > Acme is gone']],
-    'a folder new' => [[], ['Acme' => []], [], ['coverage > Acme is new']],
-    'a class gone and one new' => [['Acme' => ['classes' => ['One']]], ['Acme' => ['classes' => ['Two']]], ['coverage > Acme > classes no longer has One'], ['coverage > Acme > classes now has Two']],
-    'below off' => [['Acme' => []], ['Acme' => ['below' => false]], ['coverage > Acme > below was true, and is false']],
-    'below on' => [['Acme' => ['below' => false]], ['Acme' => []], [], ['coverage > Acme > below was false, and is true']],
-    'optional on' => [['Acme' => []], ['Acme' => ['optional' => true]], ['coverage > Acme > optional was false, and is true']],
-    'optional off' => [['Acme' => ['optional' => true]], ['Acme' => []], [], ['coverage > Acme > optional was true, and is false']],
-]);
+it('says what a preset adds to what is left out or replaced, which nothing else shows', function () {
+    $of = fn (Omit|Replace $Change, Expectation ...$expect): Ratify => anything([new Bundle([new Shape('Acme\A', array_values($expect))]), $Change]);
+    $Omit = new Omit(Shape::class, 'Acme\A', 'They are mocked.');
+    $Replace = new Replace(new Shape('Acme\A', new HasSuffix('A')), 'Ours differ.');
 
-it('compares what each file is asked', function (array $before, array $after, array $weaker, array $other = [], array $renames = []) {
-    $Difference = new Difference(definition(['asked' => $before]), definition(['asked' => $after]), $renames);
+    expect(differences($of($Omit, new IsFinal), $of($Omit, new IsFinal, new IsReadonly)))->toHaveCount(1)
+        ->and(differences($of($Omit, new IsFinal), $of($Omit, new IsFinal, new IsReadonly))[0])->toStartWith('unknown: omitted > '.Shape::class.' Acme\A by definition > was was ')
+        // What is asked still, and is not of the slot, is there for all to see.
+        ->and(differences($of($Replace, new HasSuffix('B')), $of($Replace, new HasSuffix('B'), new IsReadonly))[0])->toStartWith('stronger: shapes > Acme\A > isReadonly is new')
+        ->and(differences($of($Replace, new HasSuffix('B')), $of($Replace, new HasSuffix('C')))[0])->toStartWith('unknown: replaced > '.Shape::class.' Acme\A by definition > was was ');
+});
 
-    expect($Difference->weaker)->toBe($weaker)->and($Difference->other)->toBe($other);
-})->with([
-    'less of two files, and more' => [
-        ['b.php' => ['B' => ['final']], 'a.php' => ['A' => ['final']]], ['a.php' => ['A' => ['readonly']], 'b.php' => ['B' => ['readonly']]],
-        ['files > final is no longer asked of a.php, b.php'], ['files > readonly is now asked of a.php, b.php'],
-    ],
-    'one on each side, under another name' => [['a.php' => ['A' => ['final']]], ['a.php' => ['B' => []]], ['files > final is no longer asked of a.php']],
-    'several, by name' => [['a.php' => ['A' => ['final'], 'B' => ['final']]], ['a.php' => ['A' => [], 'C' => []]], ['files > final is no longer asked of a.php']],
-    'moved' => [['a.php' => ['A' => ['final']]], ['b.php' => ['A' => []]], ['files > final is no longer asked of b.php'], [], ['a.php' => 'b.php']],
-    'moved, and nothing says so' => [['a.php' => ['A' => ['final']]], ['b.php' => ['A' => []]], []],
-]);
+it('compares what the tools read, although no setting says it', function () {
+    $rule = fn (int $level): CheckerRule => new CheckerRule('strict', ['level' => $level]);
 
-it('says when files were not compared', function (array $before, array $after) {
-    expect(new Difference(definition($before), definition($after))->other)->toBe(['files were not compared, as only one of the two says what each is asked']);
-})->with([
-    'before' => [['asked' => []], []],
-    'after' => [[], ['asked' => []]],
-]);
+    expect(differences(anything([$rule(1)]), anything([$rule(9)])))->toBe(['unknown: contributions > '.CheckerRule::class.' strict > options was {"level":1}, and is {"level":9}'])
+        ->and(anything([$rule(1)])->fingerprint())->not->toBe(anything([$rule(9)])->fingerprint())
+        ->and(printedDifferences(['version' => 3, 'contributions' => ['A' => ['a' => ['value' => 1, 'from' => ['x']]]]], ['version' => 3, 'contributions' => ['A' => ['a' => ['value' => 1, 'from' => ['y']]], 'B' => ['b' => ['value' => ['exclusion' => ['c']], 'from' => ['x']]]]]))->toBe([
+            'neutral: contributions > A a > from was ["x"], and is ["y"]',
+            'weaker: contributions > B b is new: {"value":{"exclusion":["c"]},"from":["x"]}',
+        ]);
+});
 
-/**
- * @param  list<Rule>  $rules
- * @param  list<Subject>  $subjects
- * @return array<string, mixed>
- */
-function resolved(array $rules, array $subjects): array
-{
-    $definition = definition([
-        'rules' => array_combine(array_map(fn (Rule $Rule): string => $Rule->name, $rules), $rules),
-        'asked' => new Resolution($rules, $subjects)->asked(),
-    ]);
+it('compares what is written when what is asked was left out', function () {
+    $Before = anything([new Shape('Acme\Rules', new IsFinal)]);
+    $Difference = new Difference($Before->printed(withAsked: false), $Before->printed());
 
-    /** @var array<string, mixed> */
-    return json_decode((string) json_encode($definition), true);
-}
-
-it('says what a change of rules does to the files', function (Closure $change, array $weaker, array $renames = []) {
-    $rules = [
-        new Rule('final', new AllOf(new In('Acme'), new Not(new In('Acme\Old'))), [new IsFinal], 'So.'),
-        new Rule('signed', new HasAttribute('Signed'), [new IsReadonly], 'So.'),
-    ];
-    $subjects = [
-        'one' => new Subject('One.php', 'Acme\One', Kind::Class_, attributes: ['Signed']),
-        'two' => new Subject('Two.php', 'Acme\Two', Kind::Class_),
-        'old' => new Subject('Old/Three.php', 'Acme\Old\Three', Kind::Class_),
-    ];
-    [$after, $now] = $change($rules, $subjects);
-    $Difference = new Difference(resolved($rules, array_values($subjects)), resolved($after, array_values($now)), $renames);
-
-    expect(array_values(array_filter($Difference->weaker, fn (string $line): bool => str_starts_with($line, 'files'))))->toBe($weaker);
-})->with([
-    'a file is added' => [fn (array $rules, array $subjects): array => [$rules, [...$subjects, new Subject('Four.php', 'Acme\Four', Kind::Class_)]], []],
-    'a file is deleted' => [fn (array $rules, array $subjects): array => [$rules, array_diff_key($subjects, ['two' => true])], []],
-    'a file is moved' => [
-        fn (array $rules, array $subjects): array => [$rules, [...$subjects, 'two' => new Subject('Old/Two.php', 'Acme\Old\Two', Kind::Class_)]],
-        ['files > {"expectation":"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal"} is no longer asked of Old/Two.php'], ['Two.php' => 'Old/Two.php'],
-    ],
-    'a file is moved, and nothing says so' => [fn (array $rules, array $subjects): array => [$rules, [...$subjects, 'two' => new Subject('Old/Two.php', 'Acme\Old\Two', Kind::Class_)]], []],
-    'an attribute is removed' => [
-        fn (array $rules, array $subjects): array => [$rules, [...$subjects, 'one' => new Subject('One.php', 'Acme\One', Kind::Class_)]],
-        ['files > {"expectation":"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsReadonly"} is no longer asked of One.php'],
-    ],
-    'what is left out is widened' => [
-        fn (array $rules, array $subjects): array => [[new Rule('final', new AllOf(new In('Acme'), new Not(new In('Acme\Old', 'Acme'))), [new IsFinal], 'So.'), $rules[1]], $subjects],
-        ['files > {"expectation":"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsFinal"} is no longer asked of One.php, Two.php'],
-    ],
-    'a selector is narrowed' => [
-        fn (array $rules, array $subjects): array => [[$rules[0], new Rule('signed', new AllOf(new HasAttribute('Signed'), new In('Other')), [new IsReadonly], 'So.')], $subjects],
-        ['files > {"expectation":"Zerotoprod\\\\Ratify\\\\Expectations\\\\IsReadonly"} is no longer asked of One.php'],
-    ],
-    'a rule is renamed' => [fn (array $rules, array $subjects): array => [[new Rule('sealed', $rules[0]->select, $rules[0]->expect, 'So.'), $rules[1]], $subjects], []],
-]);
+    expect($Difference->mayBeWeaker())->toBeFalse()->and((string) $Difference)->toContain('asked, which is not compared');
+});

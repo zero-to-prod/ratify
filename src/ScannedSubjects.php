@@ -13,12 +13,11 @@ use UnitEnum;
 /**
  * Reads the PHP files of some paths, and whatever is above what they declare. It loads none of them, and reads nothing until
  * it is asked.
+ *
+ * @internal
  */
 final class ScannedSubjects implements Subjects
 {
-    /** @var array<string, string> the class that each short name stands for, by that name in lower case */
-    private readonly array $aliases;
-
     /** @var array<string, list<Declaration>> by absolute path */
     private array $read = [];
 
@@ -36,7 +35,6 @@ final class ScannedSubjects implements Subjects
 
     /**
      * @param  list<string>  $paths  files or directories, from the root
-     * @param  array<string, string>  $aliases  a short name and the class it stands for
      * @param  list<string>  $without  files or directories, from the root, that are not read
      *
      * @throws InvalidArgumentException when a path is not there
@@ -46,14 +44,11 @@ final class ScannedSubjects implements Subjects
         private readonly array $paths,
         private readonly Locator $Locator,
         private readonly Reader $Reader = new ParserReader,
-        array $aliases = [],
         private readonly array $without = [],
     ) {
         foreach ($paths as $path) {
             file_exists("$root/$path") || throw new InvalidArgumentException("$path is not in $root.");
         }
-
-        $this->aliases = array_change_key_case($aliases);
     }
 
     public function all(): array
@@ -65,23 +60,52 @@ final class ScannedSubjects implements Subjects
         $all = [];
 
         foreach ($this->files() as $path => $file) {
-            $declarations = $this->read($file);
-
-            foreach ($declarations as $Declaration) {
-                $all[] = $this->subject($Declaration, $path);
-            }
-
-            if ($declarations === []) {
-                $all[] = new Subject($path);
-            }
+            array_push($all, ...$this->declared($this->read($file), $path));
         }
 
         return $this->all = $all;
     }
 
+    /**
+     * What one file declares, which need not be what is on the disk, with all that is above it.
+     *
+     * @return list<Subject>
+     *
+     * @throws UnreadableFile
+     */
+    public function in(string $path, string $code): array
+    {
+        $declarations = $this->Reader->parse($code, $path);
+        $found = $this->found;
+
+        foreach ($declarations as $Declaration) {
+            // What it declares now, and not what the file had, is above the rest of it.
+            if ($Declaration->class !== null && self::internal($Declaration->class) === null) {
+                $this->found[strtolower($Declaration->class)] = [$Declaration, $path];
+            }
+        }
+
+        try {
+            return $this->declared($declarations, $path);
+        } finally {
+            $this->found = $found;
+        }
+    }
+
+    /**
+     * @param  list<Declaration>  $declarations
+     * @return list<Subject> one for the file itself, when it declares nothing
+     */
+    private function declared(array $declarations, string $path): array
+    {
+        return $declarations === []
+            ? [new Subject($path, parents: [], interfaces: [], traits: [], attributes: [], unresolved: [])]
+            : array_map(fn (Declaration $Declaration): Subject => $this->subject($Declaration, $path), $declarations);
+    }
+
     public function of(string $class): ?Subject
     {
-        $found = $this->find($this->aliased(ltrim($class, '\\')));
+        $found = $this->find(ltrim($class, '\\'));
 
         return is_array($found) ? $this->subject(...$found) : $found;
     }
@@ -207,7 +231,8 @@ final class ScannedSubjects implements Subjects
             return null;
         }
 
-        $backing = is_subclass_of($class, UnitEnum::class) ? new ReflectionEnum($class)->getBackingType() : null;
+        // BackedEnum is below UnitEnum too, and is an interface.
+        $backing = $Class->isEnum() && is_subclass_of($class, UnitEnum::class) ? new ReflectionEnum($class)->getBackingType() : null;
 
         return new Subject(
             path: '',
@@ -221,7 +246,9 @@ final class ScannedSubjects implements Subjects
             backing: $backing instanceof ReflectionNamedType ? $backing->getName() : null,
             parents: array_values(class_parents($Class->getName(), false) ?: []),
             interfaces: $Class->getInterfaceNames(),
+            traits: [],
             attributes: array_map(fn (ReflectionAttribute $Attribute): string => $Attribute->getName(), $Class->getAttributes()),
+            unresolved: [],
         );
     }
 
@@ -239,7 +266,7 @@ final class ScannedSubjects implements Subjects
         $seen = [strtolower((string) $Declaration->class) => true];
 
         while ($next !== null) {
-            $name = $this->aliased($next);
+            $name = $next;
 
             // A cycle ends here.
             if (isset($seen[strtolower($name)])) {
@@ -253,8 +280,8 @@ final class ScannedSubjects implements Subjects
             if ($found === null) {
                 $parents[] = $unresolved[] = $name;
             } elseif ($found instanceof Subject) {
-                $parents = [...$parents, (string) $found->class, ...$found->parents];
-                $interfaces = [...$interfaces, ...$found->interfaces];
+                $parents = [...$parents, (string) $found->class, ...$found->parents()];
+                $interfaces = [...$interfaces, ...$found->interfaces()];
             } else {
                 $parents[] = (string) $found[0]->class;
                 $chain[] = $found[0];
@@ -270,13 +297,13 @@ final class ScannedSubjects implements Subjects
         }
 
         for ($index = 0; $index < count($queue); $index++) {
-            $name = $this->aliased($queue[$index]);
+            $name = $queue[$index];
             $found = $this->find($name);
 
             if ($found === null) {
                 $interfaces[] = $unresolved[] = $name;
             } elseif ($found instanceof Subject) {
-                $interfaces = [...$interfaces, (string) $found->class, ...$found->interfaces];
+                $interfaces = [...$interfaces, (string) $found->class, ...$found->interfaces()];
             } elseif (! in_array((string) $found[0]->class, $interfaces, true)) {
                 $interfaces[] = (string) $found[0]->class;
                 $isStringable = $isStringable || $found[0]->isStringable;
@@ -291,7 +318,7 @@ final class ScannedSubjects implements Subjects
         }
 
         for ($index = 0; $index < count($queue); $index++) {
-            $name = $this->aliased($queue[$index]);
+            $name = $queue[$index];
             $found = $this->find($name);
 
             if ($found === null) {
@@ -321,14 +348,9 @@ final class ScannedSubjects implements Subjects
             parents: self::unique($parents),
             interfaces: self::unique($interfaces),
             traits: self::unique($traits),
-            attributes: array_map($this->aliased(...), $Declaration->attributes),
+            attributes: $Declaration->attributes,
             unresolved: self::unique($unresolved),
         );
-    }
-
-    private function aliased(string $class): string
-    {
-        return $this->aliases[strtolower($class)] ?? $class;
     }
 
     /**

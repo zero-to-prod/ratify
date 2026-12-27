@@ -3,77 +3,56 @@
 namespace Tests\Fixtures;
 
 use Zerotoprod\Ratify\Adapter;
-use Zerotoprod\Ratify\Architecture;
-use Zerotoprod\Ratify\Coverage;
+use Zerotoprod\Ratify\Exclusion;
 use Zerotoprod\Ratify\Expectation;
 use Zerotoprod\Ratify\Expectations\HasSuffix;
 use Zerotoprod\Ratify\Expectations\IsFinal;
-use Zerotoprod\Ratify\Expectations\MayUse;
-use Zerotoprod\Ratify\Expectations\ParametersInjected;
-use Zerotoprod\Ratify\Expectations\ParametersOrdered;
-use Zerotoprod\Ratify\MustAgree;
+use Zerotoprod\Ratify\Expectations\IsReadonly;
+use Zerotoprod\Ratify\Expectations\LacksSuffix;
 use Zerotoprod\Ratify\OwnsRules;
-use Zerotoprod\Ratify\Rule;
-use Zerotoprod\Ratify\Shape;
-use Zerotoprod\Ratify\Tool;
+use Zerotoprod\Ratify\Ratify;
 
-/** A tool that holds classes to shapes, and has rules that can be off. */
+/** A tool that visits one class at a time, has rules of its own, and takes new checks. ChecksClasses is what runs in it. */
 final readonly class Checker implements Adapter, OwnsRules
 {
-    use MustAgree;
-
     /**
      * @param  list<string>  $paths
      * @param  list<string>  $skip
-     * @param  list<string>  $roots
      */
-    public function __construct(private array $paths, private array $skip = [], private array $roots = []) {}
-
-    public function plugins(): array
-    {
-        return [];
-    }
+    public function __construct(private array $paths, private array $skip = []) {}
 
     public function key(): string
     {
         return 'checker';
     }
 
-    public function settings(Architecture $Architecture): array
-    {
-        return ['paths' => $this->paths, 'skip' => $this->skip, 'roots' => $this->roots, 'rules' => self::rules($Architecture)];
-    }
-
     public function reads(): array
     {
-        return [CheckerRule::class, Shape::class, Rule::class, Coverage::class];
+        return [CheckerRule::class, CheckerCheck::class];
     }
 
-    public function supports(Rule $Rule, Expectation $Expectation): bool
+    public function supports(Expectation $Expectation, Ratify $Ratify): bool
     {
-        return $Expectation instanceof IsFinal || $Expectation instanceof HasSuffix || $Expectation instanceof MayUse
-            || $Expectation instanceof ParametersInjected || $Expectation instanceof ParametersOrdered;
+        return in_array($Expectation::class, [IsFinal::class, IsReadonly::class, HasSuffix::class, LacksSuffix::class], true)
+            || array_any($Ratify->read(CheckerCheck::class), fn (CheckerCheck $CheckerCheck): bool => $CheckerCheck->checks() === $Expectation::class);
     }
 
-    public function exclusions(): array
+    public function reaches(string $path): bool
     {
-        return ['skip'];
+        return array_any($this->paths, fn (string $folder): bool => str_starts_with($path, "$folder/"))
+            && ! array_any($this->skip, fn (string $folder): bool => str_starts_with($path, "$folder/"));
     }
 
-    public function owns(string $rule, Architecture $Architecture): bool
+    public function owns(string $rule, Ratify $Ratify): bool
     {
-        return isset(self::rules($Architecture)[$rule]);
+        return array_any($Ratify->read(CheckerRule::class), fn (CheckerRule $CheckerRule): bool => $CheckerRule->key() === $rule);
     }
 
-    /** @return array<string, array<string, mixed>> */
-    private static function rules(Architecture $Architecture): array
+    public function settings(Ratify $Ratify): array
     {
-        $rules = [];
-
-        foreach ($Architecture->PluginSet->read(CheckerRule::class) as $CheckerRule) {
-            $rules[$CheckerRule->key()] = $CheckerRule->options;
-        }
-
-        return $rules;
+        return [
+            'paths' => $this->paths,
+            'skip' => new Exclusion($this->skip),
+        ];
     }
 }
