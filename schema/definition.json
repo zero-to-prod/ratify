@@ -599,6 +599,26 @@
             ]
           }
         },
+        "havePrefix": {
+          "type": "string"
+        },
+        "haveFolderPrefix": {
+          "description": "Each folder below the namespace begins with it.",
+          "type": "object",
+          "required": [
+            "value",
+            "below"
+          ],
+          "properties": {
+            "value": {
+              "type": "string"
+            },
+            "below": {
+              "description": "The namespace whose folders are asked. It is not asked itself.",
+              "type": "string"
+            }
+          }
+        },
         "haveSuffix": {
           "type": "string"
         },

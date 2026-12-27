@@ -34,6 +34,8 @@ it('fills in its names, and prints what it is', function (Expectation $Expectati
         [new Expectations\UseTraits('<A>'), '{"useTraits":["Mail"]}', 'useTraits', $using],
         [new Expectations\HaveAttributes(['<A>']), '{"haveAttributes":["Mail"]}', 'haveAttributes', $all],
         [new Expectations\NotHaveAttributes(['<A>']), '{"notHaveAttributes":["Mail"]}', 'notHaveAttributes', $all],
+        [new Expectations\HavePrefix('<A>'), '{"havePrefix":"Mail"}', 'havePrefix', $all],
+        [new Expectations\HaveFolderPrefix('<A>', below: 'Acme\<A>'), '{"haveFolderPrefix":{"value":"Mail","below":"Acme\\\\Mail"}}', 'haveFolderPrefix', $all],
         [new Expectations\HaveSuffix('<A>'), '{"haveSuffix":"Mail"}', 'haveSuffix', $all],
         [new Expectations\NotHaveSuffix('<A>'), '{"notHaveSuffix":["Mail"]}', 'notHaveSuffix', $all],
         [new Expectations\HaveMethods(['<A>']), '{"haveMethods":["Mail"]}', 'haveMethods', $all],
@@ -59,6 +61,8 @@ it('says what it asks, as it follows must', function (Expectation $Expectation, 
     [new Expectations\BeOfKind(Kind::Enum), 'be of kind enum'],
     [new Expectations\BeOfKind(Kind::Enum, 'string'), 'be of kind enum, backed by string'],
     [new Expectations\NotBeOfKind(Kind::Trait_, Kind::Enum), 'not be of kind trait or enum'],
+    [new Expectations\HavePrefix('Middleware'), 'have prefix Middleware'],
+    [new Expectations\HaveFolderPrefix('Middleware', below: '\Acme\Http'), 'have folder prefix Middleware below Acme\Http'],
     [new Expectations\HaveSuffix('Rule'), 'have suffix Rule'],
     [new Expectations\NotHaveSuffix('A', 'B', 'C'), 'not have suffix A, B or C'],
     [new Expectations\HaveAttributes('A', 'B'), 'have attributes A and B'],
@@ -91,6 +95,8 @@ it('takes a case, and one where a list is, as their values', function () {
 it('says what it cannot be met with', function (Expectation $one, Expectation $other, bool $contradicts) {
     expect($one->contradicts($other) || $other->contradicts($one))->toBe($contradicts);
 })->with([
+    'two prefixes' => [new Expectations\HavePrefix('Rule'), new Expectations\HavePrefix('Handler'), true],
+    'one prefix in another' => [new Expectations\HavePrefix('Rule'), new Expectations\HavePrefix('RuleStrict'), false],
     'two suffixes' => [new Expectations\HaveSuffix('Rule'), new Expectations\HaveSuffix('Handler'), true],
     'one suffix in another' => [new Expectations\HaveSuffix('Rule'), new Expectations\HaveSuffix('StrictRule'), false],
     'a suffix that may not be' => [new Expectations\NotHaveSuffix('Rule'), new Expectations\HaveSuffix('StrictRule'), true],
@@ -109,4 +115,13 @@ it('says what it cannot be met with', function (Expectation $one, Expectation $o
     'two types of two methods' => [new Expectations\HaveReturnType('int', on: 'run'), new Expectations\HaveReturnType('string', on: 'stop'), false],
     'one type of one method' => [new Expectations\HaveReturnType('int', on: 'run'), new Expectations\HaveReturnType('int', on: 'run'), false],
     'what has nothing to do with it' => [new Expectations\BeFinal, new Expectations\BeReadonly, false],
+]);
+
+it('asks the folders below a namespace, and not the class', function (string $class, bool $isKept) {
+    expect(new Expectations\HaveFolderPrefix('Mail', below: 'Acme\Http')->matches($class))->toBe($isKept);
+})->with([
+    'a class of the folder itself' => ['Acme\Http\Plain', true],
+    'folders that keep it' => ['\Acme\Http\MailOne\MailTwo\Plain', true],
+    'one that does not' => ['Acme\Http\MailOne\Two\MailThree', false],
+    'what is not below it' => ['Acme\Https\Two\Plain', true],
 ]);

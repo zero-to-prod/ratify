@@ -15,10 +15,12 @@ use Zerotoprod\Ratify\Expectations\BeUsedOnlyBy;
 use Zerotoprod\Ratify\Expectations\Extend;
 use Zerotoprod\Ratify\Expectations\ExtendNothing;
 use Zerotoprod\Ratify\Expectations\HaveAttributes;
+use Zerotoprod\Ratify\Expectations\HaveFolderPrefix;
 use Zerotoprod\Ratify\Expectations\HaveMethods;
 use Zerotoprod\Ratify\Expectations\HaveNoConstructor;
 use Zerotoprod\Ratify\Expectations\HaveNoPublicMethodsBesides;
 use Zerotoprod\Ratify\Expectations\HaveParameterAttributes;
+use Zerotoprod\Ratify\Expectations\HavePrefix;
 use Zerotoprod\Ratify\Expectations\HaveReturnType;
 use Zerotoprod\Ratify\Expectations\HaveSuffix;
 use Zerotoprod\Ratify\Expectations\Implement;
@@ -91,6 +93,16 @@ final class Cases
                 'expect' => new NotBeOfKind(Kind::Trait_),
                 'broken' => ['Shared' => 'trait Shared {}'],
                 'kept' => ['Plain' => 'class Plain {}', 'Contract' => 'interface Contract {}', 'Pure' => 'enum Pure {}'],
+            ],
+            'HavePrefix' => [
+                'expect' => new HavePrefix('Part'),
+                'broken' => ['One' => 'class One {}', 'OneTrait' => 'trait OneTrait {}', 'OneContract' => 'interface OneContract {}', 'OneEnum' => 'enum OneEnum {}'],
+                'kept' => ['PartA' => 'class PartA {}', 'PartB' => 'trait PartB {}', 'PartC' => 'interface PartC {}', 'PartD' => 'enum PartD {}'],
+            ],
+            'HaveFolderPrefix' => [
+                'expect' => new HaveFolderPrefix('Part', below: 'Interop\HaveFolderPrefix'),
+                'broken' => ['Other\Lost' => 'class Lost {}', 'PartOne\Other\Deep' => 'class Deep {}'],
+                'kept' => ['Top' => 'class Top {}', 'PartOne\Inside' => 'class Inside {}', 'PartOne\PartTwo\Deeper' => 'class Deeper {}'],
             ],
             'HaveSuffix' => [
                 'expect' => new HaveSuffix('Part'),

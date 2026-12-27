@@ -30,10 +30,12 @@ use Zerotoprod\Ratify\Expectations\BeReadonly;
 use Zerotoprod\Ratify\Expectations\Extend;
 use Zerotoprod\Ratify\Expectations\ExtendNothing;
 use Zerotoprod\Ratify\Expectations\HaveAttributes;
+use Zerotoprod\Ratify\Expectations\HaveFolderPrefix;
 use Zerotoprod\Ratify\Expectations\HaveMethods;
 use Zerotoprod\Ratify\Expectations\HaveNoConstructor;
 use Zerotoprod\Ratify\Expectations\HaveNoPublicMethodsBesides;
 use Zerotoprod\Ratify\Expectations\HaveParameterAttributes;
+use Zerotoprod\Ratify\Expectations\HavePrefix;
 use Zerotoprod\Ratify\Expectations\HaveReturnType;
 use Zerotoprod\Ratify\Expectations\HaveSuffix;
 use Zerotoprod\Ratify\Expectations\Implement;
@@ -59,13 +61,13 @@ final class Code
         HaveAttributes::class, HaveMethods::class, HaveNoConstructor::class, HaveSuffix::class, BeFinal::class, BeInvokable::class,
         BeOfKind::class, BeReadonly::class, NotHaveAttributes::class, NotHaveSuffix::class, NotBeOfKind::class, NotExtend::class, NotImplement::class,
         NotUse::class, UseOnly::class, Extend::class, ExtendNothing::class, Implement::class, HaveNoPublicMethodsBesides::class, HaveParameterAttributes::class,
-        OrderParametersBy::class, HaveReturnType::class, UseTraits::class,
+        OrderParametersBy::class, HaveReturnType::class, UseTraits::class, HavePrefix::class, HaveFolderPrefix::class,
     ];
 
     /** What one file is enough for. */
     public const array lints = [
         HaveAttributes::class, HaveSuffix::class, BeFinal::class, BeOfKind::class, BeReadonly::class, NotHaveAttributes::class,
-        NotHaveSuffix::class, NotBeOfKind::class,
+        NotHaveSuffix::class, NotBeOfKind::class, HavePrefix::class, HaveFolderPrefix::class,
     ];
 
     /** @return list<ClassLike> with every name resolved */
@@ -193,6 +195,9 @@ final class Code
             $Expectation instanceof BeFinal => ! ($Node instanceof Class_ && $Node->isFinal()),
             $Expectation instanceof BeReadonly => ! ($Node instanceof Class_ && $Node->isReadonly()),
             $Expectation instanceof BeInvokable => ! isset($has['__invoke']),
+            // The name without its namespace.
+            $Expectation instanceof HavePrefix => ! str_starts_with(substr((string) strrchr("\\$class", '\\'), 1), $Expectation->value),
+            $Expectation instanceof HaveFolderPrefix => ! $Expectation->matches($class),
             $Expectation instanceof HaveSuffix => ! str_ends_with($class, $Expectation->value),
             $Expectation instanceof NotHaveSuffix => array_any($Expectation->values, fn (string $suffix): bool => str_ends_with($class, $suffix)),
             $Expectation instanceof HaveAttributes => array_diff($Expectation->values, $Subject->attributes()) !== [],
