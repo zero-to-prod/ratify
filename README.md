@@ -751,6 +751,8 @@ Unless otherwise noted, an expectation applies to classes, interfaces, enums, an
 [BeFinal](#expectation-be-final) &bull;
 [BeOfKind](#expectation-be-of-kind) &bull;
 [BeReadonly](#expectation-be-readonly) &bull;
+[HaveFolderPrefix](#expectation-have-folder-prefix) &bull;
+[HavePrefix](#expectation-have-prefix) &bull;
 [HaveSuffix](#expectation-have-suffix) &bull;
 [NotBeOfKind](#expectation-not-be-of-kind) &bull;
 [NotHaveSuffix](#expectation-not-have-suffix)
@@ -889,6 +891,29 @@ The methods given to the `on` argument must be written in the class itself and m
 
 ```php
 new HaveReturnType('?int', on: 'handle')
+```
+
+<a name="expectation-have-folder-prefix"></a>
+#### HaveFolderPrefix
+
+The name of each folder that the class is in, below the given namespace, must begin with the given value. The given namespace is not asked, and neither is the name of the class:
+
+```php
+new ClassesIn('Acme\Http\Middleware', must: [
+    new HavePrefix('Middleware'),
+    new HaveFolderPrefix('Middleware', below: 'Acme\Http\Middleware'),
+])
+```
+
+A folder is only asked about when there is a class in it.
+
+<a name="expectation-have-prefix"></a>
+#### HavePrefix
+
+The name of the class must begin with the given value:
+
+```php
+new HavePrefix('Middleware')
 ```
 
 <a name="expectation-have-suffix"></a>

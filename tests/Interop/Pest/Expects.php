@@ -13,6 +13,7 @@ use Zerotoprod\Ratify\Expectations\ExtendNothing;
 use Zerotoprod\Ratify\Expectations\HaveAttributes;
 use Zerotoprod\Ratify\Expectations\HaveMethods;
 use Zerotoprod\Ratify\Expectations\HaveNoConstructor;
+use Zerotoprod\Ratify\Expectations\HavePrefix;
 use Zerotoprod\Ratify\Expectations\HaveSuffix;
 use Zerotoprod\Ratify\Expectations\Implement;
 use Zerotoprod\Ratify\Expectations\NotBeOfKind;
@@ -31,7 +32,7 @@ final class Expects
 {
     /** What Pest has an expectation of its own for, and that means the same. Its `toHavePublicMethodsBesides` does not see what is inherited. */
     public const array checks = [
-        HaveAttributes::class, HaveMethods::class, HaveNoConstructor::class, HaveSuffix::class, BeFinal::class, BeInvokable::class,
+        HaveAttributes::class, HaveMethods::class, HaveNoConstructor::class, HaveSuffix::class, HavePrefix::class, BeFinal::class, BeInvokable::class,
         BeOfKind::class, BeReadonly::class, NotHaveAttributes::class, NotHaveSuffix::class, NotBeOfKind::class, NotExtend::class, NotImplement::class,
         Extend::class, ExtendNothing::class, Implement::class, UseTraits::class,
     ];
@@ -70,6 +71,7 @@ final class Expects
                 Kind::Enum => expect($class)->not->toBeEnum(),
                 Kind::Trait_ => expect($class)->not->toBeTrait(),
             }), $Expectation->values),
+            $Expectation instanceof HavePrefix => $ask(expect($class)->toHavePrefix($Expectation->value)),
             $Expectation instanceof HaveSuffix => $ask(expect($class)->toHaveSuffix($Expectation->value)),
             $Expectation instanceof NotHaveSuffix => array_map(fn (string $suffix) => $ask(expect($class)->not->toHaveSuffix($suffix)), $Expectation->values),
             $Expectation instanceof HaveAttributes => array_map(fn (string $name) => $ask(expect($class)->toHaveAttribute($name)), $Expectation->values),
