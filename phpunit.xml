@@ -9,6 +9,10 @@
             <directory suffix="Test.php">tests</directory>
         </testsuite>
     </testsuites>
+    <php>
+        <!-- That of PHP by itself is 128M, which is too little for all the tests in one process. -->
+        <ini name="memory_limit" value="1G"/>
+    </php>
     <source>
         <include>
             <directory>src</directory>

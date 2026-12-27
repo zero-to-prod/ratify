@@ -12,6 +12,6 @@ final class UnresolvedSubject extends InvalidArgumentException
         $named = $Subject->class ?? 'An anonymous class';
         $path = $Subject->path === '' ? '' : " in $Subject->path";
 
-        parent::__construct("$named$path has ancestors that were not found: ".implode(', ', $Subject->unresolved).'.');
+        parent::__construct("$named$path has ancestors that were not found: ".implode(', ', $Subject->unresolved()).'.');
     }
 }

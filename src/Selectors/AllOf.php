@@ -2,16 +2,20 @@
 
 namespace Zerotoprod\Ratify\Selectors;
 
+use Zerotoprod\Ratify\IncompleteSubject;
 use Zerotoprod\Ratify\Selector;
 use Zerotoprod\Ratify\Subject;
 use Zerotoprod\Ratify\UnresolvedSubject;
 
 /** What all of them mean, with one value for each name. */
-final readonly class AllOf implements Selector
+final readonly class AllOf implements HoldsSelectors
 {
     use TakesSelectors;
 
-    private const string key = 'allOf';
+    public static function name(): string
+    {
+        return 'allOf';
+    }
 
     public function captures(): array
     {
@@ -34,7 +38,7 @@ final readonly class AllOf implements Selector
 
             try {
                 $matched = $Selector->match($Subject);
-            } catch (UnresolvedSubject $Thrown) {
+            } catch (UnresolvedSubject|IncompleteSubject $Thrown) {
                 $Unresolved = $Thrown;
 
                 continue;
@@ -68,7 +72,7 @@ final readonly class AllOf implements Selector
                 if ($Selector->bind($bound)->match($Subject) === null) {
                     return null;
                 }
-            } catch (UnresolvedSubject $Thrown) {
+            } catch (UnresolvedSubject|IncompleteSubject $Thrown) {
                 $Unresolved = $Thrown;
             }
         }

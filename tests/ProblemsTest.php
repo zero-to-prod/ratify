@@ -1,0 +1,97 @@
+<?php
+
+use Acme\Rules\OpenRule;
+use Tests\Fixtures\Anything;
+use Tests\Fixtures\Bundle;
+use Tests\Fixtures\DependencyChecker;
+use Tests\Fixtures\StyleChecker;
+use Zerotoprod\Ratify\ClassesIn;
+use Zerotoprod\Ratify\CodeLivesIn;
+use Zerotoprod\Ratify\EveryClass;
+use Zerotoprod\Ratify\Except;
+use Zerotoprod\Ratify\Exempt;
+use Zerotoprod\Ratify\Expectations\BeFinal;
+use Zerotoprod\Ratify\Expectations\Extend;
+use Zerotoprod\Ratify\Expectations\HaveSuffix;
+use Zerotoprod\Ratify\Expectations\UseOnly;
+use Zerotoprod\Ratify\Kind;
+use Zerotoprod\Ratify\Ratify;
+use Zerotoprod\Ratify\Selectors\Implementing;
+use Zerotoprod\Ratify\Selectors\In;
+use Zerotoprod\Ratify\Selectors\OfKind;
+
+it('reports what only a look at the project shows', function (array $define, string ...$problems) {
+    // @phpstan-ignore argument.type (a data set has lists)
+    expect(problemsOf(anything($define)))->toBe($problems);
+})->with([
+    'nothing' => [[new ClassesIn('Acme\Rules', must: new BeFinal), new EveryClass(new In('Acme'), must: new BeFinal, because: 'So.', name: 'a')]],
+    'a ClassesIn for a folder that is not there' => [[new ClassesIn('Acme\Rulez', must: new BeFinal)], 'missingFolder: There is no folder Acme\Rulez, which has a ClassesIn.'],
+    'one that may be missing' => [[new ClassesIn('Acme\Rulez', must: new BeFinal), new CodeLivesIn('Acme'), new CodeLivesIn('Acme\Rulez', mayBeMissing: true)]],
+    'one of a preset' => [[new Bundle([new ClassesIn('Acme\Rulez', must: new BeFinal)])]],
+    'an exception that is not there' => [[new ClassesIn('Acme\Rules', must: new BeFinal, except: new Except('Acme\Rules\Gone', because: 'So.'))], 'missingClass: There is no Acme\Rules\Gone, which the ClassesIn of Acme\Rules excepts.'],
+    'a rule that selects nothing' => [[new EveryClass(new In('Acme\Gone'), must: new BeFinal, because: 'So.', name: 'a'), new EveryClass(new In('Acme\Gone'), must: new BeFinal, because: 'So.', name: 'b', mayMatchNothing: true)], 'deadRule: a asks nothing of anything. It selects nothing, or only kinds that it cannot be asked of.'],
+    'a rule that selects no kind that it is for' => [[new EveryClass(new OfKind(Kind::Enum), must: new BeFinal, because: 'So.', name: 'a')], 'deadRule: a asks nothing of anything. It selects nothing, or only kinds that it cannot be asked of.'],
+    'an exemption where nothing is' => [[new EveryClass(new In('Acme'), must: new BeFinal, because: 'So.', name: 'a'), new Exempt('src/Gone', from: 'a', because: 'So.')], 'missingFolder: There is no src/Gone, where a is off.'],
+    'an exemption where it is not asked' => [[new ClassesIn('Acme\Rules', must: new BeFinal), new Exempt('Acme\Actions', from: BeFinal::class, because: 'So.')], 'unusedExemption: The exemption of '.BeFinal::class.' in Acme\Actions changes nothing. It is not asked there, or another exemption covers it.'],
+    'one that may be unused' => [[new ClassesIn('Acme\Rules', must: new BeFinal), new Exempt(['Acme\Actions', 'src/Gone'], from: BeFinal::class, because: 'So.', mayChangeNothing: true)], 'missingFolder: There is no src/Gone, where '.BeFinal::class.' is off.'],
+    'an exemption of what another rule still asks' => [
+        [new ClassesIn('Acme\Rules', must: new BeFinal), new EveryClass(new In('Acme\Rules'), must: new BeFinal, because: 'So.', name: 'sealed'), new Exempt(OpenRule::class, from: BeFinal::class, because: 'So.')],
+        'unusedExemption: The exemption of '.BeFinal::class.' in Acme\Rules\OpenRule changes nothing. Acme\Rules\OpenRule is still asked beFinal, by sealed.',
+    ],
+    'an exemption of a class within that of its folder' => [
+        [new ClassesIn('Acme\Rules', must: new BeFinal), new Exempt(['Acme\Rules', OpenRule::class], from: BeFinal::class, because: 'So.')],
+        'unusedExemption: The exemption of '.BeFinal::class.' in Acme\Rules\OpenRule changes nothing. It is not asked there, or another exemption covers it.',
+    ],
+    'what cannot both hold' => [
+        [new ClassesIn('Acme\Rules', must: new HaveSuffix('Rule')), new EveryClass(new In(OpenRule::class), must: new BeFinal, because: 'So.', name: 'open', mayMatchNothing: true), new EveryClass(new In('Acme\Rules'), must: new HaveSuffix('Handler'), because: 'So.', name: 'handlers')],
+        'contradiction: Acme\Rules\MinimumRule cannot meet both Acme\Rules.haveSuffix and handlers.',
+        'contradiction: Acme\Rules\OpenRule cannot meet both Acme\Rules.haveSuffix and handlers.',
+    ],
+    'files in no folder' => [[new CodeLivesIn(['Acme\Actions', 'Acme\Rules'])], 'strayFile: Acme\Integrations\Google\GoogleClient is in no folder of a CodeLivesIn.', 'strayFile: Acme\Integrations\Google\Read\ListCall is in no folder of a CodeLivesIn.', 'strayFile: Acme\Integrations\Mail\Read\FetchCall is in no folder of a CodeLivesIn.'],
+    'a folder below one that is covered alone' => [[new CodeLivesIn(['Acme\Actions', 'Acme\Rules']), new CodeLivesIn('Acme\Integrations\<System>', includingSubfolders: false)], 'strayFile: Acme\Integrations\Google\Read\ListCall is in no folder of a CodeLivesIn.', 'strayFile: Acme\Integrations\Mail\Read\FetchCall is in no folder of a CodeLivesIn.'],
+    'covered folders that are not there' => [[new CodeLivesIn(['Acme', 'Acme\Sources\<System>', 'Acme\Values'])], 'missingFolder: There is no folder Acme\Sources\<System>.', 'missingFolder: There is no folder Acme\Values.'],
+    'a class that has to be in each folder' => [[new CodeLivesIn('Acme'), new CodeLivesIn('Acme\Integrations\<System>', eachContaining: '<System>Client')], 'missingClass: Acme\Integrations\Mail\MailClient is not there.'],
+    'a folder written out says how, and not its pattern' => [[new CodeLivesIn('Acme'), new CodeLivesIn('Acme\Integrations\<System>\Read', includingSubfolders: false), new CodeLivesIn('Acme\Integrations\Google\Read', eachContaining: ['Gone'])], 'missingClass: Acme\Integrations\Google\Read\Gone is not there.'],
+]);
+
+it('reports a folder without files, and places that are not there', function () {
+    $root = folderWith(['src/Rules/One.php' => '<?php namespace Acme\Rules; final class One {}']);
+    mkdir("$root/src/Empty");
+
+    expect(problemsOf(new Ratify($root, [new Anything, new CodeLivesIn(['Acme', 'Acme\Empty'])], ['Acme' => 'src', 'Acme\Tests' => 'tests'], ['gone'])))->toBe([
+        'emptyFolder: Acme\Empty has no files.',
+        'missingFolder: `namespaces` has tests for Acme\Tests, and there is no such folder.',
+        'missingFolder: There is no gone, which is in `skipping`.',
+    ]);
+});
+
+it('reports what is asked where no tool looks, once for each rule', function () {
+    $define = [new ClassesIn('Acme', must: new BeFinal), new EveryClass(new In('Acme\Rules'), must: new HaveSuffix('Rule'), because: 'So.', name: 'a')];
+
+    expect(problemsOf(definition([new StyleChecker(['src'], skipping: ['src/Integrations']), ...$define])))
+        ->toBe(['unchecked: Acme.beFinal is asked where no tool that checks it looks, such as src/Integrations/Google/GoogleClient.php.'])
+        // One that looks there and does not check it is no help.
+        ->and(definition([new StyleChecker(['src'], skipping: ['src/Integrations']), new DependencyChecker(['src']), ...$define])->problems())->toHaveCount(1)
+        ->and(definition([new StyleChecker(['src'], skipping: ['src/Integrations']), new Anything, ...$define])->problems())->toBeEmpty();
+});
+
+it('does not take what cannot be known for a pass, or let it hide the rest', function () {
+    $root = folderWith(['src/One.php' => '<?php namespace Acme; class One extends \Gone {} class Two {}']);
+    $define = [new EveryClass(new Implementing('Acme\Handler'), must: new HaveSuffix('Handler'), because: 'So.', name: 'handlers', mayMatchNothing: true), new EveryClass(new In('Acme'), must: new BeFinal, because: 'So.', name: 'final')];
+    $Ratify = definition([new StyleChecker(['src']), new DependencyChecker(['src']), new ClassesIn('Acme', must: new UseOnly('Acme')), ...$define], root: $root);
+    $Checks = $Ratify->allChecksFor($Ratify->tool(StyleChecker::class));
+
+    expect($Checks->requirements)->toHaveCount(2)
+        ->and([$Checks->undecided[0]->rule, $Checks->undecided[0]->message])->toBe(['handlers', 'Acme\One in src/One.php has ancestors that were not found: Gone.'])
+        // A tool that does not have the rule is not told.
+        ->and($Ratify->allChecksFor($Ratify->tool(DependencyChecker::class))->undecided)->toBeEmpty()
+        ->and(problemsOf($Ratify))->toBe(['undecided: Whether handlers is asked of Acme\One cannot be said. Acme\One in src/One.php has ancestors that were not found: Gone.'])
+        ->and($Ratify->printed()['undecided'])->toEqual((object) ['src/One.php' => (object) ['Acme\One' => [
+            (object) ['rule' => 'handlers', 'message' => 'Acme\One in src/One.php has ancestors that were not found: Gone.', 'line' => 1, 'tools' => ['checker']],
+        ]]])
+        ->and(problemsOf(anything([...$define, new Exempt('Acme\One', from: 'handlers', because: 'So.')], $root)))->toBeEmpty();
+});
+
+it('reads a class of an expectation that asks for a parent', function () {
+    expect(askedOf(anything([new ClassesIn('Acme\Rules', must: new Extend('\Acme\Rule'))]), OpenRule::class))->toBe(['Acme\Rules.extend' => ['extend' => 'Acme\Rule']]);
+});

@@ -6,6 +6,9 @@ parameters:
     level: 9
     # The oldest version supported, so that nothing newer is used by mistake.
     phpVersion: 80400
+    # It has an autoloader of its own, which Composer does not know of.
+    scanDirectories:
+        - vendor/squizlabs/php_codesniffer/src
     paths:
         - src
         - tests

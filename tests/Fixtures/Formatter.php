@@ -2,46 +2,34 @@
 
 namespace Tests\Fixtures;
 
-use Zerotoprod\Ratify\Architecture;
-use Zerotoprod\Ratify\MustAgree;
+use Zerotoprod\Ratify\Exclusion;
+use Zerotoprod\Ratify\Ratify;
 use Zerotoprod\Ratify\Tool;
 use Zerotoprod\Ratify\WritesFiles;
 
 /** A tool that cannot read PHP. */
 final readonly class Formatter implements Tool, WritesFiles
 {
-    use MustAgree;
-
     /** @param  list<string>  $exclude */
-    public function __construct(private array $exclude = []) {}
-
-    public function plugins(): array
-    {
-        return [];
-    }
+    public function __construct(private array $exclude = [], private string $name = 'formatter', private string $path = 'formatter.json') {}
 
     public function key(): string
     {
-        return 'formatter';
+        return $this->name;
     }
 
-    public function settings(Architecture $Architecture): array
+    public function settings(Ratify $Ratify): array
     {
-        return ['exclude' => $this->exclude];
+        return ['exclude' => new Exclusion($this->exclude)];
     }
 
     public function reads(): array
     {
-        return [];
+        return [FormatterRule::class];
     }
 
-    public function exclusions(): array
+    public function files(Ratify $Ratify): array
     {
-        return ['exclude'];
-    }
-
-    public function files(Architecture $Architecture): array
-    {
-        return ['formatter.json' => json_encode([...$this->exclude, ...$Architecture->planted], JSON_THROW_ON_ERROR)];
+        return [$this->path => json_encode([...$this->exclude, ...$Ratify->skipping], JSON_THROW_ON_ERROR)];
     }
 }

@@ -1,0 +1,4 @@
+<?xml version="1.0"?>
+<ruleset name="Ratify" namespace="Tests\Interop\Standard">
+    <description>Holds each class to what it is asked.</description>
+</ruleset>

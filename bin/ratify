@@ -1,0 +1,9 @@
+#!/usr/bin/env php
+<?php
+
+use Zerotoprod\Ratify\Console;
+
+// Composer says where it is, for a script that it has linked.
+require $_composer_autoload_path ?? __DIR__.'/../vendor/autoload.php';
+
+exit(new Console((string) getcwd(), STDOUT, STDERR)->run(array_slice($argv, 1)));

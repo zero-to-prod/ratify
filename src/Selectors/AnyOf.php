@@ -3,16 +3,20 @@
 namespace Zerotoprod\Ratify\Selectors;
 
 use InvalidArgumentException;
+use Zerotoprod\Ratify\IncompleteSubject;
 use Zerotoprod\Ratify\Selector;
 use Zerotoprod\Ratify\Subject;
 use Zerotoprod\Ratify\UnresolvedSubject;
 
 /** What any of them means. It captures the names that all of them do. */
-final readonly class AnyOf implements Selector
+final readonly class AnyOf implements HoldsSelectors
 {
     use TakesSelectors;
 
-    private const string key = 'anyOf';
+    public static function name(): string
+    {
+        return 'anyOf';
+    }
 
     public function captures(): array
     {
@@ -34,7 +38,7 @@ final readonly class AnyOf implements Selector
         foreach ($this->Selectors as $Selector) {
             try {
                 $captures = $Selector->match($Subject);
-            } catch (UnresolvedSubject $Thrown) {
+            } catch (UnresolvedSubject|IncompleteSubject $Thrown) {
                 $Unresolved = $Thrown;
 
                 continue;

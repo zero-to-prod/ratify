@@ -6,9 +6,19 @@ use Zerotoprod\Ratify\Selector;
 use Zerotoprod\Ratify\Subject;
 
 /** What the other does not mean. */
-final readonly class Not implements Selector
+final readonly class Not implements HoldsSelectors
 {
     public function __construct(private Selector $Selector) {}
+
+    public static function name(): string
+    {
+        return 'not';
+    }
+
+    public function selectors(): array
+    {
+        return [$this->Selector];
+    }
 
     public function mentions(): array
     {
@@ -30,9 +40,9 @@ final readonly class Not implements Selector
         return $this->Selector->match($Subject) === null ? [] : null;
     }
 
-    /** @return array{not: mixed} */
+    /** @return array<string, mixed> */
     public function jsonSerialize(): array
     {
-        return ['not' => $this->Selector->jsonSerialize()];
+        return [self::name() => $this->Selector->jsonSerialize()];
     }
 }

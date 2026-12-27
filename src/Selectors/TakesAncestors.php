@@ -2,6 +2,7 @@
 
 namespace Zerotoprod\Ratify\Selectors;
 
+use Zerotoprod\Ratify\IncompleteSubject;
 use Zerotoprod\Ratify\Subject;
 use Zerotoprod\Ratify\UnresolvedSubject;
 
@@ -25,6 +26,7 @@ trait TakesAncestors
      * @return array{}|null
      *
      * @throws UnresolvedSubject
+     * @throws IncompleteSubject when it does not say whether anything was not found
      */
     private function matchAny(Subject $Subject, array $has, bool $mayBeShort = true): ?array
     {
@@ -36,6 +38,6 @@ trait TakesAncestors
             }
         }
 
-        return $mayBeShort && $Subject->unresolved !== [] ? throw new UnresolvedSubject($Subject) : null;
+        return $mayBeShort && $Subject->unresolved() !== [] ? throw new UnresolvedSubject($Subject) : null;
     }
 }

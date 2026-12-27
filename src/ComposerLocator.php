@@ -4,7 +4,11 @@ namespace Zerotoprod\Ratify;
 
 use InvalidArgumentException;
 
-/** Looks in the maps that Composer writes. */
+/**
+ * Looks in the maps that Composer writes.
+ *
+ * @internal
+ */
 final class ComposerLocator implements Locator
 {
     /** @var array<string, string> by the class in lower case */

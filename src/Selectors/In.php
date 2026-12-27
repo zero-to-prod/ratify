@@ -10,7 +10,10 @@ final readonly class In implements Selector
 {
     use TakesClasses;
 
-    private const string key = 'in';
+    public static function name(): string
+    {
+        return 'in';
+    }
 
     public function match(Subject $Subject): ?array
     {

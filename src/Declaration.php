@@ -2,7 +2,11 @@
 
 namespace Zerotoprod\Ratify;
 
-/** One declaration as written: names resolved, nothing looked up. */
+/**
+ * One declaration as written: names resolved, nothing looked up.
+ *
+ * @internal
+ */
 final readonly class Declaration
 {
     /**

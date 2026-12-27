@@ -10,10 +10,13 @@ final readonly class Extending implements Selector
 {
     use TakesAncestors;
 
-    private const string key = 'extending';
+    public static function name(): string
+    {
+        return 'extending';
+    }
 
     public function match(Subject $Subject): ?array
     {
-        return $this->matchAny($Subject, $Subject->parents);
+        return $this->matchAny($Subject, $Subject->parents());
     }
 }

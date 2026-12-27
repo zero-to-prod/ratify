@@ -2,20 +2,9 @@
 
 namespace Zerotoprod\Ratify;
 
-use InvalidArgumentException;
-
-/** A value for a tool to read. Its class is the point it is given to. */
-interface Contribution extends Plugin
+/** A value that a definition is given: a tool, or something for a tool to read. Its class is the point it is given to. */
+interface Contribution
 {
-    /** Unique within its class. Errors and exemptions call it this. */
+    /** Unique within its class. What tells it from another with the same key is in its public properties, or in its jsonSerialize(), as that is what is compared. One given twice counts once, and two that differ are refused. */
     public function key(): string;
-
-    /**
-     * One of all that have one key. It may add, but never loosen, and gives the same for any order. MustAgree is the default.
-     *
-     * @param  non-empty-list<static>  $given
-     *
-     * @throws InvalidArgumentException when they cannot be one, with the reason. PluginSet adds who brought each
-     */
-    public static function combine(array $given): static;
 }

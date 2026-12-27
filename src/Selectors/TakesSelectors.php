@@ -2,11 +2,10 @@
 
 namespace Zerotoprod\Ratify\Selectors;
 
-use InvalidArgumentException;
 use Zerotoprod\Ratify\Selector;
 
 /**
- * A selector made of others, under the key that its `key` constant gives.
+ * A selector made of others. One without any is held, and refused by the definition that has it.
  *
  * @internal
  */
@@ -15,11 +14,15 @@ trait TakesSelectors
     /** @var list<Selector> */
     private readonly array $Selectors;
 
-    /** @throws InvalidArgumentException when given nothing */
     public function __construct(Selector ...$selectors)
     {
-        $selectors !== [] || throw new InvalidArgumentException(self::class.' needs a selector.');
         $this->Selectors = array_values($selectors);
+    }
+
+    /** @return list<Selector> */
+    public function selectors(): array
+    {
+        return $this->Selectors;
     }
 
     public function mentions(): array
@@ -44,7 +47,7 @@ trait TakesSelectors
 
         ksort($children, SORT_STRING);
 
-        return [self::key => array_values($children)];
+        return [self::name() => array_values($children)];
     }
 
     /**
@@ -53,7 +56,7 @@ trait TakesSelectors
      */
     private static function union(array ...$lists): array
     {
-        $union = array_values(array_unique(array_merge(...array_values($lists))));
+        $union = array_values(array_unique(array_merge([], ...array_values($lists))));
         sort($union, SORT_STRING);
 
         return $union;
