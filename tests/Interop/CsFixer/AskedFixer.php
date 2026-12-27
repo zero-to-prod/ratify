@@ -14,7 +14,7 @@ use PhpParser\Node\Stmt\Class_;
 use SplFileInfo;
 use Tests\Interop\Code;
 use Tests\Interop\Fixes;
-use Zerotoprod\Ratify\Expectations\IsFinal;
+use Zerotoprod\Ratify\Expectations\BeFinal;
 use Zerotoprod\Ratify\Ratify;
 
 /**
@@ -75,8 +75,8 @@ final class AskedFixer implements ConfigurableFixerInterface
         foreach (Code::parse($tokens->generateCode()) as $Node) {
             $Subject = Code::linted($Node, (string) $file->getRealPath());
 
-            foreach ($this->Ratify->fixesFor($this->Ratify->tool(Fixes::class), $Subject) as $Bound) {
-                if ($Bound->Expectation instanceof IsFinal && $Node instanceof Class_ && ! $Node->isFinal() && ! $Node->isAbstract()
+            foreach ($this->Ratify->fixesFor($this->Ratify->tool(Fixes::class), on: $Subject) as $Requirement) {
+                if ($Requirement->Expectation instanceof BeFinal && $Node instanceof Class_ && ! $Node->isFinal() && ! $Node->isAbstract()
                     && ! Fixes::isExtended($this->Ratify, (string) $Subject->class)) {
                     $this->finalize($tokens, (string) $Node->name);
                 }

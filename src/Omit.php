@@ -11,10 +11,10 @@ final readonly class Omit
 
     /**
      * @param  class-string<Contribution>  $type
-     * @param  BackedEnum|string  $key  its key(). For a Shape, its folder
+     * @param  BackedEnum|string  $key  its key(). For a ClassesIn, its folder
      */
     public function __construct(public string $type, BackedEnum|string $key, public string $because)
     {
-        $this->key = $type === Shape::class ? Folder::pattern(Name::of($key)) : Name::of($key);
+        $this->key = $type === ClassesIn::class ? Folder::pattern(Name::of($key)) : Name::of($key);
     }
 }

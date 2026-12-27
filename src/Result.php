@@ -20,13 +20,13 @@ final readonly class Result implements JsonSerializable
 
     /**
      * @param  list<string>|null  $files  written, or not up to date when it is a test. null: they were not looked at
-     * @param  array<string, list<array{class: string|null, line: int|null, asked: list<array{expect: string, rule: string, tools: list<string>}>, undecided: list<array{rule: string, message: string, tools: list<string>}>}>>|null  $asked  by file
+     * @param  array<string, list<array{class: string|null, line: int|null, checks: list<array{must: string, rule: string, tools: list<string>}>, undecided: list<array{rule: string, message: string, tools: list<string>}>}>>|null  $asked  by file
      * @param  Difference|null  $Difference  when it is of that alone
      */
     public function __construct(Ratify $Ratify, private ?array $files = null, private ?array $asked = null, private ?Difference $Difference = null, private bool $isTest = false, private bool $isRepair = false)
     {
         $this->problems = $Difference === null ? $Ratify->problems() : [];
-        $this->checkedBy = array_map(fn (Adapter $Adapter): string => $Adapter->key(), $Ratify->read(Adapter::class));
+        $this->checkedBy = array_map(fn (Checker $Checker): string => $Checker->key(), $Ratify->all(Checker::class));
     }
 
     public function isFailure(): bool
@@ -80,25 +80,25 @@ final readonly class Result implements JsonSerializable
     }
 
     /**
-     * @param  list<array{class: string|null, line: int|null, asked: list<array{expect: string, rule: string, tools: list<string>}>, undecided: list<array{rule: string, message: string, tools: list<string>}>}>  $classes
+     * @param  list<array{class: string|null, line: int|null, checks: list<array{must: string, rule: string, tools: list<string>}>, undecided: list<array{rule: string, message: string, tools: list<string>}>}>  $classes
      * @return list<string>
      */
     private static function listed(string $path, array $classes): array
     {
         $lines = [];
 
-        foreach ($classes === [] ? [['class' => null, 'line' => null, 'asked' => [], 'undecided' => []]] : $classes as $one) {
+        foreach ($classes === [] ? [['class' => null, 'line' => null, 'checks' => [], 'undecided' => []]] : $classes as $one) {
             $name = $one['class'] ?? ($one['line'] === null ? '' : "@$one[line]");
             $lines[] = rtrim("$path  $name");
             $rows = [
-                ...array_map(fn (array $row): array => [$row['expect'], $row['rule'], implode(', ', $row['tools'])], $one['asked']),
+                ...array_map(fn (array $row): array => [$row['must'], $row['rule'], implode(', ', $row['tools'])], $one['checks']),
                 ...array_map(fn (array $row): array => ['undecided', $row['rule'], $row['message']], $one['undecided']),
             ];
             $rows === [] && $lines[] = '  asked nothing';
             [$first, $second] = [self::width(array_column($rows, 0)), self::width(array_column($rows, 1))];
 
-            foreach ($rows as [$expect, $rule, $tools]) {
-                $lines[] = rtrim('  '.str_pad($expect, $first).str_pad($rule, $second).$tools);
+            foreach ($rows as [$must, $rule, $tools]) {
+                $lines[] = rtrim('  '.str_pad($must, $first).str_pad($rule, $second).$tools);
             }
         }
 

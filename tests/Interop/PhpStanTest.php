@@ -7,8 +7,8 @@ use Tests\Interop\PhpStan\Fingerprint;
 use Tests\Interop\PhpStan\UsedElsewhere;
 use Tests\Interop\PhpStan\Uses;
 use Tests\Interop\Project;
-use Zerotoprod\Ratify\Expectations\IsFinal;
-use Zerotoprod\Ratify\Expectations\UsedOnlyBy;
+use Zerotoprod\Ratify\Expectations\BeFinal;
+use Zerotoprod\Ratify\Expectations\BeUsedOnlyBy;
 
 /** @return list<string> the files that PHPStan reports */
 function stan(Project $Project): array
@@ -30,13 +30,13 @@ function stan(Project $Project): array
 }
 
 it('reports in PHPStan all that breaks what is asked, and nothing else', function () {
-    $Project = new Project("new ExternalTool('phpstan', [...\\Tests\\Interop\\Code::checks, \\".UsedOnlyBy::class."::class], ['src'])", '[...\Tests\Interop\Code::checks, \\'.UsedOnlyBy::class.'::class]', Cases::lost, ', [Cases::undecided(new \Zerotoprod\Ratify\Expectations\IsFinal)]');
+    $Project = new Project("new ExternalTool('phpstan', [...\\Tests\\Interop\\Code::checks, \\".BeUsedOnlyBy::class."::class], ['src'])", '[...\Tests\Interop\Code::checks, \\'.BeUsedOnlyBy::class.'::class]', Cases::lost, ', [Cases::undecided(new \Zerotoprod\Ratify\Expectations\BeFinal)]');
 
-    expect(stan($Project))->toBe(Cases::withLost(Cases::broken([...Code::checks, UsedOnlyBy::class])));
+    expect(stan($Project))->toBe(Cases::withLost(Cases::broken([...Code::checks, BeUsedOnlyBy::class])));
 });
 
 it('has PHPStan look again when the definition is another, and keep its results when it is not', function () {
-    $final = '[\\'.IsFinal::class.'::class]';
+    $final = '[\\'.BeFinal::class.'::class]';
     $tool = "new ExternalTool('phpstan', \\Tests\\Interop\\Code::checks, ['src'])";
     $Project = new Project($tool, '[]');
 
@@ -44,8 +44,8 @@ it('has PHPStan look again when the definition is another, and keep its results 
 
     $Project->write('ratify.php', Project::definition($tool, $final));
 
-    expect(stan($Project))->toBe(['src/IsFinal/Open.php'])
-        ->and(stan($Project))->toBe(['src/IsFinal/Open.php']);
+    expect(stan($Project))->toBe(['src/BeFinal/Open.php'])
+        ->and(stan($Project))->toBe(['src/BeFinal/Open.php']);
 
     $Project->write('ratify.php', Project::definition($tool, '[]'));
 

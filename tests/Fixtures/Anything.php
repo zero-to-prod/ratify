@@ -2,12 +2,12 @@
 
 namespace Tests\Fixtures;
 
-use Zerotoprod\Ratify\Adapter;
+use Zerotoprod\Ratify\Checker;
 use Zerotoprod\Ratify\Expectation;
 use Zerotoprod\Ratify\Ratify;
 
 /** A tool that checks everything everywhere, or so it says. */
-final readonly class Anything implements Adapter
+final readonly class Anything implements Checker
 {
     public function __construct(private string $name = 'anything', private string $path = '') {}
 
@@ -21,12 +21,12 @@ final readonly class Anything implements Adapter
         return [Named::class];
     }
 
-    public function supports(Expectation $Expectation, Ratify $Ratify): bool
+    public function canCheck(Expectation $Expectation, Ratify $Ratify): bool
     {
         return true;
     }
 
-    public function reaches(string $path): bool
+    public function looksAt(string $path): bool
     {
         return str_starts_with($path, $this->path);
     }

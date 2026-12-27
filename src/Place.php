@@ -5,7 +5,7 @@ namespace Zerotoprod\Ratify;
 use Zerotoprod\Ratify\Selectors\Pattern;
 
 /**
- * Where something is off: a class, a namespace, or a path from the root. What is in a namespace of `source` is one of the first
+ * Where something is off: a class, a namespace, or a path from the root. What is in a namespace of `namespaces` is one of the first
  * two, and matches by the name of a class. Anything else is a path.
  *
  * @internal

@@ -14,7 +14,7 @@ final readonly class Given
     /**
      * @param  non-empty-list<list<Preset>>  $paths  the presets that brought it, the outermost first. An empty one is the definition
      * @param  bool  $isReplacement  whether the definition has it in a Replace, when it is the definition's
-     * @param  list<string>  $took  the slots that a shape in a Replace took from those that ask them
+     * @param  list<string>  $took  the slots that a ClassesIn in a Replace took from those that say something of them
      */
     public function __construct(public Contribution $Contribution, public array $paths, public bool $isReplacement = false, public array $took = []) {}
 

@@ -4,7 +4,7 @@ use Deptrac\Deptrac\Contract\Config\DeptracConfig;
 use Tests\Interop\Cases;
 use Tests\Interop\Deptrac\Layers;
 use Tests\Interop\Project;
-use Zerotoprod\Ratify\Expectations\MayNotUse;
+use Zerotoprod\Ratify\Expectations\NotUse;
 use Zerotoprod\Ratify\ExternalTool;
 
 it('has Deptrac refuse all that breaks what is asked, and nothing else', function () {
@@ -23,7 +23,7 @@ it('has Deptrac refuse all that breaks what is asked, and nothing else', functio
 
 it('does not make a configuration of what cannot be said', function () {
     $tool = new ExternalTool('deptrac', Layers::checks, ['src']);
-    $Ratify = Cases::ratify(folderWith(Cases::lost), [$tool], [], [Cases::undecided(new MayNotUse('Interop\Support'))]);
+    $Ratify = Cases::ratify(folderWith(Cases::lost), [$tool], [], [Cases::undecided(new NotUse('Interop\Support'))]);
 
     expect(fn () => Layers::configure(new DeptracConfig, $Ratify, 'deptrac.cache'))->toThrow(LogicException::class, 'src/Undecided/Lost.php: undecided: ');
 });

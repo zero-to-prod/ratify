@@ -17,7 +17,7 @@ final readonly class Asking
 
     /**
      * @param  list<Held>  $held
-     * @param  list<Rule>  $rules
+     * @param  list<EveryClass>  $rules
      * @param  list<array{slot: ?string, rule: ?string, Place: Place}>  $exempt  each of one thing in one place
      */
     public function __construct(array $held, private array $rules, private array $exempt)
@@ -34,11 +34,11 @@ final readonly class Asking
     /**
      * @return list<Row>
      *
-     * @throws UnsaidSubject
+     * @throws IncompleteSubject
      */
     public function of(Subject $Subject): array
     {
-        $Subject->class === null || $Subject->kind !== null || throw new UnsaidSubject($Subject, 'kind');
+        $Subject->class === null || $Subject->kind !== null || throw new IncompleteSubject($Subject, 'kind');
 
         return [...$this->byShapes($Subject), ...$this->byRules($Subject)];
     }
@@ -114,7 +114,7 @@ final readonly class Asking
 
         if (count($byAsked) > 1) {
             $folder = implode('\\', array_slice(explode('\\', (string) $Subject->class), 0, $depth + 1));
-            $undecided = implode(' and ', array_keys($names))." are as near, and differ on $slot. Give $folder a shape of its own.";
+            $undecided = implode(' and ', array_keys($names))." are as near, and differ on $slot. Give $folder a ClassesIn of its own.";
         }
 
         return new Row(
@@ -133,8 +133,8 @@ final readonly class Asking
     {
         $rows = [];
 
-        foreach ($this->rules as $Rule) {
-            $expect = array_values(array_filter($Rule->expect, fn (Expectation $Expectation): bool => self::isFor($Expectation, $Subject)));
+        foreach ($this->rules as $EveryClass) {
+            $expect = array_values(array_filter($EveryClass->must, fn (Expectation $Expectation): bool => self::isFor($Expectation, $Subject)));
 
             // So that nothing has to be known of what it could not be asked of.
             if ($expect === []) {
@@ -144,7 +144,7 @@ final readonly class Asking
             $undecided = null;
 
             try {
-                $captures = $Rule->Select->match($Subject);
+                $captures = $EveryClass->Select->match($Subject);
             } catch (InvalidArgumentException $InvalidArgumentException) {
                 $captures = [];
                 $undecided = $InvalidArgumentException->getMessage();
@@ -154,10 +154,10 @@ final readonly class Asking
                 continue;
             }
 
-            $exempt = $this->exemptedBy($Subject, rule: $Rule->name);
+            $exempt = $this->exemptedBy($Subject, rule: $EveryClass->name);
 
             foreach ($undecided === null ? array_map(fn (Expectation $Expectation): array => [$Expectation->bind($captures)], $expect) : [$expect] as $asked) {
-                $rows[] = new Row($Subject, $Rule->name, $asked, $Rule->because, $Rule->fix, $undecided ?? self::unfilled($asked[0], $captures), $exempt);
+                $rows[] = new Row($Subject, $EveryClass->name, $asked, $EveryClass->because, $EveryClass->mayAutoFix, $undecided ?? self::unfilled($asked[0], $captures), $exempt);
             }
         }
 
@@ -178,7 +178,7 @@ final readonly class Asking
 
     private static function isFor(Expectation $Expectation, Subject $Subject): bool
     {
-        $kinds = $Expectation::kinds();
+        $kinds = $Expectation::appliesTo();
 
         return $kinds === null || in_array($Subject->kind, $kinds, true);
     }

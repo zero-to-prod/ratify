@@ -33,7 +33,7 @@ final class Contributions
     /** @param  list<Contribution|Preset|Replace|Omit>  $define */
     public function __construct(array $define)
     {
-        // Which tools there are is settled first, as what a ForTool brings depends on it.
+        // Which tools there are is settled first, as what a WhenUsing brings depends on it.
         $tools = array_values(array_filter(array_map(fn (Given $Given): Contribution => $Given->Contribution, $this->level($define, [])), fn (Contribution $Contribution): bool => $Contribution instanceof Tool));
         $this->tools = $tools;
         $this->mistakes = $this->replaced = $this->omitted = [];
@@ -43,7 +43,7 @@ final class Contributions
     /**
      * What one level gives, and what its presets bring after its own changes to that.
      *
-     * @param  list<Contribution|Preset|ForTool|Replace|Omit>  $define
+     * @param  list<Contribution|Preset|WhenUsing|Replace|Omit>  $define
      * @param  list<Preset>  $path
      * @return list<Given>
      */
@@ -89,7 +89,7 @@ final class Contributions
     }
 
     /**
-     * With what each ForTool brings in its place.
+     * With what each WhenUsing brings in its place.
      *
      * @param  array<mixed>  $define
      * @param  list<Preset>  $path
@@ -100,14 +100,14 @@ final class Contributions
         $expanded = [];
 
         foreach ($define as $One) {
-            if ($One instanceof ForTool && $path !== []) {
+            if ($One instanceof WhenUsing && $path !== []) {
                 $names = is_array($One->tools) ? $One->tools : [$One->tools];
 
                 if (array_any($this->tools ?? [], fn (Tool $Tool): bool => array_any($names, fn (string $name): bool => $Tool instanceof $name))) {
                     $its = $this->expanded($this->listed(($One->define)(), $path), $path);
 
                     if (array_any($its, fn (object $Its): bool => $Its instanceof Tool || ($Its instanceof Preset && $this->hasTool($Its, $path)))) {
-                        $this->mistakes[] = Given::nameOf($path).' brings a tool by a ForTool, which may not, as which tools there are is settled first.';
+                        $this->mistakes[] = Given::nameOf($path).' brings a tool by a WhenUsing, which may not, as which tools there are is settled first.';
                     }
 
                     array_push($expanded, ...$its);
@@ -117,7 +117,7 @@ final class Contributions
             } elseif ($One instanceof Contribution || $One instanceof Preset || $One instanceof Replace || $One instanceof Omit) {
                 $expanded[] = $One;
             } else {
-                $this->mistakes[] = Given::nameOf($path).' may not bring '.get_debug_type($One).'.';
+                $this->mistakes[] = Given::nameOf($path).' may not bring '.get_debug_type($One).'.'.($One instanceof Except ? ' It goes in the `except` of a ClassesIn. For who is let off everywhere there is Exempt.' : '');
             }
         }
 
@@ -125,7 +125,7 @@ final class Contributions
     }
 
     /**
-     * What a ForTool returns, which nothing but its comment says the type of.
+     * What a WhenUsing returns, which nothing but its comment says the type of.
      *
      * @param  list<Preset>  $path
      * @return array<mixed>
@@ -136,7 +136,7 @@ final class Contributions
             return $its;
         }
 
-        $this->mistakes[] = Given::nameOf($path).' has a ForTool that returns '.get_debug_type($its).', and not a list.';
+        $this->mistakes[] = Given::nameOf($path).' has a WhenUsing that returns '.get_debug_type($its).', and not a list.';
 
         return [];
     }
@@ -169,7 +169,7 @@ final class Contributions
         $done = [];
 
         foreach ($changes as $Change) {
-            [$type, $key] = $Change instanceof Replace ? [$Change->With::class, $Change->With->key()] : [$Change->type, $Change->key];
+            [$type, $key] = $Change instanceof Replace ? [$Change->with::class, $Change->with->key()] : [$Change->type, $Change->key];
             $name = ($Change instanceof Replace ? 'The Replace' : 'The Omit')." of $type $key, by ".Given::nameOf($path).',';
             $Change->because !== '' || $this->mistakes[] = "$name does not say why.";
 
@@ -209,47 +209,45 @@ final class Contributions
             $took = [];
             $was = $meant;
 
-            if ($Change->With instanceof Shape) {
-                [$left, $was, $took] = $this->withoutSlots($Change->With, $meant, $name);
+            if ($Change->with instanceof ClassesIn) {
+                [$left, $was, $took] = $this->withoutSlots($Change->with, $meant, $name);
                 array_push($rest, ...$left);
             }
 
-            $this->replaced[] = [...$says, 'with' => $Change->With, 'was' => $was];
+            $this->replaced[] = [...$says, 'with' => $Change->with, 'was' => $was];
 
-            if ($Change->With instanceof Preset) {
-                array_push($rest, ...$this->broughtBy($Change->With, $path));
+            if ($Change->with instanceof Preset) {
+                array_push($rest, ...$this->broughtBy($Change->with, $path));
             }
 
-            $brought = [...$rest, new Given($Change->With, [$path], isReplacement: true, took: $took)];
+            $brought = [...$rest, new Given($Change->with, [$path], isReplacement: true, took: $took)];
         }
 
         return $brought;
     }
 
     /**
-     * What is left of the shapes of a folder when another takes over the slots that it names, what it takes, and the slots of that which they ask.
+     * What is left of the ClassesIn of a folder when another takes over the slots that it names, what it takes, and the slots of that which they say something of.
      *
      * @param  list<Given>  $meant
      * @return array{list<Given>, list<Given>, list<string>}
      */
-    private function withoutSlots(Shape $With, array $meant, string $name): array
+    private function withoutSlots(ClassesIn $With, array $meant, string $name): array
     {
-        $asked = array_map(fn (Expectation $Expectation): string => $Expectation::slot(), $With->expect);
-        $slots = [...$asked, ...self::slotsOf(array_merge([], ...array_map(fn (Without $Without): array => $Without->of, $With->without)))];
+        $asked = array_map(fn (Expectation $Expectation): string => $Expectation::slot(), $With->must);
+        $slots = [...$asked, ...self::slotsOf(array_keys($With->needNot))];
         $left = [];
         $taken = [];
-        $expected = [];
         $known = [];
 
         foreach ($meant as $Given) {
-            /** @var Shape $Shape it has the type and the key of the Replace */
-            $Shape = $Given->Contribution;
-            $its = array_map(fn (Expectation $Expectation): string => $Expectation::slot(), $Shape->expect);
-            array_push($expected, ...$its);
-            array_push($known, ...$its, ...self::slotsOf(array_merge([], ...array_map(fn (Without $Without): array => $Without->of, $Shape->without))));
+            /** @var ClassesIn $ClassesIn it has the type and the key of the Replace */
+            $ClassesIn = $Given->Contribution;
+            $its = array_map(fn (Expectation $Expectation): string => $Expectation::slot(), $ClassesIn->must);
+            array_push($known, ...$its, ...self::slotsOf(array_keys($ClassesIn->needNot)));
 
             foreach ([false, true] as $isTaken) {
-                $Part = self::part($Shape, fn (string $slot): bool => in_array($slot, $slots, true) === $isTaken);
+                $Part = self::part($ClassesIn, fn (string $slot): bool => in_array($slot, $slots, true) === $isTaken);
 
                 if ($Part !== null) {
                     $isTaken ? $taken[] = new Given($Part, $Given->paths) : $left[] = new Given($Part, $Given->paths);
@@ -257,37 +255,32 @@ final class Contributions
             }
         }
 
-        // What it is without may be asked by a folder above, and is not for the preset to have asked there.
+        // What it says that its classes need not may be asked by a folder above, and is not for the preset to have asked there.
         $unmet = array_diff($asked, $known);
-        $unmet === [] || $this->mistakes[] = "$name has ".implode(', ', $unmet).', which no preset asks there. Give the folder a Shape for that.';
+        $unmet === [] || $this->mistakes[] = "$name has ".implode(', ', $unmet).', which no preset asks there. Give the folder a ClassesIn for that.';
 
-        return [$left, $taken, array_values(array_intersect($slots, $expected))];
+        return [$left, $taken, array_values(array_intersect($slots, $known))];
     }
 
     /**
-     * The shape with some of its slots alone. null when it says nothing of them.
+     * The ClassesIn with some of its slots alone. null when it says nothing of them.
      *
      * @param  Closure(string): bool  $has
      */
-    private static function part(Shape $Shape, Closure $has): ?Shape
+    private static function part(ClassesIn $ClassesIn, Closure $has): ?ClassesIn
     {
-        $only = fn (array $of): array => array_values(array_filter($of, fn (string $class): bool => array_all(self::slotsOf([$class]), $has)));
-        $expect = array_values(array_filter($Shape->expect, fn (Expectation $Expectation): bool => $has($Expectation::slot())));
-        $without = [];
+        $only = fn (array $from): array => array_values(array_filter($from, fn (string $class): bool => array_all(self::slotsOf([$class]), $has)));
+        $expect = array_values(array_filter($ClassesIn->must, fn (Expectation $Expectation): bool => $has($Expectation::slot())));
+        $needNot = array_filter($ClassesIn->needNot, fn (string $class): bool => array_all(self::slotsOf([$class]), $has), ARRAY_FILTER_USE_KEY);
         $except = [];
 
-        foreach ($Shape->without as $Without) {
-            $of = $only($Without->of);
-            $of === [] || $without[] = new Without($of, $Without->because, $Without->optional);
-        }
-
-        foreach ($Shape->except as $Except) {
-            $of = $only($Except->of);
+        foreach ($ClassesIn->except as $Except) {
+            $from = $only($Except->from);
             // One that names none is of all that is left.
-            $Except->of !== [] && $of === [] || $except[] = new Except($Except->in, $Except->because, $of);
+            $Except->from !== [] && $from === [] || $except[] = new Except($Except->subjects, $Except->because, $from);
         }
 
-        return $expect === [] && $without === [] ? null : new Shape($Shape->folder, $expect, $Shape->because, $without, $except, $Shape->fix, $Shape->optional);
+        return $expect === [] && $needNot === [] ? null : new ClassesIn($ClassesIn->folder, $expect, $ClassesIn->because, $needNot, $except, $ClassesIn->mayAutoFix, $ClassesIn->mayBeMissing);
     }
 
     /**
@@ -331,8 +324,8 @@ final class Contributions
         }
 
         foreach ($byKey as $name => $values) {
-            // Those of a Shape are compared slot by slot.
-            if (count($values) > 1 && ! $values[0]->Contribution instanceof Shape) {
+            // Those of a ClassesIn are compared slot by slot.
+            if (count($values) > 1 && ! $values[0]->Contribution instanceof ClassesIn) {
                 $paths = array_merge(...array_map(fn (Given $Given): array => $Given->paths, $values));
                 $this->mistakes[] = "$name is given by ".Given::namesOf($paths).'. They differ, and must agree.'
                     .(Given::isOfOneClass($paths) ? ' For each to have its own, the preset has to put what it is given, such as a namespace, in the name.' : '');

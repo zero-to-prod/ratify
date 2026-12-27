@@ -4,7 +4,7 @@ use Tests\Interop\Cases;
 use Tests\Interop\Code;
 use Tests\Interop\Mago\Guard;
 use Tests\Interop\Project;
-use Zerotoprod\Ratify\Expectations\IsFinal;
+use Zerotoprod\Ratify\Expectations\BeFinal;
 use Zerotoprod\Ratify\ExternalTool;
 
 /**
@@ -38,7 +38,7 @@ it('has Mago guard refuse all that breaks what is asked, by the JSON alone', fun
     $Project = new Project("new ExternalTool('mago', \\Tests\\Interop\\Mago\\Guard::checks, ['src'])", Guard::class.'::checks');
     [$code, $out, $err] = $Project->run(Project::repository().'/bin/ratify', ['--show']);
     expect([$code, $err])->toBe([0, '']);
-    /** @var array{asked: array<string, array<string, list<array{rule: string, expect: array<string, mixed>, message: string, tools: list<string>}>>>, undecided: array<string, array<string, list<array{rule: string, message: string, tools: list<string>}>>>} $json */
+    /** @var array{checks: array<string, array<string, list<array{rule: string, must: array<string, mixed>, message: string, tools: list<string>}>>>, undecided: array<string, array<string, list<array{rule: string, message: string, tools: list<string>}>>>} $json */
     $json = json_decode($out, true);
     $Project->write('mago.toml', Guard::toml($json, 'mago'));
 
@@ -46,7 +46,7 @@ it('has Mago guard refuse all that breaks what is asked, by the JSON alone', fun
 });
 
 it('reports in the analyzer of Mago all that breaks what is asked, and nothing else', function () {
-    $Project = new Project("new ExternalTool('mago', \\Tests\\Interop\\Code::checks, ['src'])", Code::class.'::checks', Cases::lost, ', [Cases::undecided(new \Zerotoprod\Ratify\Expectations\IsFinal)]');
+    $Project = new Project("new ExternalTool('mago', \\Tests\\Interop\\Code::checks, ['src'])", Code::class.'::checks', Cases::lost, ', [Cases::undecided(new \Zerotoprod\Ratify\Expectations\BeFinal)]');
     $command = json_encode([PHP_BINARY, Project::repository().'/tests/Interop/Mago/worker.php', "$Project->root/ratify.php"], JSON_UNESCAPED_SLASHES);
     $Project->write('mago.toml', "php-version = \"8.4.0\"\n\n[source]\npaths = [\"src\"]\n\n[extension-hosts.ratify]\ncommand = $command\nworkers = 1\n");
 
@@ -60,13 +60,13 @@ it('cannot tell Mago guard what one class may use, so that is not said to be che
     expect(array_keys(mago($Project, ['guard'])))->toBe($found);
 })->with([
     // Not refused, although it is broken there. Should Mago take a class one day, this fails, and the guard can do more.
-    'a class' => ['Interop\MayUse\Reaches', []],
-    'a namespace' => ['Interop\MayUse', ['src/MayUse/Reaches.php', 'src/MayUse/ReachesContract.php', 'src/MayUse/ReachesEnum.php', 'src/MayUse/ReachesTrait.php']],
+    'a class' => ['Interop\UseOnly\Reaches', []],
+    'a namespace' => ['Interop\UseOnly', ['src/UseOnly/Reaches.php', 'src/UseOnly/ReachesContract.php', 'src/UseOnly/ReachesEnum.php', 'src/UseOnly/ReachesTrait.php']],
 ]);
 
 it('does not make a configuration for Mago guard of what cannot be said', function () {
-    $Ratify = Cases::ratify(folderWith(Cases::lost), [new ExternalTool('mago', Guard::checks, ['src'])], [], [Cases::undecided(new IsFinal)]);
-    /** @var array{asked: array<string, array<string, list<array{rule: string, expect: array<string, mixed>, message: string, tools: list<string>}>>>, undecided: array<string, array<string, list<array{rule: string, message: string, tools: list<string>}>>>} $json */
+    $Ratify = Cases::ratify(folderWith(Cases::lost), [new ExternalTool('mago', Guard::checks, ['src'])], [], [Cases::undecided(new BeFinal)]);
+    /** @var array{checks: array<string, array<string, list<array{rule: string, must: array<string, mixed>, message: string, tools: list<string>}>>>, undecided: array<string, array<string, list<array{rule: string, message: string, tools: list<string>}>>>} $json */
     $json = json_decode((string) json_encode($Ratify), true);
 
     expect(fn () => Guard::toml($json, 'mago'))->toThrow(LogicException::class, 'src/Undecided/Lost.php: undecided: ')

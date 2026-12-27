@@ -33,16 +33,16 @@ final class Asked implements AfterFileAnalysisInterface
         $code = $event->getCodebase()->getFileContents($Source->getFilePath());
 
         foreach (Code::subjects($Ratify, $Source->getFilePath(), $code) as [$Subject, $Part]) {
-            $Asked = $Ratify->checksFor($Ratify->tool(ExternalTool::class), $Subject);
+            $Checks = $Ratify->checksFor($Ratify->tool(ExternalTool::class), on: $Subject);
             $Location = new Raw($code, $Source->getFilePath(), $Source->getFileName(), $start = $Part instanceof ClassLike ? $Part->getStartFilePos() : 0, $start + 1);
 
-            foreach ($Asked->bounds as $Bound) {
-                if (Code::isBroken($Bound, $Part, $methodsOf)) {
-                    IssueBuffer::maybeAdd(new Broken($Bound->message, $Location));
+            foreach ($Checks->requirements as $Requirement) {
+                if (Code::isBroken($Requirement, $Part, $methodsOf)) {
+                    IssueBuffer::maybeAdd(new Broken($Requirement->message, $Location));
                 }
             }
 
-            foreach ($Asked->undecided as $Undecided) {
+            foreach ($Checks->undecided as $Undecided) {
                 IssueBuffer::maybeAdd(new Broken("$Undecided->rule: $Undecided->message", $Location));
             }
         }

@@ -30,6 +30,6 @@ final readonly class Formatter implements Tool, WritesFiles
 
     public function files(Ratify $Ratify): array
     {
-        return [$this->path => json_encode([...$this->exclude, ...$Ratify->planted], JSON_THROW_ON_ERROR)];
+        return [$this->path => json_encode([...$this->exclude, ...$Ratify->skipping], JSON_THROW_ON_ERROR)];
     }
 }

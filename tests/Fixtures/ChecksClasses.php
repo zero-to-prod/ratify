@@ -8,17 +8,17 @@ use PHPStan\Node\InClassNode;
 use PHPStan\Reflection\ClassReflection;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
-use Zerotoprod\Ratify\Bound;
-use Zerotoprod\Ratify\Expectations\HasSuffix;
-use Zerotoprod\Ratify\Expectations\IsFinal;
-use Zerotoprod\Ratify\Expectations\IsReadonly;
-use Zerotoprod\Ratify\Expectations\LacksSuffix;
+use Zerotoprod\Ratify\Expectations\BeFinal;
+use Zerotoprod\Ratify\Expectations\BeReadonly;
+use Zerotoprod\Ratify\Expectations\HaveSuffix;
+use Zerotoprod\Ratify\Expectations\NotHaveSuffix;
 use Zerotoprod\Ratify\Kind;
 use Zerotoprod\Ratify\Ratify;
+use Zerotoprod\Ratify\Requirement;
 use Zerotoprod\Ratify\Subject;
 
 /**
- * Checker as it runs in a real analyser. It has parsed the class, so it makes the Subject.
+ * StyleChecker as it runs in a real analyser. It has parsed the class, so it makes the Subject.
  *
  * @implements Rule<InClassNode>
  */
@@ -37,16 +37,16 @@ final class ChecksClasses implements Rule
     {
         $Ratify = $this->Ratify ??= Ratify::load($this->definition);
         $Class = $node->getClassReflection();
-        $Asked = $Ratify->checksFor($Ratify->tool(Checker::class), self::subject($Class, $scope->getFile(), $node->getStartLine()));
+        $Checks = $Ratify->checksFor($Ratify->tool(StyleChecker::class), on: self::subject($Class, $scope->getFile(), $node->getStartLine()));
         $errors = [];
 
-        foreach ($Asked->bounds as $Bound) {
-            if ($this->isBroken($Bound, $Class, $Ratify)) {
-                $errors[] = RuleErrorBuilder::message($Bound->message)->identifier('ratify.broken')->build();
+        foreach ($Checks->requirements as $Requirement) {
+            if ($this->isBroken($Requirement, $Class, $Ratify)) {
+                $errors[] = RuleErrorBuilder::message($Requirement->message)->identifier('ratify.broken')->build();
             }
         }
 
-        foreach ($Asked->undecided as $Undecided) {
+        foreach ($Checks->undecided as $Undecided) {
             $errors[] = RuleErrorBuilder::message("$Undecided->rule: $Undecided->message")->identifier('ratify.undecided')->build();
         }
 
@@ -76,16 +76,16 @@ final class ChecksClasses implements Rule
         );
     }
 
-    private function isBroken(Bound $Bound, ClassReflection $Class, Ratify $Ratify): bool
+    private function isBroken(Requirement $Requirement, ClassReflection $Class, Ratify $Ratify): bool
     {
-        $Expectation = $Bound->Expectation;
+        $Expectation = $Requirement->Expectation;
 
         return match (true) {
-            $Expectation instanceof IsFinal => ! $Class->isFinalByKeyword(),
-            $Expectation instanceof IsReadonly => ! $Class->isReadOnly(),
-            $Expectation instanceof HasSuffix => ! str_ends_with($Class->getName(), $Expectation->value),
-            $Expectation instanceof LacksSuffix => array_any($Expectation->values, fn (string $suffix): bool => str_ends_with($Class->getName(), $suffix)),
-            default => array_any($Ratify->read(CheckerCheck::class), fn (CheckerCheck $Check): bool => $Check->checks() === $Expectation::class
+            $Expectation instanceof BeFinal => ! $Class->isFinalByKeyword(),
+            $Expectation instanceof BeReadonly => ! $Class->isReadOnly(),
+            $Expectation instanceof HaveSuffix => ! str_ends_with($Class->getName(), $Expectation->value),
+            $Expectation instanceof NotHaveSuffix => array_any($Expectation->values, fn (string $suffix): bool => str_ends_with($Class->getName(), $suffix)),
+            default => array_any($Ratify->all(CheckerCheck::class), fn (CheckerCheck $Check): bool => $Check->checks() === $Expectation::class
                 && $Check->isBroken($Expectation, $Class->getNativeReflection()->getDocComment())),
         };
     }

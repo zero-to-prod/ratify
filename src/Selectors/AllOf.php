@@ -2,10 +2,10 @@
 
 namespace Zerotoprod\Ratify\Selectors;
 
+use Zerotoprod\Ratify\IncompleteSubject;
 use Zerotoprod\Ratify\Selector;
 use Zerotoprod\Ratify\Subject;
 use Zerotoprod\Ratify\UnresolvedSubject;
-use Zerotoprod\Ratify\UnsaidSubject;
 
 /** What all of them mean, with one value for each name. */
 final readonly class AllOf implements HoldsSelectors
@@ -38,7 +38,7 @@ final readonly class AllOf implements HoldsSelectors
 
             try {
                 $matched = $Selector->match($Subject);
-            } catch (UnresolvedSubject|UnsaidSubject $Thrown) {
+            } catch (UnresolvedSubject|IncompleteSubject $Thrown) {
                 $Unresolved = $Thrown;
 
                 continue;
@@ -72,7 +72,7 @@ final readonly class AllOf implements HoldsSelectors
                 if ($Selector->bind($bound)->match($Subject) === null) {
                     return null;
                 }
-            } catch (UnresolvedSubject|UnsaidSubject $Thrown) {
+            } catch (UnresolvedSubject|IncompleteSubject $Thrown) {
                 $Unresolved = $Thrown;
             }
         }

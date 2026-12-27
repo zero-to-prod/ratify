@@ -12,9 +12,9 @@ use Deptrac\Deptrac\Contract\Config\EmitterType;
 use Deptrac\Deptrac\Contract\Config\Layer;
 use Deptrac\Deptrac\Contract\Config\Ruleset;
 use LogicException;
-use Zerotoprod\Ratify\Expectations\MayNotUse;
-use Zerotoprod\Ratify\Expectations\MayUse;
-use Zerotoprod\Ratify\Expectations\UsedOnlyBy;
+use Zerotoprod\Ratify\Expectations\BeUsedOnlyBy;
+use Zerotoprod\Ratify\Expectations\NotUse;
+use Zerotoprod\Ratify\Expectations\UseOnly;
 use Zerotoprod\Ratify\ExternalTool;
 use Zerotoprod\Ratify\Ratify;
 use Zerotoprod\Ratify\Subject;
@@ -26,7 +26,7 @@ use Zerotoprod\Ratify\Undecided;
  */
 final class Layers
 {
-    public const array checks = [MayNotUse::class, MayUse::class, UsedOnlyBy::class];
+    public const array checks = [NotUse::class, UseOnly::class, BeUsedOnlyBy::class];
 
     public static function configure(DeptracConfig $Config, Ratify $Ratify, string $cache): void
     {
@@ -40,24 +40,24 @@ final class Layers
             $users[self::nameOf($Subject)] = (string) $Subject->class;
         }
 
-        $Asked = $Ratify->checks($Ratify->tool(ExternalTool::class));
+        $Checks = $Ratify->allChecksFor($Ratify->tool(ExternalTool::class));
         // A configuration has no word for it, and to leave it out would be a pass.
-        $Asked->undecided === [] || throw new LogicException(implode("\n", array_map(fn (Undecided $Undecided): string => "{$Undecided->Subject->path}: $Undecided->rule: $Undecided->message", $Asked->undecided)));
+        $Checks->undecided === [] || throw new LogicException(implode("\n", array_map(fn (Undecided $Undecided): string => "{$Undecided->Subject->path}: $Undecided->rule: $Undecided->message", $Checks->undecided)));
 
-        foreach ($Asked->bounds as $index => $Bound) {
-            $Expectation = $Bound->Expectation;
-            $class = (string) $Bound->Subject->class;
-            $name = self::nameOf($Bound->Subject);
+        foreach ($Checks->requirements as $index => $Requirement) {
+            $Expectation = $Requirement->Expectation;
+            $class = (string) $Requirement->Subject->class;
+            $name = self::nameOf($Requirement->Subject);
 
-            if ($Expectation instanceof MayUse) {
-                $denied[$name][] = Layer::withName("$index $Bound->rule")->collectors(...self::allBut($class === '' ? $Expectation->values : [$class, ...$Expectation->values]));
-            } elseif ($Expectation instanceof MayNotUse) {
-                $denied[$name][] = Layer::withName("$index $Bound->rule")->collectors(...self::any($Expectation->values));
-            } elseif ($Expectation instanceof UsedOnlyBy) {
-                $Layer = Layer::withName("$index $Bound->rule")->collectors(...self::any([$class]));
+            if ($Expectation instanceof UseOnly) {
+                $denied[$name][] = Layer::withName("$index $Requirement->rule")->collectors(...self::allBut($class === '' ? $Expectation->values : [$class, ...$Expectation->values]));
+            } elseif ($Expectation instanceof NotUse) {
+                $denied[$name][] = Layer::withName("$index $Requirement->rule")->collectors(...self::any($Expectation->values));
+            } elseif ($Expectation instanceof BeUsedOnlyBy) {
+                $Layer = Layer::withName("$index $Requirement->rule")->collectors(...self::any([$class]));
 
                 foreach ($users as $user => $its) {
-                    $Bound->allows($its) || $denied[$user][] = $Layer;
+                    $Requirement->allows($its) || $denied[$user][] = $Layer;
                 }
             }
         }
@@ -117,7 +117,7 @@ final class Layers
     }
 
     /**
-     * As Ratify::names() takes them.
+     * As Ratify::nameMatches() takes them.
      *
      * @param  list<string>  $values
      */

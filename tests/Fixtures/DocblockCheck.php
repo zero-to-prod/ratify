@@ -4,7 +4,7 @@ namespace Tests\Fixtures;
 
 use Zerotoprod\Ratify\Expectation;
 
-/** What a project gives Checker, so that it can check HasDocblock. */
+/** What a project gives StyleChecker, so that it can check HasDocblock. */
 final readonly class DocblockCheck implements CheckerCheck
 {
     public function key(): string

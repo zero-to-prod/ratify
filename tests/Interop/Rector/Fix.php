@@ -19,18 +19,18 @@ use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 use Tests\Interop\Code;
 use Tests\Interop\Fixes;
 use Zerotoprod\Ratify\Expectation;
-use Zerotoprod\Ratify\Expectations\HasAttributes;
-use Zerotoprod\Ratify\Expectations\IsFinal;
-use Zerotoprod\Ratify\Expectations\IsReadonly;
-use Zerotoprod\Ratify\Expectations\LacksAttributes;
-use Zerotoprod\Ratify\Expectations\ParametersInjected;
-use Zerotoprod\Ratify\Expectations\UsesTraits;
+use Zerotoprod\Ratify\Expectations\BeFinal;
+use Zerotoprod\Ratify\Expectations\BeReadonly;
+use Zerotoprod\Ratify\Expectations\HaveAttributes;
+use Zerotoprod\Ratify\Expectations\HaveParameterAttributes;
+use Zerotoprod\Ratify\Expectations\NotHaveAttributes;
+use Zerotoprod\Ratify\Expectations\UseTraits;
 use Zerotoprod\Ratify\Ratify;
 
 /** Changes a class to what it is asked, where nothing else depends on it. The rest it leaves, for a tool that checks. */
 final class Fix extends AbstractRector implements ConfigurableRectorInterface
 {
-    public const array fixes = [HasAttributes::class, IsFinal::class, IsReadonly::class, LacksAttributes::class, ParametersInjected::class, UsesTraits::class];
+    public const array fixes = [HaveAttributes::class, BeFinal::class, BeReadonly::class, NotHaveAttributes::class, HaveParameterAttributes::class, UseTraits::class];
 
     private Ratify $Ratify;
 
@@ -72,8 +72,8 @@ final class Fix extends AbstractRector implements ConfigurableRectorInterface
 
         $isChanged = false;
 
-        foreach ($this->Ratify->fixesFor($this->Ratify->tool(Fixes::class), $Known) as $Bound) {
-            $isChanged = (Code::isBroken($Bound, $node) && $this->fix($Bound->Expectation, $node)) || $isChanged;
+        foreach ($this->Ratify->fixesFor($this->Ratify->tool(Fixes::class), on: $Known) as $Requirement) {
+            $isChanged = (Code::isBroken($Requirement, $node) && $this->fix($Requirement->Expectation, $node)) || $isChanged;
         }
 
         return $isChanged ? $node : null;
@@ -82,13 +82,13 @@ final class Fix extends AbstractRector implements ConfigurableRectorInterface
     private function fix(Expectation $Expectation, ClassLike $Node): bool
     {
         return match (true) {
-            $Expectation instanceof IsFinal => $Node instanceof Class_ && ! $Node->isAbstract() && ! Fixes::isExtended($this->Ratify, (string) $Node->namespacedName)
+            $Expectation instanceof BeFinal => $Node instanceof Class_ && ! $Node->isAbstract() && ! Fixes::isExtended($this->Ratify, (string) $Node->namespacedName)
                 && $this->flag($Node, Modifiers::FINAL),
-            $Expectation instanceof IsReadonly => $Node instanceof Class_ && self::mayBeReadonly($Node) && $this->flag($Node, Modifiers::READONLY),
-            $Expectation instanceof HasAttributes => $this->attribute($Node, array_values(array_diff($Expectation->values, Code::attributesOf($Node)))),
-            $Expectation instanceof LacksAttributes => $this->strip($Node, $Expectation->values),
-            $Expectation instanceof UsesTraits => $this->uses($Node, $Expectation->values),
-            $Expectation instanceof ParametersInjected => $this->inject($Node, $Expectation->values),
+            $Expectation instanceof BeReadonly => $Node instanceof Class_ && self::mayBeReadonly($Node) && $this->flag($Node, Modifiers::READONLY),
+            $Expectation instanceof HaveAttributes => $this->attribute($Node, array_values(array_diff($Expectation->values, Code::attributesOf($Node)))),
+            $Expectation instanceof NotHaveAttributes => $this->strip($Node, $Expectation->values),
+            $Expectation instanceof UseTraits => $this->uses($Node, $Expectation->values),
+            $Expectation instanceof HaveParameterAttributes => $this->inject($Node, $Expectation->values),
             default => false,
         };
     }
@@ -161,7 +161,7 @@ final class Fix extends AbstractRector implements ConfigurableRectorInterface
         foreach ($Node->getMethods() as $Method) {
             foreach ($Method->isPublic() ? $Method->params : [] as $Param) {
                 foreach ($injected as $namespace => $attribute) {
-                    if ($Param->type instanceof Name && Ratify::names($namespace, Code::nameOf($Param->type)) && ! in_array($attribute, Code::attributesOf($Param), true)) {
+                    if ($Param->type instanceof Name && Ratify::nameMatches($namespace, Code::nameOf($Param->type)) && ! in_array($attribute, Code::attributesOf($Param), true)) {
                         $isChanged = $this->attribute($Param, [$attribute]) || $isChanged;
                     }
                 }

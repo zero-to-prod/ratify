@@ -23,48 +23,49 @@ use PhpParser\ParserFactory;
 use PhpParser\PrettyPrinter\Standard;
 use ReflectionClass;
 use ReflectionFunction;
-use Zerotoprod\Ratify\Bound;
-use Zerotoprod\Ratify\Expectations\HasAttributes;
-use Zerotoprod\Ratify\Expectations\HasMethods;
-use Zerotoprod\Ratify\Expectations\HasNoConstructor;
-use Zerotoprod\Ratify\Expectations\HasSuffix;
-use Zerotoprod\Ratify\Expectations\IsFinal;
-use Zerotoprod\Ratify\Expectations\IsInvokable;
-use Zerotoprod\Ratify\Expectations\IsKind;
-use Zerotoprod\Ratify\Expectations\IsReadonly;
-use Zerotoprod\Ratify\Expectations\LacksAttributes;
-use Zerotoprod\Ratify\Expectations\LacksSuffix;
-use Zerotoprod\Ratify\Expectations\MayNotBeKind;
-use Zerotoprod\Ratify\Expectations\MayNotExtend;
-use Zerotoprod\Ratify\Expectations\MayNotImplement;
-use Zerotoprod\Ratify\Expectations\MayNotUse;
-use Zerotoprod\Ratify\Expectations\MayUse;
-use Zerotoprod\Ratify\Expectations\MustExtend;
-use Zerotoprod\Ratify\Expectations\MustImplement;
-use Zerotoprod\Ratify\Expectations\NoPublicMethodsBesides;
-use Zerotoprod\Ratify\Expectations\ParametersInjected;
-use Zerotoprod\Ratify\Expectations\ParametersOrdered;
-use Zerotoprod\Ratify\Expectations\Returns;
-use Zerotoprod\Ratify\Expectations\UsesTraits;
+use Zerotoprod\Ratify\Expectations\BeFinal;
+use Zerotoprod\Ratify\Expectations\BeInvokable;
+use Zerotoprod\Ratify\Expectations\BeOfKind;
+use Zerotoprod\Ratify\Expectations\BeReadonly;
+use Zerotoprod\Ratify\Expectations\Extend;
+use Zerotoprod\Ratify\Expectations\ExtendNothing;
+use Zerotoprod\Ratify\Expectations\HaveAttributes;
+use Zerotoprod\Ratify\Expectations\HaveMethods;
+use Zerotoprod\Ratify\Expectations\HaveNoConstructor;
+use Zerotoprod\Ratify\Expectations\HaveNoPublicMethodsBesides;
+use Zerotoprod\Ratify\Expectations\HaveParameterAttributes;
+use Zerotoprod\Ratify\Expectations\HaveReturnType;
+use Zerotoprod\Ratify\Expectations\HaveSuffix;
+use Zerotoprod\Ratify\Expectations\Implement;
+use Zerotoprod\Ratify\Expectations\NotBeOfKind;
+use Zerotoprod\Ratify\Expectations\NotExtend;
+use Zerotoprod\Ratify\Expectations\NotHaveAttributes;
+use Zerotoprod\Ratify\Expectations\NotHaveSuffix;
+use Zerotoprod\Ratify\Expectations\NotImplement;
+use Zerotoprod\Ratify\Expectations\NotUse;
+use Zerotoprod\Ratify\Expectations\OrderParametersBy;
+use Zerotoprod\Ratify\Expectations\UseOnly;
+use Zerotoprod\Ratify\Expectations\UseTraits;
 use Zerotoprod\Ratify\Kind;
 use Zerotoprod\Ratify\Ratify;
+use Zerotoprod\Ratify\Requirement;
 use Zerotoprod\Ratify\Subject;
 
 /** What the adapters for tools that have a syntax tree share: whether a class breaks what is asked of it, and what it uses. */
 final class Code
 {
-    /** All but UsedOnlyBy, which is broken in another class. */
+    /** All but BeUsedOnlyBy, which is broken in another class. */
     public const array checks = [
-        HasAttributes::class, HasMethods::class, HasNoConstructor::class, HasSuffix::class, IsFinal::class, IsInvokable::class,
-        IsKind::class, IsReadonly::class, LacksAttributes::class, LacksSuffix::class, MayNotBeKind::class, MayNotExtend::class, MayNotImplement::class,
-        MayNotUse::class, MayUse::class, MustExtend::class, MustImplement::class, NoPublicMethodsBesides::class, ParametersInjected::class,
-        ParametersOrdered::class, Returns::class, UsesTraits::class,
+        HaveAttributes::class, HaveMethods::class, HaveNoConstructor::class, HaveSuffix::class, BeFinal::class, BeInvokable::class,
+        BeOfKind::class, BeReadonly::class, NotHaveAttributes::class, NotHaveSuffix::class, NotBeOfKind::class, NotExtend::class, NotImplement::class,
+        NotUse::class, UseOnly::class, Extend::class, ExtendNothing::class, Implement::class, HaveNoPublicMethodsBesides::class, HaveParameterAttributes::class,
+        OrderParametersBy::class, HaveReturnType::class, UseTraits::class,
     ];
 
     /** What one file is enough for. */
     public const array lints = [
-        HasAttributes::class, HasSuffix::class, IsFinal::class, IsKind::class, IsReadonly::class, LacksAttributes::class,
-        LacksSuffix::class, MayNotBeKind::class,
+        HaveAttributes::class, HaveSuffix::class, BeFinal::class, BeOfKind::class, BeReadonly::class, NotHaveAttributes::class,
+        NotHaveSuffix::class, NotBeOfKind::class,
     ];
 
     /** @return list<ClassLike> with every name resolved */
@@ -165,18 +166,18 @@ final class Code
      * @param  ClassLike|list<Node>  $Node
      * @param  (Closure(string): array<string, bool>)|null  $methodsOf  the methods of a class above it as the tool knows them, and whether each is public
      */
-    public static function isBroken(Bound $Bound, ClassLike|array $Node, ?Closure $methodsOf = null): bool
+    public static function isBroken(Requirement $Requirement, ClassLike|array $Node, ?Closure $methodsOf = null): bool
     {
-        [$Subject, $Expectation] = [$Bound->Subject, $Bound->Expectation];
+        [$Subject, $Expectation] = [$Requirement->Subject, $Requirement->Expectation];
 
         // These may be asked of a file without a class.
-        if ($Expectation instanceof MayUse || $Expectation instanceof MayNotUse) {
-            return array_any(self::uses($Node), fn (string $symbol): bool => ! self::isOfPhp($symbol) && ! $Bound->allows($symbol));
+        if ($Expectation instanceof UseOnly || $Expectation instanceof NotUse) {
+            return array_any(self::uses($Node), fn (string $symbol): bool => ! self::isOfPhp($symbol) && ! $Requirement->allows($symbol));
         }
 
-        if ($Expectation instanceof IsKind || $Expectation instanceof MayNotBeKind) {
-            return $Expectation instanceof IsKind
-                ? $Subject->kind !== $Expectation->value || ($Expectation->backing !== null && $Subject->backing !== $Expectation->backing)
+        if ($Expectation instanceof BeOfKind || $Expectation instanceof NotBeOfKind) {
+            return $Expectation instanceof BeOfKind
+                ? $Subject->kind !== $Expectation->value || ($Expectation->backedBy !== null && $Subject->backing !== $Expectation->backedBy)
                 : in_array($Subject->kind, $Expectation->values, true);
         }
 
@@ -184,29 +185,30 @@ final class Code
         $class = (string) $Subject->class;
         $methods = $Node->getMethods();
         // Only what is asked of these takes a look above the class.
-        $has = in_array($Expectation::class, [HasMethods::class, HasNoConstructor::class, IsInvokable::class, NoPublicMethodsBesides::class], true)
+        $has = in_array($Expectation::class, [HaveMethods::class, HaveNoConstructor::class, BeInvokable::class, HaveNoPublicMethodsBesides::class], true)
             ? self::methods($Node, $Subject, $methodsOf ?? throw new \LogicException('The tool does not say what is inherited, which '.$Expectation::class.' depends on.'))
             : [];
 
         return match (true) {
-            $Expectation instanceof IsFinal => ! ($Node instanceof Class_ && $Node->isFinal()),
-            $Expectation instanceof IsReadonly => ! ($Node instanceof Class_ && $Node->isReadonly()),
-            $Expectation instanceof IsInvokable => ! isset($has['__invoke']),
-            $Expectation instanceof HasSuffix => ! str_ends_with($class, $Expectation->value),
-            $Expectation instanceof LacksSuffix => array_any($Expectation->values, fn (string $suffix): bool => str_ends_with($class, $suffix)),
-            $Expectation instanceof HasAttributes => array_diff($Expectation->values, $Subject->attributes()) !== [],
-            $Expectation instanceof LacksAttributes => array_intersect($Expectation->values, $Subject->attributes()) !== [],
-            $Expectation instanceof MustExtend => $Expectation->value === null ? $Subject->parents() !== [] : ! in_array($Expectation->value, $Subject->parents(), true),
-            $Expectation instanceof MayNotExtend => array_intersect($Expectation->values, $Subject->parents()) !== [],
-            $Expectation instanceof MustImplement => array_diff($Expectation->values, $Subject->interfaces()) !== [],
-            $Expectation instanceof MayNotImplement => array_intersect($Expectation->values, $Subject->interfaces()) !== [],
-            $Expectation instanceof UsesTraits => array_diff($Expectation->values, $Subject->traits()) !== [],
-            $Expectation instanceof HasMethods => array_diff(array_map(strtolower(...), $Expectation->values), array_keys($has)) !== [],
-            $Expectation instanceof HasNoConstructor => isset($has['__construct']),
-            $Expectation instanceof NoPublicMethodsBesides => array_diff(array_keys(array_filter($has)), array_map(strtolower(...), $Expectation->values)) !== [],
-            $Expectation instanceof ParametersInjected => array_any($methods, fn (ClassMethod $Method): bool => $Method->isPublic() && array_any($Method->params, fn (Param $Param): bool => self::lacks($Param, $Expectation->values))),
-            $Expectation instanceof ParametersOrdered => array_any($methods, fn (ClassMethod $Method): bool => self::isMixed($Method, $Expectation->values)),
-            $Expectation instanceof Returns => array_any($Expectation->of, fn (string $name): bool => ! self::returns($Node->getMethod($name)?->returnType, $Expectation)),
+            $Expectation instanceof BeFinal => ! ($Node instanceof Class_ && $Node->isFinal()),
+            $Expectation instanceof BeReadonly => ! ($Node instanceof Class_ && $Node->isReadonly()),
+            $Expectation instanceof BeInvokable => ! isset($has['__invoke']),
+            $Expectation instanceof HaveSuffix => ! str_ends_with($class, $Expectation->value),
+            $Expectation instanceof NotHaveSuffix => array_any($Expectation->values, fn (string $suffix): bool => str_ends_with($class, $suffix)),
+            $Expectation instanceof HaveAttributes => array_diff($Expectation->values, $Subject->attributes()) !== [],
+            $Expectation instanceof NotHaveAttributes => array_intersect($Expectation->values, $Subject->attributes()) !== [],
+            $Expectation instanceof Extend => ! in_array($Expectation->value, $Subject->parents(), true),
+            $Expectation instanceof ExtendNothing => $Subject->parents() !== [],
+            $Expectation instanceof NotExtend => array_intersect($Expectation->values, $Subject->parents()) !== [],
+            $Expectation instanceof Implement => array_diff($Expectation->values, $Subject->interfaces()) !== [],
+            $Expectation instanceof NotImplement => array_intersect($Expectation->values, $Subject->interfaces()) !== [],
+            $Expectation instanceof UseTraits => array_diff($Expectation->values, $Subject->traits()) !== [],
+            $Expectation instanceof HaveMethods => array_diff(array_map(strtolower(...), $Expectation->values), array_keys($has)) !== [],
+            $Expectation instanceof HaveNoConstructor => isset($has['__construct']),
+            $Expectation instanceof HaveNoPublicMethodsBesides => array_diff(array_keys(array_filter($has)), array_map(strtolower(...), $Expectation->values)) !== [],
+            $Expectation instanceof HaveParameterAttributes => array_any($methods, fn (ClassMethod $Method): bool => $Method->isPublic() && array_any($Method->params, fn (Param $Param): bool => self::lacks($Param, $Expectation->values))),
+            $Expectation instanceof OrderParametersBy => array_any($methods, fn (ClassMethod $Method): bool => self::isMixed($Method, $Expectation->values)),
+            $Expectation instanceof HaveReturnType => array_any($Expectation->on, fn (string $name): bool => ! self::returns($Node->getMethod($name)?->returnType, $Expectation)),
             // What it says it checks and does not is a mistake in the adapter, and never a pass.
             default => throw new \LogicException($Expectation::class.' is not checked.'),
         };
@@ -294,7 +296,7 @@ final class Code
     private static function lacks(Param $Param, array $injected): bool
     {
         return array_any(array_keys($injected), fn (string $namespace): bool => $Param->type instanceof Name
-            && Ratify::names($namespace, self::nameOf($Param->type))
+            && Ratify::nameMatches($namespace, self::nameOf($Param->type))
             && ! in_array($injected[$namespace], self::attributesOf($Param), true));
     }
 
@@ -313,9 +315,9 @@ final class Code
         return $places !== $sorted;
     }
 
-    private static function returns(?Node $Type, Returns $Returns): bool
+    private static function returns(?Node $Type, HaveReturnType $HaveReturnType): bool
     {
         // What it was written as is printed with names in full.
-        return $Type !== null && $Returns->is(new Standard()->prettyPrint([$Type]));
+        return $Type !== null && $HaveReturnType->matches(new Standard()->prettyPrint([$Type]));
     }
 }

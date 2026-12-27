@@ -36,19 +36,19 @@ final class Difference implements Stringable
             $new = $after[$key] ?? null;
 
             match ($key) {
-                'version', 'problems', 'undecided', 'off' => null,
-                'source' => $this->entries('source', self::map($old), self::map($new)),
-                'shapes' => $this->shapes(self::map($old), self::map($new)),
-                'rules' => $this->keyed('rules', self::map($old), self::map($new)),
-                'covers' => $this->covers(self::map($old), self::map($new)),
-                'exemptions' => $this->keyed('exemptions', self::exemptionsOf($old), self::exemptionsOf($new), isLoosening: true),
+                'version', 'problems', 'undecided', 'disabledRules' => null,
+                'namespaces' => $this->entries('namespaces', self::map($old), self::map($new)),
+                'classesIn' => $this->classesIn(self::map($old), self::map($new)),
+                'everyClass' => $this->keyed('everyClass', self::map($old), self::map($new)),
+                'codeLivesIn' => $this->codeLivesIn(self::map($old), self::map($new)),
+                'exempt' => $this->keyed('exempt', self::exemptionsOf($old), self::exemptionsOf($new), isLoosening: true),
                 'replaced' => $this->replaced(self::changesOf($old), self::changesOf($new)),
                 'omitted' => $this->keyed('omitted', self::changesOf($old), self::changesOf($new), isLoosening: true),
-                'skipped' => $this->items('skipped', self::map($old), self::map($new), isLoosening: true),
-                'planted' => $this->items('planted', self::map($old), self::map($new), isLoosening: true),
+                'notUsing' => $this->items('notUsing', self::map($old), self::map($new), isLoosening: true),
+                'skipping' => $this->items('skipping', self::map($old), self::map($new), isLoosening: true),
                 'tools' => $this->tools(self::map($old), self::map($new)),
                 'contributions' => $this->contributions(self::contributionsOf($old), self::contributionsOf($new)),
-                'asked' => $this->asked($old, $new, self::map($before['undecided'] ?? null), self::map($after['undecided'] ?? null), $renames),
+                'checks' => $this->checks($old, $new, self::map($before['undecided'] ?? null), self::map($after['undecided'] ?? null), $renames),
                 default => $this->changed((string) $key, $old, $new),
             };
         }
@@ -132,17 +132,17 @@ final class Difference implements Stringable
      * @param  array<array-key, mixed>  $before
      * @param  array<array-key, mixed>  $after
      */
-    private function shapes(array $before, array $after): void
+    private function classesIn(array $before, array $after): void
     {
         [$old, $new] = [self::slotsOf($before), self::slotsOf($after)];
 
         foreach (array_keys($old + $new) as $one) {
-            $subject = 'shapes > '.($new[$one] ?? $old[$one])['name'];
+            $subject = 'classesIn > '.($new[$one] ?? $old[$one])['name'];
 
             if (! isset($old[$one], $new[$one])) {
                 $isGone = ! isset($new[$one]);
                 // One that is switched off asks less by being there.
-                $isAsked = ($new[$one] ?? $old[$one])['says']['expect'] !== null;
+                $isAsked = ($new[$one] ?? $old[$one])['says']['must'] !== null;
                 $this->add($isGone === $isAsked ? Severity::Weaker : Severity::Stronger, $subject, $old[$one]['says'] ?? null, $new[$one]['says'] ?? null);
 
                 continue;
@@ -150,13 +150,13 @@ final class Difference implements Stringable
 
             [$was, $is] = [$old[$one]['says'], $new[$one]['says']];
 
-            if (($was['expect'] === null) !== ($is['expect'] === null)) {
-                $this->add($is['expect'] === null ? Severity::Weaker : Severity::Stronger, "$subject > expect", $was['expect'] ?? 'nothing', $is['expect'] ?? 'nothing');
-            } elseif (! Values::agree($was['expect'], $is['expect'])) {
-                $this->expectations("$subject > expect", [$was['expect']], [$is['expect']]);
+            if (($was['must'] === null) !== ($is['must'] === null)) {
+                $this->add($is['must'] === null ? Severity::Weaker : Severity::Stronger, "$subject > must", $was['must'] ?? 'nothing', $is['must'] ?? 'nothing');
+            } elseif (! Values::agree($was['must'], $is['must'])) {
+                $this->expectations("$subject > must", [$was['must']], [$is['must']]);
             }
 
-            foreach (array_keys(array_diff_key($was + $is, ['expect' => true])) as $key) {
+            foreach (array_keys(array_diff_key($was + $is, ['must' => true])) as $key) {
                 $this->key("$subject > $key", (string) $key, $was[$key] ?? null, $is[$key] ?? null);
             }
         }
@@ -166,7 +166,7 @@ final class Difference implements Stringable
      * Each slot of each folder, by a key in which a `<Name>` is its place in the folder, as it is in what is said.
      *
      * @param  array<array-key, mixed>  $shapes
-     * @return array<string, array{name: string, says: array{expect: mixed, ...}}>
+     * @return array<string, array{name: string, says: array{must: mixed, ...}}>
      */
     private static function slotsOf(array $shapes): array
     {
@@ -177,7 +177,7 @@ final class Difference implements Stringable
 
             foreach (self::map($slots) as $slot => $says) {
                 $placed = self::map(json_decode(strtr(json_encode($says, JSON_THROW_ON_ERROR), $places), true, flags: JSON_THROW_ON_ERROR));
-                $by[strtr((string) $folder, $places)." $slot"] = ['name' => "$folder > $slot", 'says' => ['expect' => $placed['expect'] ?? null] + $placed];
+                $by[strtr((string) $folder, $places)." $slot"] = ['name' => "$folder > $slot", 'says' => ['must' => $placed['must'] ?? null] + $placed];
             }
         }
 
@@ -205,17 +205,17 @@ final class Difference implements Stringable
             return;
         }
 
-        if ($key === 'expect') {
+        if ($key === 'must') {
             $this->expectations($subject, self::map($before), self::map($after));
         } elseif ($key === 'except') {
             $this->excepted($subject, self::map($before), self::map($after));
-        } elseif ($key === 'classes') {
+        } elseif ($key === 'eachContaining') {
             $this->items($subject, self::map($before), self::map($after));
         } elseif (in_array($key, ['because', 'from'], true)) {
             $this->add(Severity::Neutral, $subject, $before, $after);
-        } elseif (is_bool($before) && is_bool($after) && in_array($key, ['fix', 'optional', 'below'], true)) {
+        } elseif (is_bool($before) && is_bool($after) && in_array($key, ['mayAutoFix', 'mayBeMissing', 'mayMatchNothing', 'mayChangeNothing', 'includingSubfolders'], true)) {
             // To fix is the only one of them that does more when it is on.
-            $this->add($after === ($key === 'fix') ? Severity::Stronger : Severity::Weaker, $subject, $before, $after);
+            $this->add($after === ($key === 'mayAutoFix') ? Severity::Stronger : Severity::Weaker, $subject, $before, $after);
         } else {
             $this->add(Severity::Unknown, $subject, $before, $after);
         }
@@ -291,14 +291,14 @@ final class Difference implements Stringable
      * @param  array<array-key, mixed>  $before
      * @param  array<array-key, mixed>  $after
      */
-    private function covers(array $before, array $after): void
+    private function codeLivesIn(array $before, array $after): void
     {
         foreach (array_keys($before + $after) as $folder) {
             if (isset($before[$folder], $after[$folder])) {
                 [$old, $new] = [self::map($before[$folder]), self::map($after[$folder])];
 
                 foreach (array_keys($old + $new) as $key) {
-                    $this->key("covers > $folder > $key", (string) $key, $old[$key] ?? null, $new[$key] ?? null);
+                    $this->key("codeLivesIn > $folder > $key", (string) $key, $old[$key] ?? null, $new[$key] ?? null);
                 }
 
                 continue;
@@ -309,7 +309,7 @@ final class Difference implements Stringable
                 $after === [] => Severity::Weaker,
                 default => Severity::Unknown,
             };
-            $this->add($severity, "covers > $folder", $before[$folder] ?? null, $after[$folder] ?? null);
+            $this->add($severity, "codeLivesIn > $folder", $before[$folder] ?? null, $after[$folder] ?? null);
         }
     }
 
@@ -414,11 +414,11 @@ final class Difference implements Stringable
      * @param  array<array-key, mixed>  $undecidedAfter
      * @param  array<string, string>  $renames
      */
-    private function asked(mixed $before, mixed $after, array $undecidedBefore, array $undecidedAfter, array $renames): void
+    private function checks(mixed $before, mixed $after, array $undecidedBefore, array $undecidedAfter, array $renames): void
     {
         if ($before === null || $after === null) {
             // What is written is still compared, and this says that no more was.
-            $before === $after || $this->add(Severity::Neutral, 'asked, which is not compared,', $before === null ? 'not printed' : 'printed', $after === null ? 'not printed' : 'printed');
+            $before === $after || $this->add(Severity::Neutral, 'checks, which are not compared,', $before === null ? 'not printed' : 'printed', $after === null ? 'not printed' : 'printed');
 
             return;
         }
@@ -441,8 +441,8 @@ final class Difference implements Stringable
             foreach ($pairs as [$was, $is]) {
                 $subject = $is === '' ? 'the file' : (string) $is;
                 [$rows, $its] = [self::map($old[$was]), self::map($new[$is])];
-                $expect = fn (mixed $row): mixed => self::map($row)['expect'] ?? null;
-                $this->expectations($subject, array_map($expect, $rows), array_map($expect, $its), $now);
+                $must = fn (mixed $row): mixed => self::map($row)['must'] ?? null;
+                $this->expectations($subject, array_map($must, $rows), array_map($must, $its), $now);
                 $this->checked($subject, $now, $rows, $its);
 
                 $rules = fn (array $undecided, int|string $file, int|string $class): array => array_column(self::map(self::map($undecided[$file] ?? null)[$class] ?? null), 'rule');
@@ -485,7 +485,7 @@ final class Difference implements Stringable
 
         foreach ($rows as $row) {
             $row = self::map($row);
-            $asked = self::written($row['expect'] ?? null);
+            $asked = self::written($row['must'] ?? null);
             $tools[$asked] = [...$tools[$asked] ?? [], ...array_map(self::written(...), array_values(self::map($row['tools'] ?? null)))];
         }
 
@@ -500,9 +500,9 @@ final class Difference implements Stringable
         foreach (self::map($exemptions) as $exemption) {
             $exemption = self::map($exemption);
 
-            foreach (self::map($exemption['of'] ?? null) as $of) {
-                foreach (self::map($exemption['in'] ?? null) as $in) {
-                    $by[self::written($of).' in '.self::written($in)] = array_diff_key($exemption, ['of' => true, 'in' => true]);
+            foreach (self::map($exemption['from'] ?? null) as $of) {
+                foreach (self::map($exemption['subjects'] ?? null) as $in) {
+                    $by[self::written($of).' in '.self::written($in)] = array_diff_key($exemption, ['from' => true, 'subjects' => true]);
                 }
             }
         }

@@ -32,14 +32,14 @@ final readonly class Fixes implements Fixer
         return [];
     }
 
-    public function fixes(Expectation $Expectation, Ratify $Ratify): bool
+    public function canFix(Expectation $Expectation, Ratify $Ratify): bool
     {
         return in_array($Expectation::class, $this->fixes, true);
     }
 
-    public function reaches(string $path): bool
+    public function looksAt(string $path): bool
     {
-        return $this->Paths->reach($path);
+        return $this->Paths->contains($path);
     }
 
     public function settings(Ratify $Ratify): array

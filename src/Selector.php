@@ -20,7 +20,7 @@ interface Selector extends Bindable
      * @return array<string, string>|null the captures, or null when it does not match
      *
      * @throws UnresolvedSubject when the answer depends on an ancestor that was not found
-     * @throws UnsaidSubject when it depends on what a tool did not say
+     * @throws IncompleteSubject when it depends on what a tool did not say
      * @throws InvalidArgumentException when two patterns or branches capture different values
      */
     public function match(Subject $Subject): ?array;

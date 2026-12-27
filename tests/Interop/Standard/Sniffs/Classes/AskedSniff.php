@@ -27,15 +27,15 @@ final class AskedSniff implements Sniff
 
         foreach (Code::parts($phpcsFile->getTokensAsString(0, $phpcsFile->numTokens)) as $Node) {
             $Subject = Code::linted($Node, $phpcsFile->getFilename());
-            $Asked = $Ratify->checksFor($Ratify->tool(ExternalTool::class), $Subject);
+            $Checks = $Ratify->checksFor($Ratify->tool(ExternalTool::class), on: $Subject);
 
-            foreach ($Asked->bounds as $Bound) {
-                if (Code::isBroken($Bound, $Node)) {
-                    $phpcsFile->addErrorOnLine('%s', Code::lineOf($Node), 'Broken', [$Bound->message]);
+            foreach ($Checks->requirements as $Requirement) {
+                if (Code::isBroken($Requirement, $Node)) {
+                    $phpcsFile->addErrorOnLine('%s', Code::lineOf($Node), 'Broken', [$Requirement->message]);
                 }
             }
 
-            foreach ($Asked->undecided as $Undecided) {
+            foreach ($Checks->undecided as $Undecided) {
                 $phpcsFile->addErrorOnLine('%s: %s', Code::lineOf($Node), 'Undecided', [$Undecided->rule, $Undecided->message]);
             }
         }

@@ -2,10 +2,10 @@
 
 use Tests\Fixtures\Anything;
 use Tests\TestCase;
-use Zerotoprod\Ratify\Asked;
+use Zerotoprod\Ratify\Checks;
+use Zerotoprod\Ratify\CodeLivesIn;
 use Zerotoprod\Ratify\Contribution;
-use Zerotoprod\Ratify\Covers;
-use Zerotoprod\Ratify\Exemption;
+use Zerotoprod\Ratify\Exempt;
 use Zerotoprod\Ratify\InvalidDefinition;
 use Zerotoprod\Ratify\Omit;
 use Zerotoprod\Ratify\Preset;
@@ -28,7 +28,7 @@ function example(): Ratify
 /**
  * A definition of project/, with a tool that checks anything unless told otherwise.
  *
- * @param  list<Contribution|Preset|Replace|Omit|Covers|Exemption>  $define
+ * @param  list<Contribution|Preset|Replace|Omit|CodeLivesIn|Exempt>  $define
  * @param  list<BackedEnum|string>  $planted
  */
 function definition(array $define, array $planted = [], ?string $root = null): Ratify
@@ -37,16 +37,16 @@ function definition(array $define, array $planted = [], ?string $root = null): R
 }
 
 /**
- * @param  list<Contribution|Preset|Replace|Omit|Covers|Exemption>  $define
+ * @param  list<Contribution|Preset|Replace|Omit|CodeLivesIn|Exempt>  $define
  */
 function anything(array $define, ?string $root = null): Ratify
 {
     return definition([new Anything, ...$define], root: $root);
 }
 
-function asked(Ratify $Ratify): Asked
+function asked(Ratify $Ratify): Checks
 {
-    return $Ratify->checks($Ratify->read(Anything::class)[0]);
+    return $Ratify->allChecksFor($Ratify->all(Anything::class)[0]);
 }
 
 /** @return array<string, array<string, mixed>> what a class is asked, with the rule that asks it as the key */
@@ -54,11 +54,11 @@ function askedOf(Ratify $Ratify, string $class): array
 {
     $asked = [];
 
-    foreach (asked($Ratify)->bounds as $Bound) {
-        if ($Bound->Subject->class === $class) {
+    foreach (asked($Ratify)->requirements as $Requirement) {
+        if ($Requirement->Subject->class === $class) {
             /** @var array<string, mixed> $printed */
-            $printed = $Bound->Expectation->jsonSerialize();
-            $asked[$Bound->rule] = $printed;
+            $printed = $Requirement->Expectation->jsonSerialize();
+            $asked[$Requirement->rule] = $printed;
         }
     }
 

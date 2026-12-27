@@ -4,18 +4,18 @@ use Acme\Integrations\Google\GoogleClient;
 use Acme\Integrations\Google\Read\ListCall;
 use Acme\Integrations\Mail\Read\FetchCall;
 use Acme\Rules\OpenRule;
+use Zerotoprod\Ratify\ClassesIn;
 use Zerotoprod\Ratify\Except;
 use Zerotoprod\Ratify\Expectation;
-use Zerotoprod\Ratify\Expectations\HasSuffix;
-use Zerotoprod\Ratify\Expectations\IsFinal;
-use Zerotoprod\Ratify\Expectations\IsKind;
-use Zerotoprod\Ratify\Expectations\IsReadonly;
-use Zerotoprod\Ratify\Expectations\MayUse;
-use Zerotoprod\Ratify\Expectations\MustExtend;
+use Zerotoprod\Ratify\Expectations\BeFinal;
+use Zerotoprod\Ratify\Expectations\BeOfKind;
+use Zerotoprod\Ratify\Expectations\BeReadonly;
+use Zerotoprod\Ratify\Expectations\Extend;
+use Zerotoprod\Ratify\Expectations\ExtendNothing;
+use Zerotoprod\Ratify\Expectations\HaveSuffix;
+use Zerotoprod\Ratify\Expectations\UseOnly;
 use Zerotoprod\Ratify\Kind;
-use Zerotoprod\Ratify\Shape;
 use Zerotoprod\Ratify\Subject;
-use Zerotoprod\Ratify\Without;
 
 /** Each declaration of a small project, in a folder of its own. */
 function precedenceProject(): string
@@ -82,43 +82,43 @@ function randomOptions(int $seed): array
 }
 
 /** @param  array<string, mixed>  $options */
-function shapeFrom(string $folder, array $options): ?Shape
+function shapeFrom(string $folder, array $options): ?ClassesIn
 {
-    $classes = ['final' => IsFinal::class, 'suffix' => HasSuffix::class, 'extends' => MustExtend::class, 'mayUse' => MayUse::class, 'kind' => IsKind::class];
+    $classes = ['final' => BeFinal::class, 'suffix' => HaveSuffix::class, 'extends' => Extend::class, 'mayUse' => UseOnly::class, 'kind' => BeOfKind::class];
     $expect = [];
-    $without = [];
+    $needNot = [];
     $except = [];
 
     foreach (array_intersect_key($options, $classes) as $option => $value) {
         $Expectation = match (true) {
-            $option === 'final' && $value === true => new IsFinal,
-            $option === 'suffix' && is_string($value) => new HasSuffix($value),
-            $option === 'extends' && is_string($value) => new MustExtend($value),
-            $option === 'extends' && $value === false => new MustExtend(null),
+            $option === 'final' && $value === true => new BeFinal,
+            $option === 'suffix' && is_string($value) => new HaveSuffix($value),
+            $option === 'extends' && is_string($value) => new Extend($value),
+            $option === 'extends' && $value === false => new ExtendNothing,
             // A folder could use itself, and has to say so now.
-            $option === 'mayUse' => new MayUse($value === [] ? [$folder] : [$folder, 'dd']),
-            $option === 'kind' && is_string($value) => new IsKind(Kind::from($value)),
+            $option === 'mayUse' => new UseOnly($value === [] ? [$folder] : [$folder, 'dd']),
+            $option === 'kind' && is_string($value) => new BeOfKind(Kind::from($value)),
             default => null,
         };
-        $Expectation === null ? $without[] = new Without($classes[$option], 'So.') : $expect[] = $Expectation;
+        $Expectation === null ? $needNot[$classes[$option]] = 'So.' : $expect[] = $Expectation;
     }
 
     foreach (is_array($options['except'] ?? null) ? $options['except'] : [] as $of => $name) {
         if (is_string($name) && (is_int($of) || isset($classes[$of]))) {
-            $except[] = new Except($name, 'So.', is_int($of) ? [] : $classes[$of]);
+            $except[] = new Except($name, from: is_int($of) ? [] : $classes[$of], because: 'So.');
         }
     }
 
-    return $expect === [] && $without === [] ? null : new Shape($folder, $expect, without: $without, except: $except);
+    return $expect === [] && $needNot === [] ? null : new ClassesIn($folder, must: $expect, needNot: $needNot, except: $except);
 }
 
 /** What is asked, in the names that it was recorded with. */
 function asVersionOne(Expectation $Expectation): string
 {
-    $names = ['isFinal' => 'final', 'hasSuffix' => 'suffix', 'mustExtend' => 'extends', 'isKind' => 'kind'];
+    $names = ['beFinal' => 'final', 'haveSuffix' => 'suffix', 'extend' => 'extends', 'beOfKind' => 'kind', 'useOnly' => 'mayUse'];
     $name = $Expectation::name();
 
-    return (string) json_encode($Expectation instanceof MustExtend && $Expectation->value === null
+    return (string) json_encode($Expectation instanceof ExtendNothing
         ? ['extendsNothing' => true]
         : [$names[$name] ?? $name => ((array) $Expectation->jsonSerialize())[$name]]);
 }
@@ -136,10 +136,10 @@ it('asks what version 1 asked, of any definition that it took', function () {
         $Ratify = anything(array_values(array_filter(array_map(shapeFrom(...), array_keys($options), $options))), precedenceProject());
         $asked = [];
 
-        foreach (asked($Ratify)->bounds as $Bound) {
+        foreach (asked($Ratify)->requirements as $Requirement) {
             // Of what is not a class it asks more than it did.
-            if ($Bound->Subject->kind === Kind::Class_ || $Bound->Expectation instanceof MayUse || $Bound->Expectation instanceof IsKind) {
-                $asked[] = "{$Bound->Subject->class} ".asVersionOne($Bound->Expectation);
+            if ($Requirement->Subject->kind === Kind::Class_ || $Requirement->Expectation instanceof UseOnly || $Requirement->Expectation instanceof BeOfKind) {
+                $asked[] = "{$Requirement->Subject->class} ".asVersionOne($Requirement->Expectation);
             }
         }
 
@@ -154,61 +154,61 @@ it('asks what version 1 asked, of any definition that it took', function () {
 
 it('takes each expectation from the nearest folder, by slot', function () {
     $Ratify = anything([
-        new Shape('Acme', [new IsFinal, new MustExtend(null), new HasSuffix('Thing')], because: 'All are.'),
-        new Shape('Acme\Rules', [new MustExtend('Base'), new HasSuffix('Rule')], fix: false),
-        new Shape('Acme\Integrations', without: new Without([IsFinal::class, MustExtend::class], 'Not here.')),
+        new ClassesIn('Acme', must: [new BeFinal, new ExtendNothing, new HaveSuffix('Thing')], because: 'All are.'),
+        new ClassesIn('Acme\Rules', must: [new Extend('Base'), new HaveSuffix('Rule')], mayAutoFix: false),
+        new ClassesIn('Acme\Integrations', needNot: [BeFinal::class, Extend::class], because: 'Not here.'),
     ]);
 
-    expect(askedOf($Ratify, OpenRule::class))->toBe(['Acme.isFinal' => ['isFinal' => true], 'Acme\Rules.hasSuffix' => ['hasSuffix' => 'Rule'], 'Acme\Rules.mustExtend' => ['mustExtend' => 'Base']])
-        ->and(askedOf($Ratify, ListCall::class))->toBe(['Acme.hasSuffix' => ['hasSuffix' => 'Thing']]);
+    expect(askedOf($Ratify, OpenRule::class))->toBe(['Acme.beFinal' => ['beFinal' => true], 'Acme\Rules.extend' => ['extend' => 'Base'], 'Acme\Rules.haveSuffix' => ['haveSuffix' => 'Rule']])
+        ->and(askedOf($Ratify, ListCall::class))->toBe(['Acme.haveSuffix' => ['haveSuffix' => 'Thing']]);
 
-    $bounds = array_column(array_map(fn ($Bound): array => [$Bound->rule, [$Bound->because, $Bound->fix]], asked($Ratify)->bounds), 1, 0);
+    $requirements = array_column(array_map(fn ($Requirement): array => [$Requirement->rule, [$Requirement->because, $Requirement->mayAutoFix]], asked($Ratify)->requirements), 1, 0);
 
-    expect($bounds['Acme.isFinal'])->toBe(['All are.', true])->and($bounds['Acme\Rules.hasSuffix'])->toBe([null, false]);
+    expect($requirements['Acme.beFinal'])->toBe(['All are.', true])->and($requirements['Acme\Rules.haveSuffix'])->toBe([null, false]);
 });
 
 it('gives an exception back to the folder above', function () {
     $Ratify = anything([
-        new Shape('Acme', [new IsFinal, new HasSuffix('Thing')]),
-        new Shape('Acme\Rules', [new HasSuffix('Rule'), new IsReadonly], except: [new Except(OpenRule::class, 'It is open.', of: HasSuffix::class)]),
-        new Shape('Acme\Integrations\<System>', new HasSuffix('Client'), except: new Except('Acme\Integrations\<System>\Read', 'They are calls.')),
+        new ClassesIn('Acme', must: [new BeFinal, new HaveSuffix('Thing')]),
+        new ClassesIn('Acme\Rules', must: [new HaveSuffix('Rule'), new BeReadonly], except: [new Except(OpenRule::class, from: HaveSuffix::class, because: 'It is open.')]),
+        new ClassesIn('Acme\Integrations\<System>', must: new HaveSuffix('Client'), except: new Except('Acme\Integrations\<System>\Read', because: 'They are calls.')),
     ]);
 
-    expect(askedOf($Ratify, OpenRule::class))->toBe(['Acme.hasSuffix' => ['hasSuffix' => 'Thing'], 'Acme.isFinal' => ['isFinal' => true], 'Acme\Rules.isReadonly' => ['isReadonly' => true]])
-        ->and(askedOf($Ratify, ListCall::class))->toHaveKey('Acme.hasSuffix')
-        ->and(askedOf($Ratify, GoogleClient::class))->toHaveKey('Acme\Integrations\<System>.hasSuffix');
+    expect(askedOf($Ratify, OpenRule::class))->toBe(['Acme.beFinal' => ['beFinal' => true], 'Acme.haveSuffix' => ['haveSuffix' => 'Thing'], 'Acme\Rules.beReadonly' => ['beReadonly' => true]])
+        ->and(askedOf($Ratify, ListCall::class))->toHaveKey('Acme.haveSuffix')
+        ->and(askedOf($Ratify, GoogleClient::class))->toHaveKey('Acme\Integrations\<System>.haveSuffix');
 });
 
 it('does not choose between two that are as near and differ', function () {
-    $shapes = [new Shape('Acme\Integrations\<System>\Read', new HasSuffix('Call')), new Shape('Acme\<Kind>\Google\Read', new HasSuffix('Query'))];
+    $shapes = [new ClassesIn('Acme\Integrations\<System>\Read', must: new HaveSuffix('Call')), new ClassesIn('Acme\<Kind>\Google\Read', must: new HaveSuffix('Query'))];
     $Ratify = anything($shapes);
-    $message = 'Acme\<Kind>\Google\Read and Acme\Integrations\<System>\Read are as near, and differ on hasSuffix. Give Acme\Integrations\Google\Read a shape of its own.';
+    $message = 'Acme\<Kind>\Google\Read and Acme\Integrations\<System>\Read are as near, and differ on haveSuffix. Give Acme\Integrations\Google\Read a ClassesIn of its own.';
     $undecided = asked($Ratify)->undecided;
 
     expect($undecided)->toHaveCount(1)
-        ->and([$undecided[0]->Subject->class, $undecided[0]->rule, $undecided[0]->message])->toBe([ListCall::class, 'Acme\<Kind>\Google\Read.hasSuffix', $message])
+        ->and([$undecided[0]->Subject->class, $undecided[0]->rule, $undecided[0]->message])->toBe([ListCall::class, 'Acme\<Kind>\Google\Read.haveSuffix', $message])
         ->and(askedOf($Ratify, ListCall::class))->toBeEmpty()
         // Every other class has its answer.
-        ->and(askedOf($Ratify, FetchCall::class))->toBe(['Acme\Integrations\<System>\Read.hasSuffix' => ['hasSuffix' => 'Call']])
-        ->and(problemsOf($Ratify))->toBe(['undecided: Whether Acme\<Kind>\Google\Read.hasSuffix is asked of Acme\Integrations\Google\Read\ListCall cannot be said. '.$message])
+        ->and(askedOf($Ratify, FetchCall::class))->toBe(['Acme\Integrations\<System>\Read.haveSuffix' => ['haveSuffix' => 'Call']])
+        ->and(problemsOf($Ratify))->toBe(['undecided: Whether Acme\<Kind>\Google\Read.haveSuffix is asked of Acme\Integrations\Google\Read\ListCall cannot be said. '.$message])
         ->and(asked(anything(array_reverse($shapes)))->undecided)->toEqual($undecided)
-        ->and(askedOf(anything([...$shapes, new Shape('Acme\Integrations\Google\Read', new HasSuffix('Call'))]), ListCall::class))->toBe(['Acme\Integrations\Google\Read.hasSuffix' => ['hasSuffix' => 'Call']]);
+        ->and(askedOf(anything([...$shapes, new ClassesIn('Acme\Integrations\Google\Read', must: new HaveSuffix('Call'))]), ListCall::class))->toBe(['Acme\Integrations\Google\Read.haveSuffix' => ['haveSuffix' => 'Call']]);
 });
 
 it('takes two that are as near and agree', function () {
     $Ratify = anything([
-        new Shape('Acme\Integrations\<System>\Read', new HasSuffix('Call'), because: 'So.'),
-        new Shape('Acme\<Kind>\Google\Read', new HasSuffix('Call'), fix: false),
+        new ClassesIn('Acme\Integrations\<System>\Read', must: new HaveSuffix('Call'), because: 'So.'),
+        new ClassesIn('Acme\<Kind>\Google\Read', must: new HaveSuffix('Call'), mayAutoFix: false),
     ]);
-    $bounds = array_values(array_filter(asked($Ratify)->bounds, fn ($Bound): bool => $Bound->Subject->class === ListCall::class));
+    $requirements = array_values(array_filter(asked($Ratify)->requirements, fn ($Requirement): bool => $Requirement->Subject->class === ListCall::class));
 
-    expect($bounds)->toHaveCount(1)->and([$bounds[0]->because, $bounds[0]->fix])->toBe(['So.', false]);
+    expect($requirements)->toHaveCount(1)->and([$requirements[0]->because, $requirements[0]->mayAutoFix])->toBe(['So.', false]);
 });
 
 it('asks an expectation only of the kinds that it is for', function () {
-    $Ratify = anything([new Shape('Acme', [new IsFinal, new HasSuffix('X')])], precedenceProject());
+    $Ratify = anything([new ClassesIn('Acme', must: [new BeFinal, new HaveSuffix('X')])], precedenceProject());
 
-    expect(askedOf($Ratify, 'Acme\Actions\State'))->toBe(['Acme.hasSuffix' => ['hasSuffix' => 'X']])
-        ->and(array_filter(asked($Ratify)->bounds, fn ($Bound): bool => $Bound->Subject->class === null))->toBeEmpty()
+    expect(askedOf($Ratify, 'Acme\Actions\State'))->toBe(['Acme.haveSuffix' => ['haveSuffix' => 'X']])
+        ->and(array_filter(asked($Ratify)->requirements, fn ($Requirement): bool => $Requirement->Subject->class === null))->toBeEmpty()
         ->and(new Subject('a.php', '\Acme\One')->class)->toBe('Acme\One');
 });

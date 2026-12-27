@@ -3,7 +3,7 @@
 namespace Zerotoprod\Ratify;
 
 use JsonException;
-use Zerotoprod\Ratify\Expectations\IsKind;
+use Zerotoprod\Ratify\Expectations\BeOfKind;
 use Zerotoprod\Ratify\Selectors\HoldsSelectors;
 use Zerotoprod\Ratify\Selectors\Pattern;
 
@@ -15,7 +15,7 @@ use Zerotoprod\Ratify\Selectors\Pattern;
 final class Validation
 {
     /** Those that mean something with an empty list. */
-    private const array mayBeEmpty = [Expectations\MayUse::class, Expectations\UsedOnlyBy::class, Expectations\NoPublicMethodsBesides::class];
+    private const array mayBeEmpty = [Expectations\UseOnly::class, Expectations\BeUsedOnlyBy::class, Expectations\HaveNoPublicMethodsBesides::class];
 
     /** @var list<string> */
     public private(set) array $mistakes = [];
@@ -26,18 +26,18 @@ final class Validation
     /** @param  list<Given>  $given */
     public function __construct(private readonly Ratify $Ratify, private readonly array $given) {}
 
-    /** @param  array<mixed>  $planted */
-    public function source(array $planted): void
+    /** @param  array<mixed>  $skipping */
+    public function source(array $skipping): void
     {
         $roots = $this->Ratify->Source->roots;
-        $roots !== [] || $this->mistakes[] = 'source is empty. Say where the classes are, as in [\'Acme\' => \'src\'].';
+        $roots !== [] || $this->mistakes[] = '`namespaces` is empty. Say where the classes are, as in [\'Acme\' => \'src\'].';
 
         foreach ($roots as $namespace => $path) {
-            preg_match('/^\w+(?:\\\\\w+)*$/', (string) $namespace) === 1 || $this->mistakes[] = "source has \"$namespace\", which is not a namespace.";
-            str_contains("/$path/", '/../') && $this->mistakes[] = "source has $path, which is not in the root.";
+            preg_match('/^\w+(?:\\\\\w+)*$/', (string) $namespace) === 1 || $this->mistakes[] = "`namespaces` has \"$namespace\", which is not a namespace.";
+            str_contains("/$path/", '/../') && $this->mistakes[] = "`namespaces` has $path, which is not in the root.";
         }
 
-        in_array('', $planted, true) && $this->mistakes[] = 'planted has an empty path.';
+        in_array('', $skipping, true) && $this->mistakes[] = '`skipping` has an empty path.';
     }
 
     /** What the tools read, and that no two have one name. */
@@ -45,7 +45,7 @@ final class Validation
     {
         $tools = [];
 
-        foreach ($this->Ratify->read(Tool::class) as $Tool) {
+        foreach ($this->Ratify->all(Tool::class) as $Tool) {
             isset($tools[$Tool->key()]) && $Tool::class !== $tools[$Tool->key()]::class
                 && $this->mistakes[] = $tools[$Tool->key()]::class.' and '.$Tool::class." are both named {$Tool->key()}.";
             $tools[$Tool->key()] = $Tool;
@@ -57,7 +57,7 @@ final class Validation
         foreach ($this->given as $Given) {
             $Contribution = $Given->Contribution;
 
-            if ($Contribution instanceof Tool || $Contribution instanceof Shape || $Contribution instanceof Rule) {
+            if ($Contribution instanceof Tool || $Contribution instanceof ClassesIn || $Contribution instanceof EveryClass) {
                 continue;
             }
 
@@ -68,33 +68,33 @@ final class Validation
 
     public function shapes(): void
     {
-        /** @var array<string, list<string>> $written the folders of the shapes of the definition itself, by what they stand for */
+        /** @var array<string, list<string>> $written the folders of the ClassesIn of the definition itself, by what they stand for */
         $written = [];
         /** @var array<string, non-empty-list<Held>> $bySlot */
         $bySlot = [];
 
         foreach ($this->given as $Given) {
-            $Shape = $Given->Contribution;
+            $ClassesIn = $Given->Contribution;
 
-            if (! $Shape instanceof Shape) {
+            if (! $ClassesIn instanceof ClassesIn) {
                 continue;
             }
 
             if (in_array([], $Given->paths, true) && ! $Given->isReplacement) {
-                $written[$Shape->key()][] = $Shape->folder;
+                $written[$ClassesIn->key()][] = $ClassesIn->folder;
             }
 
-            if (! $this->isFolder($Shape->folder, 'A Shape')) {
+            if (! $this->isFolder($ClassesIn->folder, 'A ClassesIn')) {
                 continue;
             }
 
-            foreach ($this->heldBy($Shape, $Given) as $Held) {
-                $bySlot[$Shape->key().' '.$Held->slot][] = $Held;
+            foreach ($this->heldBy($ClassesIn, $Given) as $Held) {
+                $bySlot[$ClassesIn->key().' '.$Held->slot][] = $Held;
             }
         }
 
         foreach ($written as $folders) {
-            count($folders) === 1 || $this->mistakes[] = 'Two shapes stand for the same folders: '.implode(' and ', $folders).'. Write them as one.';
+            count($folders) === 1 || $this->mistakes[] = 'Two ClassesIn stand for the same folders: '.implode(' and ', $folders).'. Write them as one.';
         }
 
         foreach ($bySlot as $all) {
@@ -105,20 +105,20 @@ final class Validation
     }
 
     /** @return list<Held> */
-    private function heldBy(Shape $Shape, Given $Given): array
+    private function heldBy(ClassesIn $ClassesIn, Given $Given): array
     {
-        $about = "The shape of $Shape->folder";
-        $names = Pattern::mentions($Shape->folder);
+        $about = "The ClassesIn of $ClassesIn->folder";
+        $names = Pattern::mentions($ClassesIn->folder);
 
-        $this->refused($Shape->refused, $about);
-        $Shape->expect !== [] || $Shape->without !== [] || $Shape->refused !== [] || $this->mistakes[] = "$about asks nothing and switches nothing off.";
-        $Shape->because !== '' || $this->mistakes[] = "$about has an empty reason. Leave it out when there is none.";
+        $this->refused($ClassesIn->refused, $about);
+        $ClassesIn->must !== [] || $ClassesIn->needNot !== [] || $ClassesIn->refused !== [] || $ClassesIn->misplaced !== [] || $this->mistakes[] = "$about asks nothing and switches nothing off.";
+        $ClassesIn->because !== '' || $this->mistakes[] = "$about has an empty reason. Leave it out when there is none.";
         $asked = [];
 
-        foreach ($Shape->expect as $Expectation) {
+        foreach ($ClassesIn->must as $Expectation) {
             isset($asked[$Expectation::slot()]) && $this->mistakes[] = "$about has two of {$Expectation::slot()}.";
 
-            if ($this->expectation($Expectation, "$Shape->folder.{$Expectation::name()}")) {
+            if ($this->expectation($Expectation, "$ClassesIn->folder.{$Expectation::name()}")) {
                 $asked[$Expectation::slot()] = $Expectation;
                 $unknown = self::unknown($Expectation, $names);
                 $unknown === [] || $this->mistakes[] = "$about expects <".implode('>, <', $unknown).'>, which its folder does not have.';
@@ -129,31 +129,35 @@ final class Validation
         $mayBeUnused = [];
         $isOfDefinition = in_array([], $Given->paths, true);
 
-        foreach ($Shape->without as $Without) {
-            $Without->because !== '' || $this->mistakes[] = "The `without` of $Shape->folder does not say why.";
-            $Without->of !== [] || $this->mistakes[] = "The `without` of $Shape->folder names nothing.";
+        array_push($this->mistakes, ...$ClassesIn->misplaced);
 
-            foreach ($this->slots($Without->of, "The `without` of $Shape->folder") as $slot) {
-                isset($asked[$slot]) && $this->mistakes[] = "$about both asks $slot and is without it.";
-                $off[$slot] = $Without->because;
+        foreach ($ClassesIn->needNot as $class => $because) {
+            // An empty one of the ClassesIn itself is reported as that.
+            if ($because === null || ($because === '' && $ClassesIn->because !== '')) {
+                $this->mistakes[] = "The `needNot` of $ClassesIn->folder does not say why.";
+            }
+
+            foreach ($this->slots([$class], "The `needNot` of $ClassesIn->folder") as $slot) {
+                isset($asked[$slot]) && $this->mistakes[] = "$about has $slot in both `must` and `needNot`.";
+                $off[$slot] = $because;
                 // A preset cannot know what is asked above it, so it may have one as a guard.
-                $mayBeUnused[$slot] = ! $isOfDefinition || $Without->optional || in_array($slot, $Given->took, true);
+                $mayBeUnused[$slot] = ! $isOfDefinition || in_array($slot, $Given->took, true);
             }
         }
 
         $except = array_fill_keys(array_keys($asked + $off), []);
 
-        foreach ($Shape->except as $Except) {
-            $Except->because !== '' || $this->mistakes[] = "The `except` of $Shape->folder does not say why.";
-            $Except->in !== [] && ! in_array('', $Except->in, true) || $this->mistakes[] = "The `except` of $Shape->folder names no class.";
-            $unknown = array_diff(Pattern::mentions(...$Except->in), $names);
-            $unknown === [] || $this->mistakes[] = "The `except` of $Shape->folder names <".implode('>, <', $unknown).'>, which its folder does not have.';
+        foreach ($ClassesIn->except as $Except) {
+            $Except->because !== '' || $this->mistakes[] = "The `except` of $ClassesIn->folder does not say why.";
+            $Except->subjects !== [] && ! in_array('', $Except->subjects, true) || $this->mistakes[] = "The `except` of $ClassesIn->folder names no class.";
+            $unknown = array_diff(Pattern::mentions(...$Except->subjects), $names);
+            $unknown === [] || $this->mistakes[] = "The `except` of $ClassesIn->folder names <".implode('>, <', $unknown).'>, which its folder does not have.';
 
-            foreach ($Except->of === [] ? array_keys($except) : $this->slots($Except->of, "The `except` of $Shape->folder") as $slot) {
+            foreach ($Except->from === [] ? array_keys($except) : $this->slots($Except->from, "The `except` of $ClassesIn->folder") as $slot) {
                 if (isset($except[$slot])) {
-                    $except[$slot] += array_fill_keys($Except->in, $Except->because);
+                    $except[$slot] += array_fill_keys($Except->subjects, $Except->because);
                 } else {
-                    $this->mistakes[] = "The `except` of $Shape->folder is of $slot, which the shape does not have.";
+                    $this->mistakes[] = "The `except` of $ClassesIn->folder is from $slot, which the ClassesIn does not have.";
                 }
             }
         }
@@ -161,9 +165,9 @@ final class Validation
         $held = [];
 
         foreach ($except as $slot => $classes) {
-            $held[] = new Held($Shape->folder, $slot, $asked[$slot] ?? null, $off[$slot] ?? $Shape->because, $Shape->fix, $classes, $Given->paths, $Given->paths,
+            $held[] = new Held($ClassesIn->folder, $slot, $asked[$slot] ?? null, $off[$slot] ?? $ClassesIn->because, $ClassesIn->mayAutoFix, $classes, $Given->paths, $Given->paths,
                 // Whoever wrote a preset cannot know which folders there are.
-                mayBeMissing: ! $isOfDefinition || $Given->isReplacement || $Shape->optional, mayBeUnused: $mayBeUnused[$slot] ?? false);
+                mayBeMissing: ! $isOfDefinition || $Given->isReplacement || $ClassesIn->mayBeMissing, mayBeUnused: $mayBeUnused[$slot] ?? false);
         }
 
         return $held;
@@ -236,9 +240,9 @@ final class Validation
                 }
 
                 $by = Given::namesOf($agrees ? $Held->exceptBy : $Held->paths);
-                $folder = $both === Folder::pattern($Held->folder) ? '' : " Or give $both a shape of its own.";
+                $folder = $both === Folder::pattern($Held->folder) ? '' : " Or give $both a ClassesIn of its own.";
                 $this->mistakes[] = "{$Held->name()}, given by $by, ".($agrees ? 'excepts what is asked by' : 'would replace')." {$Other->name()}, given by ".Given::namesOf($Other->paths)
-                    .".\nA preset may change only what it brings. Settle it with a Replace or an Omit of the shape of $Held->folder.$folder";
+                    .".\nA preset may change only what it brings. Settle it with a Replace or an Omit of the ClassesIn of $Held->folder.$folder";
             }
         }
     }
@@ -275,23 +279,23 @@ final class Validation
     {
         $ofShapes = array_flip(array_map(fn (Held $Held): string => $Held->name(), $this->held));
 
-        foreach ($this->Ratify->read(Rule::class) as $Rule) {
-            $name = $Rule->name === '' ? 'A Rule' : $Rule->name;
-            $Rule->name !== '' || $this->mistakes[] = 'A Rule has no name.';
-            isset($ofShapes[$Rule->name]) && $this->mistakes[] = "$name is the name of what a shape asks. Give the Rule another.";
-            $Rule->because !== '' || $this->mistakes[] = "$name does not say why.";
-            $this->refused($Rule->refused, $name);
-            $Rule->expect !== [] || $Rule->refused !== [] || $this->mistakes[] = "$name expects nothing.";
-            $this->isWhole($Rule->Select) || $this->mistakes[] = "$name selects by something that is empty: ".json_encode($Rule->Select, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES).'.';
+        foreach ($this->Ratify->all(EveryClass::class) as $EveryClass) {
+            $name = $EveryClass->name === '' ? 'An EveryClass' : $EveryClass->name;
+            $EveryClass->name !== '' || $this->mistakes[] = 'An EveryClass has no name.';
+            isset($ofShapes[$EveryClass->name]) && $this->mistakes[] = "$name is the name of what a ClassesIn asks. Give the EveryClass another.";
+            $EveryClass->because !== '' || $this->mistakes[] = "$name does not say why.";
+            $this->refused($EveryClass->refused, $name);
+            $EveryClass->must !== [] || $EveryClass->refused !== [] || $this->mistakes[] = "$name expects nothing.";
+            $this->isWhole($EveryClass->Select) || $this->mistakes[] = "$name selects by something that is empty: ".json_encode($EveryClass->Select, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES).'.';
 
-            foreach ($Rule->expect as $Expectation) {
+            foreach ($EveryClass->must as $Expectation) {
                 if ($this->expectation($Expectation, $name)) {
-                    $unknown = self::unknown($Expectation, $Rule->Select->captures());
+                    $unknown = self::unknown($Expectation, $EveryClass->Select->captures());
                     $unknown === [] || $this->mistakes[] = "$name expects <".implode('>, <', $unknown).'>, which what it selects does not capture.';
                 }
             }
 
-            foreach ($this->owners($Rule->name) as $owner) {
+            foreach ($this->owners($EveryClass->name) as $owner) {
                 $this->mistakes[] = "$name is the name of a rule of $owner too, so that an exemption could mean either.";
             }
         }
@@ -332,8 +336,8 @@ final class Validation
             return false;
         }
 
-        if ($Expectation instanceof IsKind && $Expectation->backing !== null && ($Expectation->value !== Kind::Enum || ! in_array($Expectation->backing, ['string', 'int'], true))) {
-            $this->mistakes[] = "$rule expects {$Expectation->value->value} backed by $Expectation->backing, which nothing can be. Only an enum is backed, by string or int.";
+        if ($Expectation instanceof BeOfKind && $Expectation->backedBy !== null && ($Expectation->value !== Kind::Enum || ! in_array($Expectation->backedBy, ['string', 'int'], true))) {
+            $this->mistakes[] = "$rule expects {$Expectation->value->value} backed by $Expectation->backedBy, which nothing can be. Only an enum is backed, by string or int.";
         }
 
         // One of a project's own may mean something by an empty value.
@@ -345,7 +349,7 @@ final class Validation
             }
         }
 
-        array_any($this->Ratify->read(Adapter::class), fn (Adapter $Adapter): bool => $Adapter->supports($Expectation, $this->Ratify))
+        array_any($this->Ratify->all(Checker::class), fn (Checker $Checker): bool => $Checker->canCheck($Expectation, $this->Ratify))
             || $this->mistakes[] = "No tool checks that $rule expects ".Given::classOf($Expectation).'.';
 
         return true;
@@ -381,18 +385,18 @@ final class Validation
 
         unset($names);
 
-        foreach ($this->Ratify->read(Shape::class) as $Shape) {
-            foreach ($Shape->expect as $Expectation) {
+        foreach ($this->Ratify->all(ClassesIn::class) as $ClassesIn) {
+            foreach ($ClassesIn->must as $Expectation) {
                 $expectations[$Expectation::name()][$Expectation::class] = true;
             }
         }
 
-        foreach ($this->Ratify->read(Rule::class) as $Rule) {
-            foreach ($Rule->expect as $Expectation) {
+        foreach ($this->Ratify->all(EveryClass::class) as $EveryClass) {
+            foreach ($EveryClass->must as $Expectation) {
                 $expectations[$Expectation::name()][$Expectation::class] = true;
             }
 
-            for ($queue = [$Rule->Select]; $queue !== [];) {
+            for ($queue = [$EveryClass->Select]; $queue !== [];) {
                 $Selector = array_shift($queue);
                 $selectors[$Selector::name()][$Selector::class] = true;
                 $Selector instanceof HoldsSelectors && array_push($queue, ...$Selector->selectors());
@@ -404,25 +408,25 @@ final class Validation
         }
     }
 
-    /** @param  list<Covers>  $covers */
+    /** @param  list<CodeLivesIn>  $covers */
     public function covers(array $covers): void
     {
         $seen = [];
 
-        foreach ($covers as $Covers) {
-            $Covers->folders !== [] || $this->mistakes[] = 'A Covers names no folder.';
+        foreach ($covers as $CodeLivesIn) {
+            $CodeLivesIn->folders !== [] || $this->mistakes[] = 'A CodeLivesIn names no folder.';
 
-            foreach ($Covers->folders as $folder) {
-                $this->isFolder($folder, 'A Covers');
+            foreach ($CodeLivesIn->folders as $folder) {
+                $this->isFolder($folder, 'A CodeLivesIn');
                 isset($seen[Folder::pattern($folder)]) && $this->mistakes[] = "$folder is covered twice.";
                 $seen[Folder::pattern($folder)] = true;
-                $unknown = array_diff(Pattern::mentions(...$Covers->classes), Pattern::mentions($folder));
-                $unknown === [] || $this->mistakes[] = "The Covers of $folder names <".implode('>, <', $unknown).'>, which the folder does not have.';
+                $unknown = array_diff(Pattern::mentions(...$CodeLivesIn->eachContaining), Pattern::mentions($folder));
+                $unknown === [] || $this->mistakes[] = "The CodeLivesIn of $folder names <".implode('>, <', $unknown).'>, which the folder does not have.';
             }
         }
     }
 
-    /** @param  list<Exemption>  $exemptions */
+    /** @param  list<Exempt>  $exemptions */
     public function exemptions(array $exemptions): void
     {
         $slots = array_flip(array_map(fn (Held $Held): string => $Held->slot, $this->held));
@@ -435,27 +439,29 @@ final class Validation
 
         $bySlot = [];
 
-        foreach ($this->Ratify->read(Rule::class) as $Rule) {
-            $rules[$Rule->name] = true;
+        foreach ($this->Ratify->all(EveryClass::class) as $EveryClass) {
+            $rules[$EveryClass->name] = true;
 
-            foreach ($Rule->expect as $Expectation) {
-                $bySlot[$Expectation::slot()][$Rule->name] = $Rule->name;
+            foreach ($EveryClass->must as $Expectation) {
+                $bySlot[$Expectation::slot()][$EveryClass->name] = $EveryClass->name;
             }
         }
 
-        foreach ($exemptions as $Exemption) {
-            $about = 'The exemption of '.($Exemption->of === [] ? 'nothing' : implode(', ', $Exemption->of));
-            $Exemption->of !== [] || $this->mistakes[] = 'An Exemption names no rule.';
-            $Exemption->in !== [] && ! in_array('', $Exemption->in, true) || $this->mistakes[] = "$about does not say where.";
-            $Exemption->because !== '' || $this->mistakes[] = "$about does not say why.";
+        foreach ($exemptions as $Exempt) {
+            $about = 'The exemption of '.($Exempt->from === [] ? 'nothing' : implode(', ', $Exempt->from));
+            $Exempt->from !== [] || $this->mistakes[] = 'An Exempt is from nothing.';
+            $Exempt->subjects !== [] && ! in_array('', $Exempt->subjects, true) || $this->mistakes[] = "$about does not say who.";
+            $Exempt->because !== '' || $this->mistakes[] = "$about does not say why.";
 
-            foreach ($Exemption->of as $of) {
+            foreach ($Exempt->from as $of) {
                 if (is_subclass_of($of, Expectation::class)) {
-                    isset($slots[$of::slot()]) || $this->mistakes[] = "exemptions names $of, which no shape asks. ".(isset($bySlot[$of::slot()]) ? 'What a Rule asks is exempt by its name: '.implode(', ', $bySlot[$of::slot()]).'.' : 'No Rule asks it either.');
+                    isset($slots[$of::slot()]) || $this->mistakes[] = "An Exempt is from $of, which no ClassesIn asks. ".(isset($bySlot[$of::slot()]) ? 'What an EveryClass asks is exempt by its name: '.implode(', ', $bySlot[$of::slot()]).'.' : 'No EveryClass asks it either.');
                 } elseif (isset($ofShapes[$of])) {
-                    $this->mistakes[] = "exemptions names $of, which a shape asks. Name $ofShapes[$of], as another folder may come to ask it.";
+                    $this->mistakes[] = "An Exempt is from $of, which a ClassesIn asks. Name $ofShapes[$of], as another folder may come to ask it.";
                 } elseif (! isset($rules[$of]) && $this->owners($of) === []) {
-                    $this->mistakes[] = "exemptions names $of, which is not a Rule, and is a rule of none of the tools: ".$this->toolNames().'.';
+                    $this->mistakes[] = "An Exempt is from $of, which is not an EveryClass, and is a rule of none of the tools: ".$this->toolNames().'.'
+                        // As in the order that Exemption had.
+                        .(array_any($Exempt->subjects, fn (string $subject): bool => is_subclass_of($subject, Expectation::class)) ? ' Who is exempt comes first, and then from what.' : '');
                 }
             }
         }
@@ -464,14 +470,14 @@ final class Validation
     /** @return list<string> the tools that have a rule of this name */
     private function owners(string $rule): array
     {
-        $owners = array_filter($this->Ratify->read(OwnsRules::class), fn (OwnsRules $OwnsRules): bool => $OwnsRules->owns($rule, $this->Ratify));
+        $owners = array_filter($this->Ratify->all(OwnsRules::class), fn (OwnsRules $OwnsRules): bool => $OwnsRules->owns($rule, $this->Ratify));
 
         return array_values(array_map(fn (OwnsRules $OwnsRules): string => $OwnsRules->key(), $owners));
     }
 
     private function toolNames(): string
     {
-        return implode(', ', array_map(fn (Tool $Tool): string => $Tool->key(), $this->Ratify->read(Tool::class)));
+        return implode(', ', array_map(fn (Tool $Tool): string => $Tool->key(), $this->Ratify->all(Tool::class)));
     }
 
     private function isFolder(string $folder, string $about): bool
@@ -481,7 +487,7 @@ final class Validation
         $names = Pattern::mentions($folder);
         preg_match('/[*$]/', $folder) !== 1 || $this->mistakes[] = "$about is for $folder, which has a * or \$. Write <Name> for one segment.";
         array_sum(array_map(fn (string $name): int => substr_count($folder, "<$name>"), $names)) === count($names) || $this->mistakes[] = "$about is for $folder, which has a <Name> twice.";
-        $this->Ratify->Source->rootOf($folder) !== null || $this->mistakes[] = "$folder is in none of the namespaces of source: ".implode(', ', $roots).'.';
+        $this->Ratify->Source->rootOf($folder) !== null || $this->mistakes[] = "$folder is in none of `namespaces`: ".implode(', ', $roots).'.';
 
         return count($this->mistakes) === $before;
     }

@@ -18,7 +18,7 @@ final readonly class HasDocblock implements Expectation
         return 'checker.docblock';
     }
 
-    public static function kinds(): array
+    public static function appliesTo(): array
     {
         return Kind::cases();
     }

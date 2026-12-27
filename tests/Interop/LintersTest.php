@@ -3,7 +3,7 @@
 use Tests\Interop\Cases;
 use Tests\Interop\Code;
 use Tests\Interop\Project;
-use Zerotoprod\Ratify\Expectations\IsFinal;
+use Zerotoprod\Ratify\Expectations\BeFinal;
 
 /** @return array<string, list<string>> the rules that PHP_CodeSniffer reports, by file */
 function sniffed(Project $Project): array
@@ -51,35 +51,35 @@ it('reports in PHP_CodeSniffer all that one file shows to be broken, and nothing
 });
 
 it('reports what one file cannot decide, and still checks the rest', function () {
-    $rules = ', [new \Zerotoprod\Ratify\Rule("contracts.suffix", new \Zerotoprod\Ratify\Selectors\Implementing("Interop\\Support\\Contract"), new \Zerotoprod\Ratify\Expectations\HasSuffix("Contract"), "So.")]';
-    $Project = new Project("new ExternalTool('phpcs', \\Tests\\Interop\\Code::lints, ['src'])", '[\\'.IsFinal::class.'::class]', more: $rules);
+    $rules = ', [new \Zerotoprod\Ratify\EveryClass(new \Zerotoprod\Ratify\Selectors\Implementing("Interop\\Support\\Contract"), must: new \Zerotoprod\Ratify\Expectations\HaveSuffix("Contract"), because: "So.", name: "contracts.suffix")]';
+    $Project = new Project("new ExternalTool('phpcs', \\Tests\\Interop\\Code::lints, ['src'])", '[\\'.BeFinal::class.'::class]', more: $rules);
     $found = sniffed($Project);
 
     // It is written there.
-    expect($found['src/MustImplement/Bound.php'])->toBe(['contracts.suffix: So.'])
+    expect($found['src/Implement/Bound.php'])->toBe(['Interop\Implement\Bound must have suffix Contract, because: So. [contracts.suffix]'])
         // It is written above, in another file.
-        ->and($found['src/MustImplement/BoundAbove.php'][0])->toStartWith('contracts.suffix: ')->not->toBe('contracts.suffix: So.')
+        ->and($found['src/Implement/BoundAbove.php'][0])->toStartWith('contracts.suffix: ')->not->toContain('must have')
         // One that is undecided takes nothing from what is not.
-        ->and($found['src/IsFinal/Open.php'])->toBe(['Interop\IsFinal.isFinal: IsFinal.'])
-        ->and($found)->not->toHaveKey('src/IsFinal/Sealed.php');
+        ->and($found['src/BeFinal/Open.php'])->toBe(['Interop\BeFinal\Open must be final, because: BeFinal. [Interop\BeFinal.beFinal]'])
+        ->and($found)->not->toHaveKey('src/BeFinal/Sealed.php');
 });
 
 it('reports a file without a class, which a rule may ask something of', function () {
-    $rule = ', [new \Zerotoprod\Ratify\Rule("no-loose-code", new \Zerotoprod\Ratify\Selectors\Not(new \Zerotoprod\Ratify\Selectors\In("Interop")), new \Zerotoprod\Ratify\Expectations\IsKind(\Zerotoprod\Ratify\Kind::Class_), "So.")]';
+    $rule = ', [new \Zerotoprod\Ratify\EveryClass(new \Zerotoprod\Ratify\Selectors\Not(new \Zerotoprod\Ratify\Selectors\In("Interop")), must: new \Zerotoprod\Ratify\Expectations\BeOfKind(\Zerotoprod\Ratify\Kind::Class_), because: "So.", name: "no-loose-code")]';
     $Project = new Project("new ExternalTool('phpcs', \\Tests\\Interop\\Code::lints, ['src'])", '[]', more: $rule);
 
-    expect(array_keys(sniffed($Project)))->toBe(['src/Files/counts.php', 'src/Files/makes.php', 'src/Support/help.php', 'src/Support/limits.php', 'src/UsedOnlyBy/Other/intrudes.php']);
+    expect(array_keys(sniffed($Project)))->toBe(['src/BeUsedOnlyBy/Other/intrudes.php', 'src/Files/counts.php', 'src/Files/makes.php', 'src/Support/help.php', 'src/Support/limits.php']);
 });
 
 it('has PHP-CS-Fixer make final what is asked to be, and look again when the definition is another', function () {
-    $tools = "new Fixes('cs', [\\".IsFinal::class."::class]), new ExternalTool('checker', \\Tests\\Interop\\Code::checks, ['src'])";
-    $final = '[\\'.IsFinal::class.'::class]';
+    $tools = "new Fixes('cs', [\\".BeFinal::class."::class]), new ExternalTool('checker', \\Tests\\Interop\\Code::checks, ['src'])";
+    $final = '[\\'.BeFinal::class.'::class]';
     $Project = new Project($tools, $final, more: ', fix: false');
 
     expect(csFixed($Project))->toBeEmpty();
 
     $Project->write('ratify.php', Project::definition($tools, $final));
 
-    expect(csFixed($Project))->toBe(['src/IsFinal/Open.php'])
-        ->and($Project->read('src/IsFinal/Open.php'))->toContain("\nfinal class Open {}");
+    expect(csFixed($Project))->toBe(['src/BeFinal/Open.php'])
+        ->and($Project->read('src/BeFinal/Open.php'))->toContain("\nfinal class Open {}");
 });

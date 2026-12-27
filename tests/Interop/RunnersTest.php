@@ -7,7 +7,7 @@ use Tests\Interop\Cases;
 use Tests\Interop\Code;
 use Tests\Interop\Pest\Expects;
 use Tests\Interop\Project;
-use Zerotoprod\Ratify\Expectations\UsedOnlyBy;
+use Zerotoprod\Ratify\Expectations\BeUsedOnlyBy;
 use Zerotoprod\Ratify\ExternalTool;
 use Zerotoprod\Ratify\Ratify;
 
@@ -18,8 +18,8 @@ function forgetClasses(): void
 }
 
 it('fails in PHPUnit a test for each row that is broken, and no other', function () {
-    $all = '[...\Tests\Interop\Code::checks, \\'.UsedOnlyBy::class.'::class]';
-    $Project = new Project("new ExternalTool('phpunit', $all, ['src'])", $all, Cases::lost, ', [Cases::undecided(new \Zerotoprod\Ratify\Expectations\IsFinal)]');
+    $all = '[...\Tests\Interop\Code::checks, \\'.BeUsedOnlyBy::class.'::class]';
+    $Project = new Project("new ExternalTool('phpunit', $all, ['src'])", $all, Cases::lost, ', [Cases::undecided(new \Zerotoprod\Ratify\Expectations\BeFinal)]');
     [$code, $out, $err] = $Project->run('phpunit', [
         '--no-configuration', '--bootstrap='.Project::repository().'/vendor/autoload.php', '--log-junit=junit.xml', '--do-not-cache-result', Project::repository().'/tests/Interop/PhpUnit/AskedRows.php',
     ], ['RATIFY_DEFINITION' => "$Project->root/ratify.php"]);
@@ -37,16 +37,16 @@ it('fails in PHPUnit a test for each row that is broken, and no other', function
 
     expect($code)->toBe(1)
         ->and($xml->xpath('//testcase[error]'))->toBe([])
-        ->and($Project->paths($failed))->toBe(Cases::withLost(Cases::broken([...Code::checks, UsedOnlyBy::class])))
+        ->and($Project->paths($failed))->toBe(Cases::withLost(Cases::broken([...Code::checks, BeUsedOnlyBy::class])))
         // Every row was run, and the one that all is decided.
-        ->and($xml->xpath('//testcase'))->toHaveCount(count($Ratify->checks($Ratify->tool(ExternalTool::class))->bounds) + 1);
+        ->and($xml->xpath('//testcase'))->toHaveCount(count($Ratify->allChecksFor($Ratify->tool(ExternalTool::class))->requirements) + 1);
 });
 
 it('says each row in the words of Pest, which fail for what is broken and for nothing else', function () {
     $Project = new Project("new ExternalTool('pest', \\Tests\\Interop\\Pest\\Expects::checks, ['src'])", Expects::class.'::checks', [
         // A class beside a folder of its name, which Pest takes for one.
-        'src/IsFinal/Sealed.php' => Cases::php('Interop\IsFinal', 'final class Sealed {}'),
-        'src/IsFinal/Sealed/Below.php' => Cases::php('Interop\IsFinal\Sealed', 'class Below {}'),
+        'src/BeFinal/Sealed.php' => Cases::php('Interop\BeFinal', 'final class Sealed {}'),
+        'src/BeFinal/Sealed/Below.php' => Cases::php('Interop\BeFinal\Sealed', 'class Below {}'),
     ]);
     // Pest takes the classes from what Composer loads. A tool that ran before may have a loader of its own.
     $Loader = ClassLoader::getRegisteredLoaders()[Project::repository().'/vendor'];
@@ -55,17 +55,17 @@ it('says each row in the words of Pest, which fail for what is broken and for no
     $Ratify = Ratify::load("$Project->root/ratify.php");
     $failed = [];
 
-    foreach ($Ratify->checks($Ratify->tool(ExternalTool::class))->bounds as $Bound) {
+    foreach ($Ratify->allChecksFor($Ratify->tool(ExternalTool::class))->requirements as $Requirement) {
         try {
-            Expects::that($Ratify, $Bound);
+            Expects::that($Ratify, $Requirement);
         } catch (AssertionFailedError) {
-            $failed[] = $Bound->Subject->path;
+            $failed[] = $Requirement->Subject->path;
         }
     }
 
     $Loader->setPsr4('Interop\\', []);
     forgetClasses();
-    $expected = [...Cases::broken(Expects::checks), 'src/IsFinal/Sealed/Below.php'];
+    $expected = [...Cases::broken(Expects::checks), 'src/BeFinal/Sealed/Below.php'];
     sort($expected);
 
     expect($Project->paths($failed))->toBe($expected);
@@ -76,5 +76,5 @@ it('does not take a class that Pest has not found for one that passes', function
     $Ratify = Ratify::load("$Project->root/ratify.php");
 
     // Composer does not know of the project here.
-    expect(fn () => Expects::that($Ratify, $Ratify->checks($Ratify->tool(ExternalTool::class))->bounds[0]))->toThrow(LogicException::class, 'is not found by Pest');
+    expect(fn () => Expects::that($Ratify, $Ratify->allChecksFor($Ratify->tool(ExternalTool::class))->requirements[0]))->toThrow(LogicException::class, 'is not found by Pest');
 });

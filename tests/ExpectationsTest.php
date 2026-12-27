@@ -13,7 +13,7 @@ it('fills in its names, and prints what it is', function (Expectation $Expectati
         ->and($bound->mentions())->toBeEmpty()
         ->and($Expectation->mentions())->toBe(str_contains($printed, 'Mail') ? ['A'] : [])
         ->and($class::slot())->toBe($slot)
-        ->and($class::kinds())->toBe($kinds)
+        ->and($class::appliesTo())->toBe($kinds)
         ->and(json_decode($printed, true))->toHaveKey($class::name());
 })->with(function () {
     $class = [Kind::Class_];
@@ -22,58 +22,91 @@ it('fills in its names, and prints what it is', function (Expectation $Expectati
     $all = Kind::cases();
 
     return [
-        [new Expectations\IsFinal, '{"isFinal":true}', 'isFinal', $class],
-        [new Expectations\IsReadonly, '{"isReadonly":true}', 'isReadonly', $class],
-        [new Expectations\IsInvokable, '{"isInvokable":true}', 'isInvokable', $all],
-        [new Expectations\HasNoConstructor, '{"hasNoConstructor":true}', 'hasNoConstructor', [Kind::Class_, Kind::Interface_, Kind::Trait_]],
-        [new Expectations\MustExtend(null), '{"mustExtend":null}', 'mustExtend', $class],
-        [new Expectations\MustExtend('<A>Base'), '{"mustExtend":"MailBase"}', 'mustExtend', $class],
-        [new Expectations\MayNotExtend('<A>'), '{"mayNotExtend":["Mail"]}', 'mayNotExtend', $class],
-        [new Expectations\MustImplement('<A>'), '{"mustImplement":["Mail"]}', 'mustImplement', $implementing],
-        [new Expectations\MayNotImplement('<A>'), '{"mayNotImplement":["Mail"]}', 'mayNotImplement', $implementing],
-        [new Expectations\UsesTraits('<A>'), '{"usesTraits":["Mail"]}', 'usesTraits', $using],
-        [new Expectations\HasAttributes(['<A>']), '{"hasAttributes":["Mail"]}', 'hasAttributes', $all],
-        [new Expectations\LacksAttributes(['<A>']), '{"lacksAttributes":["Mail"]}', 'lacksAttributes', $all],
-        [new Expectations\HasSuffix('<A>'), '{"hasSuffix":"Mail"}', 'hasSuffix', $all],
-        [new Expectations\LacksSuffix('<A>'), '{"lacksSuffix":["Mail"]}', 'lacksSuffix', $all],
-        [new Expectations\HasMethods(['<A>']), '{"hasMethods":["Mail"]}', 'hasMethods', $all],
-        [new Expectations\NoPublicMethodsBesides(['<A>']), '{"noPublicMethodsBesides":["Mail"]}', 'noPublicMethodsBesides', $all],
-        [new Expectations\Returns('<A>', of: 'send<A>'), '{"returns":{"value":"Mail","of":["sendMail"]}}', 'returns', $all],
-        [new Expectations\ParametersInjected(['<A>' => '<A>']), '{"parametersInjected":{"Mail":"Mail"}}', 'parametersInjected', $using],
-        [new Expectations\ParametersOrdered(['<A>']), '{"parametersOrdered":["Mail"]}', 'parametersOrdered', $using],
-        [new Expectations\MayUse(['<A>']), '{"mayUse":["Mail"]}', 'mayUse', null],
-        [new Expectations\MayNotUse(['<A>']), '{"mayNotUse":["Mail"]}', 'mayNotUse', null],
-        [new Expectations\UsedOnlyBy(['<A>']), '{"usedOnlyBy":["Mail"]}', 'usedOnlyBy', null],
-        [new Expectations\IsKind(Kind::Enum), '{"isKind":"enum"}', 'isKind', null],
-        [new Expectations\IsKind(Kind::Enum, 'string'), '{"isKind":{"value":"enum","backing":"string"}}', 'isKind', null],
-        [new Expectations\MayNotBeKind(Kind::Trait_), '{"mayNotBeKind":["trait"]}', 'mayNotBeKind', null],
+        [new Expectations\BeFinal, '{"beFinal":true}', 'beFinal', $class],
+        [new Expectations\BeReadonly, '{"beReadonly":true}', 'beReadonly', $class],
+        [new Expectations\BeInvokable, '{"beInvokable":true}', 'beInvokable', $all],
+        [new Expectations\HaveNoConstructor, '{"haveNoConstructor":true}', 'haveNoConstructor', [Kind::Class_, Kind::Interface_, Kind::Trait_]],
+        [new Expectations\ExtendNothing, '{"extendNothing":true}', 'extend', $class],
+        [new Expectations\Extend('<A>Base'), '{"extend":"MailBase"}', 'extend', $class],
+        [new Expectations\NotExtend('<A>'), '{"notExtend":["Mail"]}', 'notExtend', $class],
+        [new Expectations\Implement('<A>'), '{"implement":["Mail"]}', 'implement', $implementing],
+        [new Expectations\NotImplement('<A>'), '{"notImplement":["Mail"]}', 'notImplement', $implementing],
+        [new Expectations\UseTraits('<A>'), '{"useTraits":["Mail"]}', 'useTraits', $using],
+        [new Expectations\HaveAttributes(['<A>']), '{"haveAttributes":["Mail"]}', 'haveAttributes', $all],
+        [new Expectations\NotHaveAttributes(['<A>']), '{"notHaveAttributes":["Mail"]}', 'notHaveAttributes', $all],
+        [new Expectations\HaveSuffix('<A>'), '{"haveSuffix":"Mail"}', 'haveSuffix', $all],
+        [new Expectations\NotHaveSuffix('<A>'), '{"notHaveSuffix":["Mail"]}', 'notHaveSuffix', $all],
+        [new Expectations\HaveMethods(['<A>']), '{"haveMethods":["Mail"]}', 'haveMethods', $all],
+        [new Expectations\HaveNoPublicMethodsBesides(['<A>']), '{"haveNoPublicMethodsBesides":["Mail"]}', 'haveNoPublicMethodsBesides', $all],
+        [new Expectations\HaveReturnType('<A>', on: 'send<A>'), '{"haveReturnType":{"value":"Mail","on":["sendMail"]}}', 'haveReturnType', $all],
+        [new Expectations\HaveParameterAttributes(['<A>' => '<A>']), '{"haveParameterAttributes":{"Mail":"Mail"}}', 'haveParameterAttributes', $using],
+        [new Expectations\OrderParametersBy(['<A>']), '{"orderParametersBy":["Mail"]}', 'orderParametersBy', $using],
+        [new Expectations\UseOnly(['<A>']), '{"useOnly":["Mail"]}', 'useOnly', null],
+        [new Expectations\NotUse(['<A>']), '{"notUse":["Mail"]}', 'notUse', null],
+        [new Expectations\BeUsedOnlyBy(['<A>']), '{"beUsedOnlyBy":["Mail"]}', 'beUsedOnlyBy', null],
+        [new Expectations\BeOfKind(Kind::Enum), '{"beOfKind":"enum"}', 'beOfKind', null],
+        [new Expectations\BeOfKind(Kind::Enum, 'string'), '{"beOfKind":{"value":"enum","backedBy":"string"}}', 'beOfKind', null],
+        [new Expectations\NotBeOfKind(Kind::Trait_), '{"notBeOfKind":["trait"]}', 'notBeOfKind', null],
     ];
 });
 
+it('says what it asks, as it follows must', function (Expectation $Expectation, string $words) {
+    expect($Expectation->describe())->toBe($words);
+})->with([
+    [new Expectations\BeFinal, 'be final'],
+    [new Expectations\BeReadonly, 'be readonly'],
+    [new Expectations\BeInvokable, 'be invokable'],
+    [new Expectations\BeOfKind(Kind::Enum), 'be of kind enum'],
+    [new Expectations\BeOfKind(Kind::Enum, 'string'), 'be of kind enum, backed by string'],
+    [new Expectations\NotBeOfKind(Kind::Trait_, Kind::Enum), 'not be of kind trait or enum'],
+    [new Expectations\HaveSuffix('Rule'), 'have suffix Rule'],
+    [new Expectations\NotHaveSuffix('A', 'B', 'C'), 'not have suffix A, B or C'],
+    [new Expectations\HaveAttributes('A', 'B'), 'have attributes A and B'],
+    [new Expectations\NotHaveAttributes('A'), 'not have attributes A'],
+    [new Expectations\HaveMethods('run'), 'have methods run'],
+    [new Expectations\HaveNoConstructor, 'have no constructor'],
+    [new Expectations\HaveNoPublicMethodsBesides('run', 'stop'), 'have no public methods besides run and stop'],
+    [new Expectations\HaveNoPublicMethodsBesides, 'have no public methods'],
+    [new Expectations\HaveReturnType('?int', on: ['run', 'stop']), 'have return type ?int on run and stop'],
+    [new Expectations\Extend('Acme\Base'), 'extend Acme\Base'],
+    [new Expectations\ExtendNothing, 'extend nothing'],
+    [new Expectations\NotExtend('A', 'B'), 'not extend A or B'],
+    [new Expectations\Implement('A', 'B'), 'implement A and B'],
+    [new Expectations\NotImplement('A'), 'not implement A'],
+    [new Expectations\UseTraits('A'), 'use traits A'],
+    [new Expectations\HaveParameterAttributes(['Acme\Config' => 'Config', 'Acme\User' => 'Current']), 'have attribute Config on parameters from Acme\Config and attribute Current on parameters from Acme\User'],
+    [new Expectations\OrderParametersBy('A', 'B'), 'order parameters by A, then B'],
+    [new Expectations\UseOnly('A', 'B'), 'use only A and B'],
+    [new Expectations\UseOnly, 'use nothing but itself'],
+    [new Expectations\NotUse('Acme\Database'), 'not use Acme\Database'],
+    [new Expectations\BeUsedOnlyBy('A'), 'be used only by A'],
+    [new Expectations\BeUsedOnlyBy, 'be used by nothing else'],
+]);
+
 it('takes a case, and one where a list is, as their values', function () {
-    expect(new Expectations\MayUse(Layer::rules))->toEqual(new Expectations\MayUse(['Acme\Rules']))
-        ->and(new Expectations\MayUse([Layer::calls, '\Psr\Http'])->bind(['System' => 'Google'])->values)->toBe(['Acme\Integrations\Google\Read', 'Psr\Http']);
+    expect(new Expectations\UseOnly(Layer::rules))->toEqual(new Expectations\UseOnly(['Acme\Rules']))
+        ->and(new Expectations\UseOnly([Layer::calls, '\Psr\Http'])->bind(['System' => 'Google'])->values)->toBe(['Acme\Integrations\Google\Read', 'Psr\Http']);
 });
 
 it('says what it cannot be met with', function (Expectation $one, Expectation $other, bool $contradicts) {
     expect($one->contradicts($other) || $other->contradicts($one))->toBe($contradicts);
 })->with([
-    'two suffixes' => [new Expectations\HasSuffix('Rule'), new Expectations\HasSuffix('Handler'), true],
-    'one suffix in another' => [new Expectations\HasSuffix('Rule'), new Expectations\HasSuffix('StrictRule'), false],
-    'a suffix that may not be' => [new Expectations\LacksSuffix('Rule'), new Expectations\HasSuffix('StrictRule'), true],
-    'a suffix that may be' => [new Expectations\LacksSuffix('StrictRule'), new Expectations\HasSuffix('Rule'), false],
-    'a parent and none' => [new Expectations\MustExtend(null), new Expectations\MustExtend('A'), true],
-    'a parent that may not be' => [new Expectations\MayNotExtend('a'), new Expectations\MustExtend('A'), true],
+    'two suffixes' => [new Expectations\HaveSuffix('Rule'), new Expectations\HaveSuffix('Handler'), true],
+    'one suffix in another' => [new Expectations\HaveSuffix('Rule'), new Expectations\HaveSuffix('StrictRule'), false],
+    'a suffix that may not be' => [new Expectations\NotHaveSuffix('Rule'), new Expectations\HaveSuffix('StrictRule'), true],
+    'a suffix that may be' => [new Expectations\NotHaveSuffix('StrictRule'), new Expectations\HaveSuffix('Rule'), false],
+    'a parent and none' => [new Expectations\ExtendNothing, new Expectations\Extend('A'), true],
+    'a parent that may not be' => [new Expectations\NotExtend('a'), new Expectations\Extend('A'), true],
     // One may extend the other.
-    'two parents' => [new Expectations\MustExtend('A'), new Expectations\MustExtend('B'), false],
-    'an interface that may not be' => [new Expectations\MayNotImplement('A'), new Expectations\MustImplement('A'), true],
-    'two interfaces' => [new Expectations\MustImplement('B'), new Expectations\MustImplement('A'), false],
-    'two kinds' => [new Expectations\IsKind(Kind::Enum), new Expectations\IsKind(Kind::Class_), true],
-    'two backings' => [new Expectations\IsKind(Kind::Enum, 'int'), new Expectations\IsKind(Kind::Enum, 'string'), true],
-    'any backing' => [new Expectations\IsKind(Kind::Enum), new Expectations\IsKind(Kind::Enum, 'string'), false],
-    'a kind that may not be' => [new Expectations\MayNotBeKind(Kind::Enum), new Expectations\IsKind(Kind::Enum), true],
-    'two types of one method' => [new Expectations\Returns('int', of: ['run', 'stop']), new Expectations\Returns('string', of: 'Run'), true],
-    'two types of two methods' => [new Expectations\Returns('int', of: 'run'), new Expectations\Returns('string', of: 'stop'), false],
-    'one type of one method' => [new Expectations\Returns('int', of: 'run'), new Expectations\Returns('int', of: 'run'), false],
-    'what has nothing to do with it' => [new Expectations\IsFinal, new Expectations\IsReadonly, false],
+    'two parents' => [new Expectations\Extend('A'), new Expectations\Extend('B'), false],
+    'an interface that may not be' => [new Expectations\NotImplement('A'), new Expectations\Implement('A'), true],
+    'two interfaces' => [new Expectations\Implement('B'), new Expectations\Implement('A'), false],
+    'two kinds' => [new Expectations\BeOfKind(Kind::Enum), new Expectations\BeOfKind(Kind::Class_), true],
+    'two backings' => [new Expectations\BeOfKind(Kind::Enum, 'int'), new Expectations\BeOfKind(Kind::Enum, 'string'), true],
+    'any backing' => [new Expectations\BeOfKind(Kind::Enum), new Expectations\BeOfKind(Kind::Enum, 'string'), false],
+    'a kind that may not be' => [new Expectations\NotBeOfKind(Kind::Enum), new Expectations\BeOfKind(Kind::Enum), true],
+    'two types of one method' => [new Expectations\HaveReturnType('int', on: ['run', 'stop']), new Expectations\HaveReturnType('string', on: 'Run'), true],
+    'two types of two methods' => [new Expectations\HaveReturnType('int', on: 'run'), new Expectations\HaveReturnType('string', on: 'stop'), false],
+    'one type of one method' => [new Expectations\HaveReturnType('int', on: 'run'), new Expectations\HaveReturnType('int', on: 'run'), false],
+    'what has nothing to do with it' => [new Expectations\BeFinal, new Expectations\BeReadonly, false],
 ]);

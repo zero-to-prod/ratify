@@ -2,10 +2,10 @@
 
 namespace Tests\Interop\Mago;
 
-use Zerotoprod\Ratify\Expectations\HasAttributes;
-use Zerotoprod\Ratify\Expectations\HasSuffix;
-use Zerotoprod\Ratify\Expectations\IsFinal;
-use Zerotoprod\Ratify\Expectations\IsReadonly;
+use Zerotoprod\Ratify\Expectations\BeFinal;
+use Zerotoprod\Ratify\Expectations\BeReadonly;
+use Zerotoprod\Ratify\Expectations\HaveAttributes;
+use Zerotoprod\Ratify\Expectations\HaveSuffix;
 
 /**
  * Turns the JSON of `ratify --show` into a mago.toml, as a tool that is not in PHP would. It uses nothing of Ratify but the names of what it checks.
@@ -15,9 +15,9 @@ use Zerotoprod\Ratify\Expectations\IsReadonly;
  */
 final class Guard
 {
-    public const array checks = [HasAttributes::class, HasSuffix::class, IsFinal::class, IsReadonly::class];
+    public const array checks = [HaveAttributes::class, HaveSuffix::class, BeFinal::class, BeReadonly::class];
 
-    /** @param  array{asked: array<string, array<string, list<array{rule: string, expect: array<string, mixed>, message: string, tools: list<string>}>>>, undecided: array<string, array<string, list<array{rule: string, message: string, tools: list<string>}>>>}  $json */
+    /** @param  array{checks: array<string, array<string, list<array{rule: string, must: array<string, mixed>, message: string, tools: list<string>}>>>, undecided: array<string, array<string, list<array{rule: string, message: string, tools: list<string>}>>>}  $json */
     public static function toml(array $json, string $tool): string
     {
         foreach ($json['undecided'] as $path => $classes) {
@@ -29,11 +29,11 @@ final class Guard
 
         $toml = "php-version = \"8.4.0\"\n\n[source]\npaths = [\"src\"]\n";
 
-        foreach ($json['asked'] as $classes) {
+        foreach ($json['checks'] as $classes) {
             foreach ($classes as $class => $rows) {
                 foreach ($rows as $row) {
                     if (in_array($tool, $row['tools'], true)) {
-                        $toml .= self::rule($class, array_key_first($row['expect']), array_values($row['expect'])[0], $row['message']);
+                        $toml .= self::rule($class, array_key_first($row['must']), array_values($row['must'])[0], $row['message']);
                     }
                 }
             }
@@ -45,10 +45,10 @@ final class Guard
     private static function rule(string $class, ?string $name, mixed $value, string $reason): string
     {
         $rule = match ($name) {
-            'isFinal' => ['must-be-final' => true],
-            'isReadonly' => ['must-be-readonly' => true],
-            'hasSuffix' => ['must-be-named' => '*'.(is_string($value) ? $value : '')],
-            'hasAttributes' => ['must-use-attribute' => $value],
+            'beFinal' => ['must-be-final' => true],
+            'beReadonly' => ['must-be-readonly' => true],
+            'haveSuffix' => ['must-be-named' => '*'.(is_string($value) ? $value : '')],
+            'haveAttributes' => ['must-use-attribute' => $value],
             // Not a pass.
             default => throw new \LogicException("$name is not checked."),
         };

@@ -4,7 +4,7 @@ namespace Zerotoprod\Ratify;
 
 use Closure;
 use LogicException;
-use Zerotoprod\Ratify\Expectations\UsedOnlyBy;
+use Zerotoprod\Ratify\Expectations\BeUsedOnlyBy;
 use Zerotoprod\Ratify\Selectors\HoldsSelectors;
 use Zerotoprod\Ratify\Selectors\Not;
 use Zerotoprod\Ratify\Selectors\OfKind;
@@ -18,7 +18,7 @@ use Zerotoprod\Ratify\Selectors\Pattern;
 final class Rows
 {
     /** What to say to a tool that asks for more than there is yet. */
-    public const string early = 'What a tool supports is asked before it is settled what is asked of it. In supports(), fixes() and owns(), use read() and nothing else.';
+    public const string early = 'What a tool can check is asked before it is settled what is asked of it. In canCheck(), canFix() and owns(), use all() and nothing else.';
 
     /** @var list<Row>|null */
     private ?array $all = null;
@@ -28,10 +28,10 @@ final class Rows
 
     private readonly Asking $Asking;
 
-    /** Whether a tool is being asked what it supports, which may not depend on what is asked of it. */
+    /** Whether a tool is being asked what it can check or fix, which may not depend on what is asked of it. */
     private bool $isAsking = false;
 
-    /** @var list<Rule> by name */
+    /** @var list<EveryClass> by name */
     private readonly array $rules;
 
     /** @var list<array{slot: ?string, rule: ?string, Place: Place, of: string, optional: bool}> each exemption of what Ratify asks, one thing in one place */
@@ -39,28 +39,28 @@ final class Rows
 
     /**
      * @param  list<Held>  $held
-     * @param  list<Covers>  $covers
-     * @param  list<Exemption>  $exemptions
-     * @param  list<Place>  $planted
+     * @param  list<CodeLivesIn>  $covers
+     * @param  list<Exempt>  $exemptions
+     * @param  list<Place>  $skipping
      */
     public function __construct(
         private readonly Ratify $Ratify,
         public readonly array $held,
         private readonly array $covers,
         private readonly array $exemptions,
-        private readonly array $planted,
+        private readonly array $skipping,
     ) {
-        $rules = $Ratify->read(Rule::class);
-        usort($rules, fn (Rule $one, Rule $other): int => strcmp($one->name, $other->name));
-        $names = array_flip(array_map(fn (Rule $Rule): string => $Rule->name, $rules));
+        $rules = $Ratify->all(EveryClass::class);
+        usort($rules, fn (EveryClass $one, EveryClass $other): int => strcmp($one->name, $other->name));
+        $names = array_flip(array_map(fn (EveryClass $EveryClass): string => $EveryClass->name, $rules));
         $exempt = [];
 
-        foreach ($exemptions as $Exemption) {
-            foreach ($Exemption->of as $of) {
+        foreach ($exemptions as $Exempt) {
+            foreach ($Exempt->from as $of) {
                 $slot = is_subclass_of($of, Expectation::class) ? $of::slot() : null;
 
-                foreach ($slot !== null || isset($names[$of]) ? $Exemption->in : [] as $in) {
-                    $exempt[] = ['slot' => $slot, 'rule' => $slot === null ? $of : null, 'Place' => new Place($in, $Ratify->Source), 'of' => $of, 'optional' => $Exemption->optional];
+                foreach ($slot !== null || isset($names[$of]) ? $Exempt->subjects : [] as $in) {
+                    $exempt[] = ['slot' => $slot, 'rule' => $slot === null ? $of : null, 'Place' => new Place($in, $Ratify->Source), 'of' => $of, 'optional' => $Exempt->mayChangeNothing];
                 }
             }
         }
@@ -82,13 +82,13 @@ final class Rows
         return $this->isAskable($Subject->path) ? $this->Asking->of($Subject) : [];
     }
 
-    /** Whether anything can be asked of a file: it is in a folder of `source`, and not planted. */
+    /** Whether anything can be asked of a file: it is in a folder of `namespaces`, and not skipped. */
     public function isAskable(string $path): bool
     {
-        return $this->Ratify->Source->classOf($path) !== null && ! $this->isPlanted($path);
+        return $this->Ratify->Source->classOf($path) !== null && ! $this->isSkipped($path);
     }
 
-    /** @return array<string, list<array{class: string|null, line: int|null, asked: list<array{expect: string, rule: string, tools: list<string>}>, undecided: list<array{rule: string, message: string, tools: list<string>}>}>> what is asked of what each file declares, for a person to read */
+    /** @return array<string, list<array{class: string|null, line: int|null, checks: list<array{must: string, rule: string, tools: list<string>}>, undecided: list<array{rule: string, message: string, tools: list<string>}>}>> what is asked of what each file declares, for a person to read */
     public function byFile(): array
     {
         $rows = [];
@@ -100,91 +100,91 @@ final class Rows
         $files = [];
 
         foreach ($this->Ratify->Subjects->all() as $Subject) {
-            $asked = [];
+            $checks = [];
             $undecided = [];
 
             foreach ($rows[spl_object_id($Subject)] ?? [] as $Row) {
                 if ($Row->undecided === null) {
-                    $asked[] = ['expect' => $Row->expect[0]::name(), 'rule' => $Row->rule, 'tools' => $this->toolsOf($Row)];
+                    $checks[] = ['must' => $Row->expect[0]::name(), 'rule' => $Row->rule, 'tools' => $this->toolsOf($Row)];
                 } else {
                     $undecided[] = ['rule' => $Row->rule, 'message' => $Row->undecided, 'tools' => $this->toolsOf($Row)];
                 }
             }
 
-            $files[$Subject->path][] = ['class' => $Subject->class, 'line' => $Subject->line, 'asked' => $asked, 'undecided' => $undecided];
+            $files[$Subject->path][] = ['class' => $Subject->class, 'line' => $Subject->line, 'checks' => $checks, 'undecided' => $undecided];
         }
 
         return $files;
     }
 
     /** @param  list<Row>  $rows */
-    public function askedBy(Adapter $Adapter, array $rows): Asked
+    public function askedBy(Checker $Checker, array $rows): Checks
     {
-        $bounds = [];
+        $requirements = [];
         $undecided = [];
 
         foreach ($rows as $Row) {
-            if ($Row->exempt !== [] || ! $this->isCheckedBy($Adapter, $Row)) {
+            if ($Row->exempt !== [] || ! $this->isCheckedBy($Checker, $Row)) {
                 continue;
             }
 
             if ($Row->undecided === null) {
-                $bounds[] = new Bound($Row->Subject, $Row->expect[0], $Row->rule, $Row->because, $Row->fix);
+                $requirements[] = new Requirement($Row->Subject, $Row->expect[0], $Row->rule, $Row->because, $Row->fix);
             } else {
                 $undecided[] = new Undecided($Row->Subject, $Row->rule, $Row->undecided);
             }
         }
 
-        return new Asked($bounds, $undecided);
+        return new Checks($requirements, $undecided);
     }
 
     /**
      * @param  list<Row>  $rows
-     * @return list<Bound>
+     * @return list<Requirement>
      */
     public function fixedBy(Fixer $Fixer, array $rows): array
     {
         $rows = array_values(array_filter($rows, fn (Row $Row): bool => $Row->exempt === [] && $this->isFixedBy($Fixer, $Row)));
 
-        return array_map(fn (Row $Row): Bound => new Bound($Row->Subject, $Row->expect[0], $Row->rule, $Row->because, $Row->fix), $rows);
+        return array_map(fn (Row $Row): Requirement => new Requirement($Row->Subject, $Row->expect[0], $Row->rule, $Row->because, $Row->fix), $rows);
     }
 
     /** @return list<string> the tools that may fix it, which says nothing of whether it is checked */
     public function fixersOf(Row $Row): array
     {
         return array_values(array_map(fn (Fixer $Fixer): string => $Fixer->key(), array_filter(
-            $this->Ratify->read(Fixer::class),
+            $this->Ratify->all(Fixer::class),
             fn (Fixer $Fixer): bool => $this->isFixedBy($Fixer, $Row),
         )));
     }
 
     private function isFixedBy(Fixer $Fixer, Row $Row): bool
     {
-        return $Row->fix && $Row->undecided === null && $Fixer->reaches($Row->Subject->path) && $this->supports(fn (): bool => $Fixer->fixes($Row->expect[0], $this->Ratify));
+        return $Row->fix && $Row->undecided === null && $Fixer->looksAt($Row->Subject->path) && $this->can(fn (): bool => $Fixer->canFix($Row->expect[0], $this->Ratify));
     }
 
-    /** @return list<string> the tools that both support and reach it */
+    /** @return list<string> the tools that both can check it and look there */
     public function toolsOf(Row $Row): array
     {
-        return array_values(array_map(fn (Adapter $Adapter): string => $Adapter->key(), array_filter(
-            $this->Ratify->read(Adapter::class),
-            fn (Adapter $Adapter): bool => $this->isCheckedBy($Adapter, $Row),
+        return array_values(array_map(fn (Checker $Checker): string => $Checker->key(), array_filter(
+            $this->Ratify->all(Checker::class),
+            fn (Checker $Checker): bool => $this->isCheckedBy($Checker, $Row),
         )));
     }
 
-    private function isCheckedBy(Adapter $Adapter, Row $Row): bool
+    private function isCheckedBy(Checker $Checker, Row $Row): bool
     {
-        return $Adapter->reaches($Row->Subject->path) && array_any($Row->expect, fn (Expectation $Expectation): bool => $this->supports(fn (): bool => $Adapter->supports($Expectation, $this->Ratify)));
+        return $Checker->looksAt($Row->Subject->path) && array_any($Row->expect, fn (Expectation $Expectation): bool => $this->can(fn (): bool => $Checker->canCheck($Expectation, $this->Ratify)));
     }
 
     /**
-     * What a tool says that it supports.
+     * What a tool says that it can check or fix.
      *
      * @param  Closure(): bool  $ask
      *
      * @throws LogicException when it asks in turn what is asked of it
      */
-    private function supports(Closure $ask): bool
+    private function can(Closure $ask): bool
     {
         $this->isAsking && throw new LogicException(self::early);
         $this->isAsking = true;
@@ -196,9 +196,9 @@ final class Rows
         }
     }
 
-    private function isPlanted(string $path): bool
+    private function isSkipped(string $path): bool
     {
-        return array_any($this->planted, fn (Place $Place): bool => $Place->hasPath($path));
+        return array_any($this->skipping, fn (Place $Place): bool => $Place->hasPath($path));
     }
 
     /** @return list<Problem> */
@@ -209,7 +209,7 @@ final class Rows
         }
 
         $classes = array_values(array_filter(array_map(
-            fn (string $path): ?string => $this->isPlanted($path) ? null : $this->Ratify->Source->classOf($path),
+            fn (string $path): ?string => $this->isSkipped($path) ? null : $this->Ratify->Source->classOf($path),
             $this->Ratify->Source->files(),
         ), fn (?string $class): bool => $class !== null));
 
@@ -241,28 +241,28 @@ final class Rows
         $problems = [];
 
         foreach ($Source->roots as $namespace => $path) {
-            is_dir("$Source->root/$path") || $problems[] = new Problem(ProblemKind::MissingFolder, $namespace, "source has $path for $namespace, and there is no such folder.");
+            is_dir("$Source->root/$path") || $problems[] = new Problem(ProblemKind::MissingFolder, $namespace, "`namespaces` has $path for $namespace, and there is no such folder.");
         }
 
         foreach ($this->held as $Held) {
-            $isOptional = array_any($this->covers, fn (Covers $Covers): bool => $Covers->optional && array_any($Covers->folders, fn (string $folder): bool => Folder::pattern($folder) === Folder::pattern($Held->folder)));
+            $isOptional = array_any($this->covers, fn (CodeLivesIn $CodeLivesIn): bool => $CodeLivesIn->mayBeMissing && array_any($CodeLivesIn->folders, fn (string $folder): bool => Folder::pattern($folder) === Folder::pattern($Held->folder)));
 
             if (! $Held->mayBeMissing && ! $isOptional && ! in_array(null, new Place($Held->folder, $Source)->found(), true)) {
-                $problems[] = new Problem(ProblemKind::MissingFolder, $Held->folder, "There is no folder $Held->folder, which has a shape.");
+                $problems[] = new Problem(ProblemKind::MissingFolder, $Held->folder, "There is no folder $Held->folder, which has a ClassesIn.");
             }
 
             foreach ($Held->isExceptOfDefinition() ? array_keys($Held->except) : [] as $name) {
-                new Place($name, $Source)->found() !== [] || $problems[] = new Problem(ProblemKind::MissingClass, $name, "There is no $name, which the shape of $Held->folder excepts.");
+                new Place($name, $Source)->found() !== [] || $problems[] = new Problem(ProblemKind::MissingClass, $name, "There is no $name, which the ClassesIn of $Held->folder excepts.");
             }
         }
 
-        foreach ($this->planted as $Place) {
-            $Place->found() !== [] || $problems[] = new Problem(ProblemKind::MissingFolder, $Place->name, "There is no $Place->name, which is in planted.");
+        foreach ($this->skipping as $Place) {
+            $Place->found() !== [] || $problems[] = new Problem(ProblemKind::MissingFolder, $Place->name, "There is no $Place->name, which is in `skipping`.");
         }
 
-        foreach ($this->exemptions as $Exemption) {
-            foreach ($Exemption->in as $in) {
-                new Place($in, $Source)->found() !== [] || $problems[] = new Problem(ProblemKind::MissingFolder, $in, "There is no $in, where ".implode(', ', $Exemption->of).' is off.');
+        foreach ($this->exemptions as $Exempt) {
+            foreach ($Exempt->subjects as $in) {
+                new Place($in, $Source)->found() !== [] || $problems[] = new Problem(ProblemKind::MissingFolder, $in, "There is no $in, where ".implode(', ', $Exempt->from).' is off.');
             }
         }
 
@@ -275,8 +275,8 @@ final class Rows
         $asking = array_flip(array_map(fn (Row $Row): string => $Row->rule, $this->all()));
         $problems = [];
 
-        foreach ($this->Ratify->read(Rule::class) as $Rule) {
-            $Rule->optional || isset($asking[$Rule->name]) || $problems[] = new Problem(ProblemKind::DeadRule, $Rule->name, "$Rule->name asks nothing of anything. It selects nothing, or only kinds that it cannot be asked of.");
+        foreach ($this->Ratify->all(EveryClass::class) as $EveryClass) {
+            $EveryClass->mayMatchNothing || isset($asking[$EveryClass->name]) || $problems[] = new Problem(ProblemKind::DeadRule, $EveryClass->name, "$EveryClass->name asks nothing of anything. It selects nothing, or only kinds that it cannot be asked of.");
         }
 
         return $problems;
@@ -319,7 +319,7 @@ final class Rows
             $rules = $one['slot'] === null || isset($by[$index]) ? [] : $this->asking($one['slot'], fn (Subject $Subject): bool => $one['Place']->has($Subject));
             $why = match (true) {
                 isset($by[$index]) => implode('. ', array_unique($by[$index])),
-                $rules !== [] => 'No shape asks it there. A Rule does, which is exempt by its name: '.implode(', ', array_keys($rules)),
+                $rules !== [] => 'No ClassesIn asks it there. An EveryClass does, which is exempt by its name: '.implode(', ', array_keys($rules)),
                 default => 'It is not asked there, or another exemption covers it',
             };
             $problems[] = new Problem(ProblemKind::UnusedExemption, $one['of'], "The exemption of {$one['of']} in {$one['Place']->name} changes nothing. $why.");
@@ -329,7 +329,7 @@ final class Rows
     }
 
     /**
-     * What a selector names in a namespace of `source`, and is not there. Under a Not, it would quietly select everything.
+     * What a selector names in one of `namespaces`, and is not there. Under a Not, it would quietly select everything.
      *
      * @return list<Problem>
      */
@@ -339,10 +339,10 @@ final class Rows
         $problems = [];
 
         // A preset may rightly name what a project does not have, and a rule that asks nothing is reported as that.
-        foreach ($this->Ratify->own(Rule::class) as $Rule) {
-            foreach (isset($asking[$Rule->name]) ? self::named($Rule->Select, isNot: false) : [] as [$name, $isNot]) {
-                if (($isNot || ! $Rule->optional) && ! $this->isThere($name)) {
-                    $problems[] = new Problem(ProblemKind::MissingClass, $name, "There is no $name, which $Rule->name selects by.");
+        foreach ($this->Ratify->own(EveryClass::class) as $EveryClass) {
+            foreach (isset($asking[$EveryClass->name]) ? self::named($EveryClass->Select, isNot: false) : [] as [$name, $isNot]) {
+                if (($isNot || ! $EveryClass->mayMatchNothing) && ! $this->isThere($name)) {
+                    $problems[] = new Problem(ProblemKind::MissingClass, $name, "There is no $name, which $EveryClass->name selects by.");
                 }
             }
         }
@@ -371,7 +371,7 @@ final class Rows
     }
 
     /**
-     * What a shape excepts, and that changes nothing.
+     * What a ClassesIn excepts, and that changes nothing.
      *
      * @return list<Problem>
      */
@@ -396,12 +396,12 @@ final class Rows
             $depth = substr_count($name, '\\') + 1;
             $why = match (true) {
                 Folder::both($folder, $name) === null => 'which is not in it.'.$this->meant($name),
-                Folder::stands($name, implode('\\', array_slice(explode('\\', $folder), 0, $depth))) => 'which is all of it. A shape that is to ask nothing is left out.',
+                Folder::stands($name, implode('\\', array_slice(explode('\\', $folder), 0, $depth))) => 'which is all of it. A ClassesIn that is to ask nothing is left out.',
                 // What is not there is reported as that.
                 $isUsed || $Place->found() === [] || ! array_any($this->Ratify->Subjects->all(), $Place->has(...)) => null,
                 default => 'which changes nothing: what is there is asked the same without it.',
             };
-            $why === null || $problems[] = new Problem(ProblemKind::UnusedExcept, $folder, "The shape of $folder excepts $name, $why");
+            $why === null || $problems[] = new Problem(ProblemKind::UnusedExcept, $folder, "The ClassesIn of $folder excepts $name, $why");
         }
 
         return $problems;
@@ -416,7 +416,7 @@ final class Rows
     }
 
     /**
-     * What a shape is without, although nothing asks it there, or something still does.
+     * What a ClassesIn says that its classes need not, although nothing asks it there, or something still does.
      *
      * @return list<Problem>
      */
@@ -438,9 +438,9 @@ final class Rows
             }
 
             $why = $rules === []
-                ? 'which nothing asks there. If that is meant, it takes `optional: true`.'
-                : 'and '.array_values($rules)[0].' is still asked it, by a Rule. That is exempt by its name: '.implode(', ', array_keys($rules)).'.';
-            $problems[] = new Problem(ProblemKind::UnusedWithout, $Held->folder, "The shape of $Held->folder is without $Held->slot, $why");
+                ? 'which nothing asks there. Leave it out.'
+                : 'and '.array_values($rules)[0].' is still asked it, by an EveryClass. That is exempt by its name: '.implode(', ', array_keys($rules)).'.';
+            $problems[] = new Problem(ProblemKind::UnusedNeedNot, $Held->folder, "The `needNot` of $Held->folder names $Held->slot, $why");
         }
 
         return $problems;
@@ -454,7 +454,7 @@ final class Rows
      */
     private function asking(string $slot, Closure $isThere): array
     {
-        $names = array_flip(array_map(fn (Rule $Rule): string => $Rule->name, $this->rules));
+        $names = array_flip(array_map(fn (EveryClass $EveryClass): string => $EveryClass->name, $this->rules));
         $asking = [];
 
         foreach ($this->all() as $Row) {
@@ -467,7 +467,7 @@ final class Rows
     }
 
     /**
-     * Whether a class of a folder is asked something else when a shape says something else of a slot.
+     * Whether a class of a folder is asked something else when a ClassesIn says something else of a slot.
      *
      * @param  Held|null  $Instead  null: it says nothing of it
      */
@@ -503,12 +503,12 @@ final class Rows
      */
     private function unseenOf(Row $Row): ?string
     {
-        $files = array_filter($this->Ratify->Source->files(), fn (string $path): bool => ! $this->isPlanted($path));
+        $files = array_filter($this->Ratify->Source->files(), fn (string $path): bool => ! $this->isSkipped($path));
         $unseen = null;
 
-        foreach ($this->Ratify->read(Adapter::class) as $Adapter) {
-            if ($this->isCheckedBy($Adapter, $Row)) {
-                $missed = array_find($files, fn (string $path): bool => ! $Adapter->reaches($path));
+        foreach ($this->Ratify->all(Checker::class) as $Checker) {
+            if ($this->isCheckedBy($Checker, $Row)) {
+                $missed = array_find($files, fn (string $path): bool => ! $Checker->looksAt($path));
 
                 if ($missed === null) {
                     return null;
@@ -542,9 +542,9 @@ final class Rows
             }
 
             if ($this->toolsOf($Row) === []) {
-                $problems[$Row->rule] ??= new Problem(ProblemKind::Unreached, $Row->rule, "$Row->rule is asked where no tool that checks it looks, such as {$Row->Subject->path}.");
-            } elseif ($Row->expect[0] instanceof UsedOnlyBy && ($unseen = $this->unseenOf($Row)) !== null) {
-                $problems[$Row->rule] ??= new Problem(ProblemKind::Unreached, $Row->rule, "$Row->rule can be broken in any file, and no tool that checks it looks at all of them. One that is missed is $unseen.");
+                $problems[$Row->rule] ??= new Problem(ProblemKind::Unchecked, $Row->rule, "$Row->rule is asked where no tool that checks it looks, such as {$Row->Subject->path}.");
+            } elseif ($Row->expect[0] instanceof BeUsedOnlyBy && ($unseen = $this->unseenOf($Row)) !== null) {
+                $problems[$Row->rule] ??= new Problem(ProblemKind::Unchecked, $Row->rule, "$Row->rule can be broken in any file, and no tool that checks it looks at all of them. One that is missed is $unseen.");
             }
         }
 

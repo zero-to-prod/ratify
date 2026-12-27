@@ -2,7 +2,7 @@
 
 namespace Tests\Fixtures;
 
-/** A rule for Checker to read. */
+/** A rule for StyleChecker to read. */
 final readonly class CheckerRule implements Named
 {
     /** @param  array<string, mixed>  $options */

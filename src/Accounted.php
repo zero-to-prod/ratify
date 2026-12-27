@@ -12,7 +12,7 @@ use Zerotoprod\Ratify\Selectors\Pattern;
 final readonly class Accounted
 {
     /**
-     * @param  list<Covers>  $covers
+     * @param  list<CodeLivesIn>  $covers
      * @param  list<string>  $classes  what each file is named for
      */
     public function __construct(private array $covers, private array $classes, private Source $Source) {}
@@ -20,7 +20,7 @@ final readonly class Accounted
     /**
      * Where several stand for one folder, those that write it out say how, and not those with a `<Name>`.
      *
-     * @return list<Problem> none without a Covers, as nothing then says that it is asked
+     * @return list<Problem> none without a CodeLivesIn, as nothing then says that it is asked
      */
     public function problems(): array
     {
@@ -41,13 +41,13 @@ final readonly class Accounted
         $matching = [];
 
         foreach (array_keys($folders) as $folder) {
-            foreach ($this->covers as $Covers) {
-                foreach ($Covers->folders as $its) {
+            foreach ($this->covers as $CodeLivesIn) {
+                foreach ($CodeLivesIn->folders as $its) {
                     $captures = Pattern::match($its, (string) $folder);
 
                     if ($captures !== null) {
                         $found[$its] = true;
-                        $matching[$folder][Folder::isWrittenOut($its) ? 1 : 0][] = [$Covers, $captures];
+                        $matching[$folder][Folder::isWrittenOut($its) ? 1 : 0][] = [$CodeLivesIn, $captures];
                     }
                 }
             }
@@ -55,14 +55,14 @@ final readonly class Accounted
 
         $decisive = array_map(fn (array $ranked): array => $ranked[1] ?? $ranked[0], $matching);
 
-        return [...$this->uncovered($decisive), ...$this->withoutFiles($found), ...$this->missing($decisive)];
+        return [...$this->stray($decisive), ...$this->withoutFiles($found), ...$this->missing($decisive)];
     }
 
     /**
-     * @param  array<string, list<array{Covers, array<string, string>}>>  $decisive
+     * @param  array<string, list<array{CodeLivesIn, array<string, string>}>>  $decisive
      * @return list<Problem>
      */
-    private function uncovered(array $decisive): array
+    private function stray(array $decisive): array
     {
         $problems = [];
 
@@ -70,8 +70,8 @@ final readonly class Accounted
             $folder = substr($class, 0, (int) strrpos($class, '\\'));
 
             if (! isset($decisive[$folder]) && ! array_any($decisive, fn (array $matched, string $above): bool => str_starts_with($folder, "$above\\")
-                && array_all($matched, fn (array $match): bool => $match[0]->below))) {
-                $problems[] = new Problem(ProblemKind::Uncovered, $class, "$class is in no folder of a Covers.");
+                && array_all($matched, fn (array $match): bool => $match[0]->includingSubfolders))) {
+                $problems[] = new Problem(ProblemKind::StrayFile, $class, "$class is in no folder of a CodeLivesIn.");
             }
         }
 
@@ -86,9 +86,9 @@ final readonly class Accounted
     {
         $problems = [];
 
-        foreach ($this->covers as $Covers) {
-            foreach ($Covers->folders as $folder) {
-                if ($Covers->optional || isset($found[$folder])) {
+        foreach ($this->covers as $CodeLivesIn) {
+            foreach ($CodeLivesIn->folders as $folder) {
+                if ($CodeLivesIn->mayBeMissing || isset($found[$folder])) {
                     continue;
                 }
 
@@ -102,7 +102,7 @@ final readonly class Accounted
     }
 
     /**
-     * @param  array<string, list<array{Covers, array<string, string>}>>  $decisive
+     * @param  array<string, list<array{CodeLivesIn, array<string, string>}>>  $decisive
      * @return list<Problem>
      */
     private function missing(array $decisive): array
@@ -111,8 +111,8 @@ final readonly class Accounted
         $problems = [];
 
         foreach ($decisive as $folder => $matched) {
-            foreach ($matched as [$Covers, $captures]) {
-                foreach ($Covers->classes as $name) {
+            foreach ($matched as [$CodeLivesIn, $captures]) {
+                foreach ($CodeLivesIn->eachContaining as $name) {
                     foreach ($captures as $capture => $value) {
                         $name = str_replace("<$capture>", $value, $name);
                     }

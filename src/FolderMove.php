@@ -8,41 +8,45 @@ use ReflectionEnum;
 use RuntimeException;
 use Symfony\Component\Finder\Finder;
 
-/** Moves the folder of a layer to another namespace. What names its classes is for a tool that renames, which takes `classes` and naming(). */
+/** Moves the folder of a layer to another namespace. What names its classes is for a tool that renames, which takes `renamedClasses` and filesToUpdate(). */
 final readonly class FolderMove
 {
     /** What may be between the segments of a name: `\`, escaped or not, `/` in a path and `.` in TypeScript. */
     private const string separator = '(?:\\\\{1,4}|\/|\.)';
+
+    private Ratify $Ratify;
 
     private string $from;
 
     private string $to;
 
     /** @var array<string, string> where each folder goes, both from the root */
-    public array $folders;
+    public array $movedFolders;
 
     /** @var array<string, string> the new name of each class in them, by its old one */
-    public array $classes;
+    public array $renamedClasses;
 
-    /** The namespace of `source` that the folder is in. */
+    /** The namespace of `namespaces` that the folder is in. */
     private string $namespace;
 
     /**
-     * @param  class-string<BackedEnum>  $layers  the enum that names the folders, which move() edits
+     * @param  BackedEnum  $folder  the case that names it, in the enum that move() edits
+     * @param  string  $to  its new namespace
      *
      * @throws InvalidArgumentException when it cannot be moved there
      */
-    public function __construct(private Ratify $Ratify, private string $layers, string $case, string $to)
+    public function __construct(private BackedEnum $folder, string $to, Ratify $in)
     {
-        $from = array_column($layers::cases(), 'value', 'name')[$case] ?? null;
-        is_string($from) || throw new InvalidArgumentException("$layers has no case $case.");
+        $this->Ratify = $Ratify = $in;
+        $from = $folder->value;
+        is_string($from) || throw new InvalidArgumentException($folder::class."::$folder->name is $from, which is not a namespace.");
         $Source = $Ratify->Source;
-        $root = $Source->rootOf($from) ?? throw new InvalidArgumentException("$from is in none of the namespaces of source.");
+        $root = $Source->rootOf($from) ?? throw new InvalidArgumentException("$from is in none of `namespaces`.");
         $this->namespace = $root;
         $this->from = $from;
         $this->to = trim($to, '\\');
 
-        $from !== $root || throw new InvalidArgumentException("$case is all of $root.");
+        $from !== $root || throw new InvalidArgumentException("$folder->name is all of $root.");
         str_starts_with($this->to, "$root\\") || throw new InvalidArgumentException("$this->to is not in $root.");
         preg_match('/^\w+(?:\\\\(?:[A-Z]\w*|<\w+>))+$/', $this->to) === 1 || throw new InvalidArgumentException("$this->to is not a namespace. Begin each segment with a capital, or write <Name>.");
         self::names($from) === self::names($this->to) || throw new InvalidArgumentException("$this->to does not have the same <Name>s as $from.");
@@ -61,7 +65,7 @@ final readonly class FolderMove
             $folders[$path] = $new;
         }
 
-        $this->folders = $folders;
+        $this->movedFolders = $folders;
         $classes = [];
 
         foreach ($Source->files() as $file) {
@@ -74,7 +78,7 @@ final readonly class FolderMove
             }
         }
 
-        $this->classes = $classes;
+        $this->renamedClasses = $classes;
     }
 
     /**
@@ -86,7 +90,7 @@ final readonly class FolderMove
     {
         $root = $this->Ratify->root;
 
-        foreach ($this->folders as $old => $new) {
+        foreach ($this->movedFolders as $old => $new) {
             is_dir(dirname("$root/$new")) || mkdir(dirname("$root/$new"), recursive: true);
             rename("$root/$old", "$root/$new") || throw new RuntimeException("$old cannot be moved.");
 
@@ -104,7 +108,7 @@ final readonly class FolderMove
             }
         }
 
-        $this->edit((string) new ReflectionEnum($this->layers)->getFileName(), '/^(\s*case\s+\w+\s*=\s*[\'"])([^\'"]+)/m');
+        $this->edit((string) new ReflectionEnum($this->folder)->getFileName(), '/^(\s*case\s+\w+\s*=\s*[\'"])([^\'"]+)/m');
     }
 
     /**
@@ -113,7 +117,7 @@ final readonly class FolderMove
      * @param  list<string>  $files  from the root
      * @return list<string>
      */
-    public function naming(array $files): array
+    public function filesToUpdate(array $files): array
     {
         $name = '/(?<!\w)'.implode('\\\\{1,2}', [...explode('\\', $this->namespace), ...$this->segments()]).'(?!\w)/';
 
@@ -127,7 +131,7 @@ final readonly class FolderMove
      * @param  list<string>  $files  from the root
      * @return list<string>
      */
-    public function left(array $files): array
+    public function linesLeft(array $files): array
     {
         $root = $this->namespace;
         $path = basename((string) $this->Ratify->Source->pathOf($root));

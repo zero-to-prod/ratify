@@ -40,16 +40,16 @@ final readonly class Asked implements AfterAnalysisHook, Plugin
             $code = (string) file_get_contents("{$this->Ratify->root}/$path");
 
             foreach (Code::subjects($this->Ratify, $path, $code) as [$Subject, $Part]) {
-                $Asked = $this->Ratify->checksFor($this->Ratify->tool(ExternalTool::class), $Subject);
+                $Checks = $this->Ratify->checksFor($this->Ratify->tool(ExternalTool::class), on: $Subject);
                 $Location = new SourceLocation($path, $Part instanceof ClassLike ? new Span($Part->getStartFilePos(), $Part->getEndFilePos() + 1) : new Span(0, strlen($code)));
 
-                foreach ($Asked->bounds as $Bound) {
-                    if (Code::isBroken($Bound, $Part, fn (string $class): array => self::methodsOf($context, $class))) {
-                        $context->report(Level::Error, 'broken', Issue::at($Bound->message, $Location));
+                foreach ($Checks->requirements as $Requirement) {
+                    if (Code::isBroken($Requirement, $Part, fn (string $class): array => self::methodsOf($context, $class))) {
+                        $context->report(Level::Error, 'broken', Issue::at($Requirement->message, $Location));
                     }
                 }
 
-                foreach ($Asked->undecided as $Undecided) {
+                foreach ($Checks->undecided as $Undecided) {
                     $context->report(Level::Error, 'undecided', Issue::at("$Undecided->rule: $Undecided->message", $Location));
                 }
             }

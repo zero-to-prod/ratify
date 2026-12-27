@@ -5,93 +5,93 @@ namespace Zerotoprod\Ratify;
 use stdClass;
 
 /**
- * A definition as version 3 of the JSON.
+ * A definition as version 4 of the JSON.
  *
  * @internal
  */
 final readonly class Printed
 {
     /** Raise it when a field or a name is removed, renamed or changes its meaning. A new one does not raise it. */
-    public const int version = 3;
+    public const int version = 4;
 
     /**
-     * @param  list<Exemption>  $exemptions
-     * @param  list<Covers>  $covers
-     * @param  list<string>  $planted
+     * @param  list<Exempt>  $exemptions
+     * @param  list<CodeLivesIn>  $codeLivesIn
+     * @param  list<string>  $skipping
      */
     public function __construct(
         private Ratify $Ratify,
         private Contributions $Contributions,
         private Rows $Rows,
         private array $exemptions,
-        private array $covers,
-        private array $planted,
+        private array $codeLivesIn,
+        private array $skipping,
     ) {}
 
     /** @return array<string, mixed> */
-    public function all(bool $withAsked): array
+    public function all(bool $withChecks): array
     {
         $tools = [];
-        $shapes = [];
-        $rules = [];
-        $covers = [];
+        $classesIn = [];
+        $everyClass = [];
+        $codeLivesIn = [];
         $contributions = [];
 
-        foreach ($this->Ratify->read(Tool::class) as $Tool) {
+        foreach ($this->Ratify->all(Tool::class) as $Tool) {
             $tools[$Tool->key()] = self::map($Tool->settings($this->Ratify));
         }
 
         foreach ($this->Contributions->given as $Given) {
             $from = self::from($Given->paths);
 
-            if ($Given->Contribution instanceof Rule) {
+            if ($Given->Contribution instanceof EveryClass) {
                 $rule = $Given->Contribution->jsonSerialize();
-                $rules[$Given->Contribution->name] = [...$rule, 'expect' => self::sorted($rule['expect']), 'from' => $from];
-            } elseif (! $Given->Contribution instanceof Shape && ! $Given->Contribution instanceof Tool) {
+                $everyClass[$Given->Contribution->name] = [...$rule, 'must' => self::sorted($rule['must']), 'from' => $from];
+            } elseif (! $Given->Contribution instanceof ClassesIn && ! $Given->Contribution instanceof Tool) {
                 $contributions[Given::classOf($Given->Contribution)][$Given->Contribution->key()] = ['value' => $Given->Contribution, 'from' => $from];
             }
         }
 
-        // As they are taken together, so that what a preset adds to a folder that another has a shape for is that and nothing else.
+        // As they are taken together, so that what a preset adds to a folder that another has a ClassesIn for is that and nothing else.
         foreach ($this->Rows->held as $Held) {
             $except = $Held->except;
             ksort($except, SORT_STRING);
-            $shapes[$Held->folder][$Held->slot] = [
-                'expect' => $Held->Expectation, 'because' => $Held->because, 'fix' => $Held->fix, 'except' => (object) $except, 'optional' => $Held->mayBeMissing, 'from' => self::from($Held->paths),
+            $classesIn[$Held->folder][$Held->slot] = [
+                'must' => $Held->Expectation, 'because' => $Held->because, 'mayAutoFix' => $Held->fix, 'except' => (object) $except, 'mayBeMissing' => $Held->mayBeMissing, 'from' => self::from($Held->paths),
             ];
         }
 
-        foreach ($this->covers as $Covers) {
-            foreach ($Covers->folders as $folder) {
-                $covers[$folder] = $Covers;
+        foreach ($this->codeLivesIn as $CodeLivesIn) {
+            foreach ($CodeLivesIn->folders as $folder) {
+                $codeLivesIn[$folder] = $CodeLivesIn;
             }
         }
 
-        foreach ([&$tools, &$shapes, &$rules, &$covers, &$contributions] as &$sorted) {
+        foreach ([&$tools, &$classesIn, &$everyClass, &$codeLivesIn, &$contributions] as &$sorted) {
             ksort($sorted, SORT_STRING);
         }
 
         unset($sorted);
 
-        [$asked, $undecided] = $withAsked ? $this->asked() : [null, null];
+        [$checks, $undecided] = $withChecks ? $this->checks() : [null, null];
 
         $definition = [
             'version' => self::version,
-            'source' => self::map($this->Ratify->Source->roots),
-            'shapes' => self::map(array_map(self::sortedMap(...), $shapes)),
-            'rules' => self::map($rules),
-            'covers' => self::map($covers),
-            'exemptions' => self::sorted($this->exemptions),
+            'namespaces' => self::map($this->Ratify->Source->roots),
+            'classesIn' => self::map(array_map(self::sortedMap(...), $classesIn)),
+            'everyClass' => self::map($everyClass),
+            'codeLivesIn' => self::map($codeLivesIn),
+            'exempt' => self::sorted($this->exemptions),
             'replaced' => self::sorted(array_map(self::change(...), $this->Contributions->replaced)),
             'omitted' => self::sorted(array_map(self::change(...), $this->Contributions->omitted)),
-            'skipped' => self::sorted($this->Contributions->skipped),
-            'planted' => $this->planted,
+            'notUsing' => self::sorted($this->Contributions->skipped),
+            'skipping' => $this->skipping,
             'tools' => self::map($tools),
             'contributions' => self::map(array_map(self::sortedMap(...), $contributions)),
-            'asked' => $asked,
+            'checks' => $checks,
             'undecided' => $undecided,
-            'off' => $withAsked ? $this->off() : null,
-            'problems' => $withAsked ? $this->Ratify->problems() : null,
+            'disabledRules' => $withChecks ? $this->disabledRules() : null,
+            'problems' => $withChecks ? $this->Ratify->problems() : null,
         ];
 
         /** @var array<string, mixed> */
@@ -103,17 +103,17 @@ final readonly class Printed
      *
      * @return array{object, object}
      */
-    private function asked(): array
+    private function checks(): array
     {
-        $asked = [];
+        $checks = [];
         $undecided = [];
         $names = [];
 
         foreach ($this->Ratify->Subjects->all() as $Subject) {
             $name = $Subject->class ?? ($Subject->kind === null ? '' : "@$Subject->line");
             // A class may be declared twice, one for each branch of a condition.
-            $name = isset($asked[$Subject->path][$name]) ? "$name@$Subject->line" : $name;
-            $asked[$Subject->path][$name] = [];
+            $name = isset($checks[$Subject->path][$name]) ? "$name@$Subject->line" : $name;
+            $checks[$Subject->path][$name] = [];
             $names[spl_object_id($Subject)] = $name;
         }
 
@@ -127,10 +127,10 @@ final readonly class Printed
             $fixers = $this->Rows->fixersOf($Row);
 
             if ($Row->undecided === null) {
-                $asked[$Row->Subject->path][$name][] = [
-                    'rule' => $Row->rule, 'expect' => $Row->expect[0], 'because' => $Row->because,
-                    'message' => new Bound($Row->Subject, $Row->expect[0], $Row->rule, $Row->because, $Row->fix)->message,
-                    'line' => $Row->Subject->line, 'fix' => $Row->fix, 'tools' => $tools, ...$fixers === [] ? [] : ['fixers' => $fixers],
+                $checks[$Row->Subject->path][$name][] = [
+                    'rule' => $Row->rule, 'must' => $Row->expect[0], 'because' => $Row->because,
+                    'message' => new Requirement($Row->Subject, $Row->expect[0], $Row->rule, $Row->because, $Row->fix)->message,
+                    'line' => $Row->Subject->line, 'mayAutoFix' => $Row->fix, 'tools' => $tools, ...$fixers === [] ? [] : ['fixers' => $fixers],
                 ];
             } else {
                 $undecided[$Row->Subject->path][$name][] = ['rule' => $Row->rule, 'message' => $Row->undecided, 'line' => $Row->Subject->line, 'tools' => $tools];
@@ -138,19 +138,19 @@ final readonly class Printed
         }
 
         // PHP takes a name such as '' or 1 for the index of a list.
-        return [self::map(array_map(self::map(...), $asked)), self::map(array_map(self::map(...), $undecided))];
+        return [self::map(array_map(self::map(...), $checks)), self::map(array_map(self::map(...), $undecided))];
     }
 
     /** Where the rules of the tools themselves are off, by tool. */
-    private function off(): object
+    private function disabledRules(): object
     {
-        $off = [];
+        $disabled = [];
 
-        foreach ($this->Ratify->read(OwnsRules::class) as $Tool) {
-            $off[$Tool->key()] = $this->Ratify->off($Tool);
+        foreach ($this->Ratify->all(OwnsRules::class) as $Tool) {
+            $disabled[$Tool->key()] = $this->Ratify->disabledRulesFor($Tool);
         }
 
-        return self::map(array_filter($off, fn (array $its): bool => $its !== []));
+        return self::map(array_filter($disabled, fn (array $its): bool => $its !== []));
     }
 
     /**

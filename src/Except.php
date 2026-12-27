@@ -4,22 +4,22 @@ namespace Zerotoprod\Ratify;
 
 use BackedEnum;
 
-/** Classes that a shape gives back to the folder above. */
+/** Classes that a ClassesIn gives back to the folder above. */
 final readonly class Except
 {
     /** @var list<string> classes, or folders for all that is in them */
-    public array $in;
+    public array $subjects;
 
-    /** @var list<class-string<Expectation>> empty: all that the shape asks */
-    public array $of;
+    /** @var list<class-string<Expectation>> empty: all that the ClassesIn asks */
+    public array $from;
 
     /**
-     * @param  BackedEnum|string|list<BackedEnum|string>  $in  classes, or folders, in the folder of the shape
-     * @param  class-string<Expectation>|list<class-string<Expectation>>  $of  which of what the shape asks. None: all of it
+     * @param  BackedEnum|string|list<BackedEnum|string>  $subjects  classes, or folders, in the folder of the ClassesIn
+     * @param  class-string<Expectation>|list<class-string<Expectation>>  $from  which of what the ClassesIn asks. None: all of it
      */
-    public function __construct(BackedEnum|string|array $in, public string $because, string|array $of = [])
+    public function __construct(BackedEnum|string|array $subjects, public string $because, string|array $from = [])
     {
-        $this->in = Name::all($in);
-        $this->of = is_array($of) ? $of : [$of];
+        $this->subjects = Name::all($subjects);
+        $this->from = is_array($from) ? $from : [$from];
     }
 }

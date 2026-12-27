@@ -8,6 +8,6 @@ namespace Zerotoprod\Ratify;
  */
 interface Preset
 {
-    /** @return list<Contribution|Preset|ForTool|Replace|Omit> a Replace or Omit reaches only what is brought here */
+    /** @return list<Contribution|Preset|WhenUsing|Replace|Omit> a Replace or Omit reaches only what is brought here */
     public function define(): array;
 }

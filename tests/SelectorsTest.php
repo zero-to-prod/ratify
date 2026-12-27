@@ -5,13 +5,14 @@ use Tests\Fixtures\Subjects\Marker;
 use Tests\Fixtures\Subjects\Outer;
 use Tests\Fixtures\Subjects\Root;
 use Zerotoprod\Ratify\ComposerLocator;
+use Zerotoprod\Ratify\IncompleteSubject;
 use Zerotoprod\Ratify\Kind;
 use Zerotoprod\Ratify\ScannedSubjects;
 use Zerotoprod\Ratify\Selector;
 use Zerotoprod\Ratify\Selectors\AllOf;
 use Zerotoprod\Ratify\Selectors\AnyOf;
 use Zerotoprod\Ratify\Selectors\Extending;
-use Zerotoprod\Ratify\Selectors\HasAttribute;
+use Zerotoprod\Ratify\Selectors\HavingAttribute;
 use Zerotoprod\Ratify\Selectors\Implementing;
 use Zerotoprod\Ratify\Selectors\In;
 use Zerotoprod\Ratify\Selectors\Named;
@@ -20,7 +21,6 @@ use Zerotoprod\Ratify\Selectors\OfKind;
 use Zerotoprod\Ratify\Selectors\UsingTrait;
 use Zerotoprod\Ratify\Subject;
 use Zerotoprod\Ratify\UnresolvedSubject;
-use Zerotoprod\Ratify\UnsaidSubject;
 
 enum SelectedFolder: string
 {
@@ -90,7 +90,7 @@ it('selects by what is above, and never by the class itself', function (Selector
         ->and(new $class('Acme\Own')->match($Subject))->toBeNull()
         ->and($Selector->captures())->toBeEmpty();
 })->with([
-    [new Extending('acme\above')], [new Implementing('Acme\Sig*')], [new UsingTrait('Acme\<Any>')], [new HasAttribute('Acme\Marked')],
+    [new Extending('acme\above')], [new Implementing('Acme\Sig*')], [new UsingTrait('Acme\<Any>')], [new HavingAttribute('Acme\Marked')],
 ]);
 
 it('cannot say without what was not found, unless it need not', function () {
@@ -100,7 +100,7 @@ it('cannot say without what was not found, unless it need not', function () {
     expect(fn () => $Unsaid->match($Subject))->toThrow(UnresolvedSubject::class, 'Acme\One in src/One.php has ancestors that were not found: Acme\Gone.')
         ->and(fn () => new UsingTrait('Acme\Helps')->match($Subject))->toThrow(UnresolvedSubject::class)
         ->and(new Extending('Acme\Gone')->match($Subject))->toBe([])
-        ->and(new HasAttribute('Acme\Marked')->match($Subject))->toBeNull()
+        ->and(new HavingAttribute('Acme\Marked')->match($Subject))->toBeNull()
         ->and(fn () => new Not($Unsaid)->match($Subject))->toThrow(UnresolvedSubject::class);
 
     foreach ([[$Unsaid, new OfKind(Kind::Enum)], [new OfKind(Kind::Enum), $Unsaid], [$Unsaid, new Named('Other\<A>')], [new AllOf(new In('Acme'), $Unsaid, new Named('<N>\Two')), $Unsaid]] as $selectors) {
@@ -172,20 +172,20 @@ it('prints the same for any order, as what it was given', function () {
 
     expect(json_encode($one))->toBe(json_encode($other))
         ->toBe('{"anyOf":[{"in":["Acme\\\\Rules","B"]},{"kind":["enum","trait"]},{"not":{"named":["C"]}}]}')
-        ->and(json_encode(new AllOf(new Extending('A'), new Implementing('B'), new UsingTrait('C'), new HasAttribute('D'))))
-        ->toBe('{"allOf":[{"extending":["A"]},{"hasAttribute":["D"]},{"implementing":["B"]},{"usingTrait":["C"]}]}');
+        ->and(json_encode(new AllOf(new Extending('A'), new Implementing('B'), new UsingTrait('C'), new HavingAttribute('D'))))
+        ->toBe('{"allOf":[{"extending":["A"]},{"havingAttribute":["D"]},{"implementing":["B"]},{"usingTrait":["C"]}]}');
 });
 
 it('does not take what was not said for a no', function (Selector $Selector, string $what) {
     $Subject = new Subject('src/One.php', 'Acme\One', Kind::Class_);
 
-    expect(fn () => $Selector->match($Subject))->toThrow(UnsaidSubject::class, "Acme\One is a Subject without its $what")
-        ->and(fn () => new Not($Selector)->match($Subject))->toThrow(UnsaidSubject::class)
+    expect(fn () => $Selector->match($Subject))->toThrow(IncompleteSubject::class, "Acme\One is a Subject without its $what")
+        ->and(fn () => new Not($Selector)->match($Subject))->toThrow(IncompleteSubject::class)
         // Another says no already, so it need not be known.
         ->and(new AllOf($Selector, new In('Other'))->match($Subject))->toBeNull()
         ->and(new AnyOf($Selector, new In('Acme'))->match($Subject))->toBe([]);
 })->with([
-    [new Extending('A'), 'parents'], [new Implementing('A'), 'interfaces'], [new UsingTrait('A'), 'traits'], [new HasAttribute('A'), 'attributes'],
+    [new Extending('A'), 'parents'], [new Implementing('A'), 'interfaces'], [new UsingTrait('A'), 'traits'], [new HavingAttribute('A'), 'attributes'],
 ]);
 
 it('selects from the files of a project', function (Selector $Selector, array $classes) {
@@ -198,13 +198,13 @@ it('selects from the files of a project', function (Selector $Selector, array $c
     'by interface' => [new AllOf(new Implementing(Root::class), new OfKind(Kind::Class_, Kind::Enum)), ['Base', 'Leaf', 'Plain']],
     'by parent' => [new Extending(Base::class), ['Leaf']],
     'by trait' => [new UsingTrait(Outer::class), ['Base', 'Leaf']],
-    'by attribute' => [new HasAttribute(Marker::class), ['Leaf']],
+    'by attribute' => [new HavingAttribute(Marker::class), ['Leaf']],
 ]);
 
 it('does not take a list that may be short for a whole one', function () {
     $Subject = new Subject('src/One.php', 'Acme\One', Kind::Class_, interfaces: ['Acme\Signed'], attributes: []);
 
-    expect(fn () => new Implementing('Acme\Other')->match($Subject))->toThrow(UnsaidSubject::class, 'without its unresolved')
+    expect(fn () => new Implementing('Acme\Other')->match($Subject))->toThrow(IncompleteSubject::class, 'without its unresolved')
         ->and(new Implementing('Acme\Signed')->match($Subject))->toBe([])
-        ->and(new HasAttribute('A')->match($Subject))->toBeNull();
+        ->and(new HavingAttribute('A')->match($Subject))->toBeNull();
 });

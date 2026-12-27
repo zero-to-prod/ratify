@@ -3,7 +3,7 @@
 namespace Tests\Interop\Format;
 
 use PhpCsFixer\Fixer\ArrayNotation\ArraySyntaxFixer;
-use Zerotoprod\Ratify\Off;
+use Zerotoprod\Ratify\DisabledRule;
 use Zerotoprod\Ratify\OwnsRules;
 use Zerotoprod\Ratify\Ratify;
 use Zerotoprod\Ratify\WritesFiles;
@@ -38,7 +38,7 @@ final readonly class Style implements OwnsRules, WritesFiles
 
     public function files(Ratify $Ratify): array
     {
-        $paths = array_map(fn (Off $Off): string => $Off->path, $Ratify->off($this));
+        $paths = array_map(fn (DisabledRule $DisabledRule): string => $DisabledRule->path, $Ratify->disabledRulesFor($this));
 
         return match ($this->name) {
             'pint' => ['pint.json' => self::json([

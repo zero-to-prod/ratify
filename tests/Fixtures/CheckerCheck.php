@@ -5,7 +5,7 @@ namespace Tests\Fixtures;
 use Zerotoprod\Ratify\Contribution;
 use Zerotoprod\Ratify\Expectation;
 
-/** How Checker takes a check of an expectation that it does not know. */
+/** How StyleChecker takes a check of an expectation that it does not know. */
 interface CheckerCheck extends Contribution
 {
     /** @return class-string<Expectation> */

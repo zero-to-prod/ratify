@@ -34,7 +34,7 @@ final readonly class Console
         TEXT;
 
     /** What may not be given together, as only one of them could be done. */
-    private const array modes = ['test', 'repair', 'baseline', 'show'];
+    private const array modes = ['test', 'repair', 'compare-to', 'show'];
 
     /**
      * @param  resource  $out
@@ -78,10 +78,10 @@ final readonly class Console
             ->addOption('repair', description: 'Write, and exit with status 1 if anything was written')
             ->addOption('dirty', description: 'List what is asked of files that have uncommitted changes')
             ->addOption('diff', mode: InputOption::VALUE_REQUIRED, description: 'List what is asked of files that have changed since branching off from the given branch')
-            ->addOption('baseline', mode: InputOption::VALUE_REQUIRED, description: 'List what changed since a definition that <info>--show</info> has printed, and fail when something is weaker, or may be')
-            ->addOption('renames', mode: InputOption::VALUE_REQUIRED, description: 'With <info>--baseline</info>, a file with the output of `git diff -M --name-status`, or - for the standard input')
-            ->addOption('show', description: 'Print the definition as JSON, with what is asked and the problems')
-            ->addOption('no-asked', description: 'With <info>--show</info>, leave out all that has to read the project')
+            ->addOption('compare-to', mode: InputOption::VALUE_REQUIRED, description: 'List what changed since a definition that <info>--show</info> has printed, and fail when something is weaker, or may be')
+            ->addOption('renames', mode: InputOption::VALUE_REQUIRED, description: 'With <info>--compare-to</info>, a file with the output of `git diff -M --name-status`, or - for the standard input')
+            ->addOption('show', description: 'Print the definition as JSON, with what each class must meet, and the problems')
+            ->addOption('definition-only', description: 'With <info>--show</info>, print only what is written, and nothing that has to read the project')
             ->addOption('format', mode: InputOption::VALUE_REQUIRED, description: 'The format of the result: txt or json', default: 'txt')
             ->addOption('output-to-file', mode: InputOption::VALUE_REQUIRED, description: 'Write the result to a file at this path too')
             ->addOption('output-format', mode: InputOption::VALUE_REQUIRED, description: 'The format of the result in that file. The same as --format when it is not given')
@@ -98,16 +98,16 @@ final readonly class Console
         $toFile = self::text($Input, 'output-to-file');
         $fileFormat = $Input->getOption('output-format') === null ? $format : $this->format($Input, 'output-format');
         $Ratify = $this->load((string) self::text($Input, 'config'));
-        $baseline = self::text($Input, 'baseline');
+        $definition = self::text($Input, 'compare-to');
 
         if ($Input->getOption('show') === true) {
-            $Output->writeln(self::json($Ratify->printed($Input->getOption('no-asked') !== true)), OutputInterface::OUTPUT_RAW);
+            $Output->writeln(self::json($Ratify->printed($Input->getOption('definition-only') !== true)), OutputInterface::OUTPUT_RAW);
 
             return 0;
         }
 
         $Result = match (true) {
-            $baseline !== null => $this->compared($Ratify, $baseline, self::text($Input, 'renames')),
+            $definition !== null => $this->compared($Ratify, $definition, self::text($Input, 'renames')),
             $isListing => new Result($Ratify, asked: $this->asked($Ratify, $paths, $Input->getOption('dirty') === true, self::text($Input, 'diff'))),
             default => new Result($Ratify, $this->files($Ratify, isTest: $Input->getOption('test') === true), isTest: $Input->getOption('test') === true, isRepair: $Input->getOption('repair') === true),
         };
@@ -129,7 +129,7 @@ final readonly class Console
             throw new InvalidArgumentException('Give one at a time: --'.implode(', --', $given).($isListing ? ', and paths, --dirty or --diff' : '').'.');
         }
 
-        foreach (['renames' => 'baseline', 'no-asked' => 'show', 'output-format' => 'output-to-file'] as $name => $needed) {
+        foreach (['renames' => 'compare-to', 'definition-only' => 'show', 'output-format' => 'output-to-file'] as $name => $needed) {
             in_array($Input->getOption($name), [null, false], true) || ! in_array($Input->getOption($needed), [null, false], true)
                 || throw new InvalidArgumentException("--$name says something of --$needed, which is not given.");
         }
@@ -176,7 +176,7 @@ final readonly class Console
      * What is asked of each file that is meant.
      *
      * @param  list<string>  $paths
-     * @return array<string, list<array{class: string|null, line: int|null, asked: list<array{expect: string, rule: string, tools: list<string>}>, undecided: list<array{rule: string, message: string, tools: list<string>}>}>>
+     * @return array<string, list<array{class: string|null, line: int|null, checks: list<array{must: string, rule: string, tools: list<string>}>, undecided: list<array{rule: string, message: string, tools: list<string>}>}>>
      *
      * @throws InvalidArgumentException when a path is not there
      */
@@ -197,7 +197,7 @@ final readonly class Console
         };
         $all = $Ratify->askedByFile();
         $meant = $changed === null
-            // A file that is not in `source` is not one of them, and is shown to be asked nothing.
+            // A file that is not in `namespaces` is not one of them, and is shown to be asked nothing.
             ? [...array_keys($all), ...array_filter($from, fn (string $path): bool => is_file(Place::isAbsolute($path) ? $path : "$root/$path"))]
             : array_filter($changed, fn (string $path): bool => str_ends_with($path, '.php') && is_file("$root/$path"));
         $asked = [];
@@ -213,12 +213,12 @@ final readonly class Console
         return $asked;
     }
 
-    private function compared(Ratify $Ratify, string $baseline, ?string $renames): Result
+    private function compared(Ratify $Ratify, string $definition, ?string $renames): Result
     {
-        $path = $this->path($baseline);
-        is_file($path) || throw new InvalidArgumentException("$baseline is not there.");
+        $path = $this->path($definition);
+        is_file($path) || throw new InvalidArgumentException("$definition is not there.");
         $before = json_decode((string) file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);
-        is_array($before) || throw new InvalidArgumentException("$baseline is not a definition.");
+        is_array($before) || throw new InvalidArgumentException("$definition is not a definition.");
 
         return new Result($Ratify, Difference: new Difference($before, $Ratify->printed(), $renames === null ? [] : $this->renames($renames)));
     }

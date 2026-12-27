@@ -16,9 +16,9 @@ final readonly class Ratify implements JsonSerializable
     public Source $Source;
 
     /** @var list<string> paths from the root, or namespaces, of files that break rules on purpose */
-    public array $planted;
+    public array $skipping;
 
-    /** What `source` declares, without what is planted. No file is read until one is asked for. */
+    /** What `namespaces` declares, without what is skipped. No file is read until one is asked for. */
     public Subjects $Subjects;
 
     /** @var list<Contribution> */
@@ -26,10 +26,10 @@ final readonly class Ratify implements JsonSerializable
 
     private Contributions $Contributions;
 
-    /** @var list<Exemption> */
+    /** @var list<Exempt> */
     private array $exemptions;
 
-    /** @var list<Covers> */
+    /** @var list<CodeLivesIn> */
     private array $covers;
 
     private Rows $Rows;
@@ -37,24 +37,24 @@ final readonly class Ratify implements JsonSerializable
     private DeferredSubjects $Deferred;
 
     /**
-     * @param  list<Contribution|Preset|Replace|Omit|Covers|Exemption>  $define  in any order
-     * @param  array<string, string>|null  $source  folder from the root, by namespace. null: `autoload.psr-4` of composer.json
-     * @param  list<BackedEnum|string>  $planted
+     * @param  list<Contribution|Preset|Replace|Omit|CodeLivesIn|Exempt>  $define  in any order
+     * @param  array<string, string>|null  $namespaces  folder from the root, by namespace. null: `autoload.psr-4` of composer.json
+     * @param  list<BackedEnum|string>  $skipping  paths from the root, or namespaces, of files that break rules on purpose
      *
      * @throws InvalidDefinition with all the mistakes that it shows by itself
      */
-    public function __construct(public string $root, array $define, ?array $source = null, array $planted = [])
+    public function __construct(public string $root, array $define, ?array $namespaces = null, array $skipping = [])
     {
-        $this->Source = new Source($root, $source ?? self::autoloaded($root));
-        $this->planted = Name::all($planted);
+        $this->Source = new Source($root, $namespaces ?? self::autoloaded($root));
+        $this->skipping = Name::all($skipping);
         $exemptions = [];
         $covers = [];
         $others = [];
 
         foreach ($define as $One) {
-            if ($One instanceof Exemption) {
+            if ($One instanceof Exempt) {
                 $exemptions[] = $One;
-            } elseif ($One instanceof Covers) {
+            } elseif ($One instanceof CodeLivesIn) {
                 $covers[] = $One;
             } else {
                 $others[] = $One;
@@ -69,7 +69,7 @@ final readonly class Ratify implements JsonSerializable
         $this->contributions = $contributions;
 
         $Validation = new Validation($this, $this->Contributions->given);
-        $Validation->source($this->planted);
+        $Validation->source($this->skipping);
         $Validation->tools();
         $Validation->shapes();
         $Validation->rules();
@@ -79,7 +79,7 @@ final readonly class Ratify implements JsonSerializable
         $mistakes = array_values(array_unique([...$this->Contributions->mistakes, ...$Validation->mistakes]));
         $mistakes === [] || throw new InvalidDefinition($mistakes);
 
-        $places = array_map(fn (string $name): Place => new Place($name, $this->Source), $this->planted);
+        $places = array_map(fn (string $name): Place => new Place($name, $this->Source), $this->skipping);
         $this->Subjects = $this->Deferred = new DeferredSubjects($this->Source, fn (): array => array_merge([], ...array_map(
             fn (Place $Place): array => array_map(strval(...), array_keys($Place->found())),
             $places,
@@ -96,12 +96,12 @@ final readonly class Ratify implements JsonSerializable
     }
 
     /**
-     * Whether a value of MayUse, MayNotUse or UsedOnlyBy means a class or function: it is named, or is below what is named. The
-     * value may have a `<Name>` or a `*`. So that every tool takes the same value for the same thing.
+     * Whether a value of UseOnly, NotUse or BeUsedOnlyBy means a class or function: it is named, or is below what is named. The
+     * name may have a `<Name>` or a `*`. So that every tool takes the same value for the same thing.
      */
-    public static function names(string $value, string $symbol): bool
+    public static function nameMatches(string $name, string $symbol): bool
     {
-        return Place::names(ltrim($value, '\\'), ltrim($symbol, '\\'));
+        return Place::names(ltrim($name, '\\'), ltrim($symbol, '\\'));
     }
 
     /**
@@ -110,18 +110,19 @@ final readonly class Ratify implements JsonSerializable
      * @template T of Tool
      *
      * @param  class-string<T>  $class
+     * @param  string|null  $named  its key(), for when there are several
      * @return T
      *
      * @throws InvalidArgumentException when there is none, or there are several
      */
-    public function tool(string $class): Tool
+    public function tool(string $class, ?string $named = null): Tool
     {
-        $tools = $this->read($class);
+        $tools = array_values(array_filter($this->all($class), fn (Tool $Tool): bool => $named === null || $Tool->key() === $named));
 
         return match (count($tools)) {
             1 => $tools[0],
-            0 => throw new InvalidArgumentException("$class is not one of the tools."),
-            default => throw new InvalidArgumentException("There are several of $class: ".implode(', ', array_map(fn (Tool $Tool): string => $Tool->key(), $tools)).'. Find the one that is meant with read().'),
+            0 => throw new InvalidArgumentException(($named === null ? $class : "$class $named").' is not one of the tools.'),
+            default => throw new InvalidArgumentException("There are several of $class: ".implode(', ', array_map(fn (Tool $Tool): string => $Tool->key(), $tools)).'. Say which is meant with `named`.'),
         };
     }
 
@@ -133,7 +134,7 @@ final readonly class Ratify implements JsonSerializable
      * @param  class-string<T>  $type
      * @return list<T>
      */
-    public function read(string $type): array
+    public function all(string $type): array
     {
         return array_values(array_filter($this->contributions, fn (Contribution $Contribution): bool => $Contribution instanceof $type));
     }
@@ -160,20 +161,20 @@ final readonly class Ratify implements JsonSerializable
      *
      * @throws InvalidArgumentException when the tool is not in the definition
      */
-    public function checks(Adapter $Adapter): Asked
+    public function allChecksFor(Checker $Checker): Checks
     {
-        $Rows = $this->rows($Adapter);
+        $Rows = $this->rows($Checker);
 
-        return $Rows->askedBy($Adapter, $Rows->all());
+        return $Rows->askedBy($Checker, $Rows->all());
     }
 
     /**
-     * What a file declares, for checksFor() and fixesFor(), with all that is above it, as checks() has it. A file that declares nothing is one
+     * What a file declares, for checksFor() and fixesFor(), with all that is above it, as allChecksFor() has it. A file that declares nothing is one
      * too. For what is above, it reads the project.
      *
      * @param  string  $path  from the root, or absolute
      * @param  string|null  $code  as an editor has it. null: that of the file
-     * @return list<Subject> none when the path is in no namespace of `source`, or is planted, as nothing is asked there
+     * @return list<Subject> none when the path is in none of `namespaces`, or is skipped, as nothing is asked there
      *
      * @throws UnreadableFile
      */
@@ -194,14 +195,14 @@ final readonly class Ratify implements JsonSerializable
     /**
      * The same for one subject, which the tool has made of what it has parsed. It reads no file.
      *
-     * @throws UnsaidSubject when it does not say what a rule depends on
-     * @throws InvalidArgumentException when the tool is not in the definition, or the class is in `source` and its path is not in the root
+     * @throws IncompleteSubject when it does not say what a rule depends on
+     * @throws InvalidArgumentException when the tool is not in the definition, or the class is in `namespaces` and its path is not in the root
      */
-    public function checksFor(Adapter $Adapter, Subject $Subject): Asked
+    public function checksFor(Checker $Checker, Subject $on): Checks
     {
-        $Rows = $this->rows($Adapter);
+        $Rows = $this->rows($Checker);
 
-        return $Rows->askedBy($Adapter, $Rows->of($this->placed($Subject)));
+        return $Rows->askedBy($Checker, $Rows->of($this->placed($on)));
     }
 
     /**
@@ -209,7 +210,7 @@ final readonly class Ratify implements JsonSerializable
      *
      * @internal
      *
-     * @return array<string, list<array{class: string|null, line: int|null, asked: list<array{expect: string, rule: string, tools: list<string>}>, undecided: list<array{rule: string, message: string, tools: list<string>}>}>>
+     * @return array<string, list<array{class: string|null, line: int|null, checks: list<array{must: string, rule: string, tools: list<string>}>, undecided: list<array{rule: string, message: string, tools: list<string>}>}>>
      */
     public function askedByFile(): array
     {
@@ -217,18 +218,18 @@ final readonly class Ratify implements JsonSerializable
     }
 
     /**
-     * What a tool may change one subject to: what is decided, not exempt, and has `fix`. It reads no file. That the tool leaves
-     * something is not a pass, as only an Adapter says that.
+     * What a tool may change one subject to: what is decided, not exempt, and has `mayAutoFix`. It reads no file. That the tool leaves
+     * something is not a pass, as only a Checker says that.
      *
-     * @return list<Bound>
+     * @return list<Requirement>
      *
-     * @throws UnsaidSubject when it does not say what a rule depends on
+     * @throws IncompleteSubject when it does not say what a rule depends on
      */
-    public function fixesFor(Fixer $Fixer, Subject $Subject): array
+    public function fixesFor(Fixer $Fixer, Subject $on): array
     {
         $Rows = $this->rows($Fixer);
 
-        return $Rows->fixedBy($Fixer, $Rows->of($this->placed($Subject)));
+        return $Rows->fixedBy($Fixer, $Rows->of($this->placed($on)));
     }
 
     /**
@@ -237,23 +238,23 @@ final readonly class Ratify implements JsonSerializable
      */
     public function fingerprint(): string
     {
-        return hash('sha256', json_encode($this->printed(withAsked: false), JSON_THROW_ON_ERROR));
+        return hash('sha256', json_encode($this->printed(withChecks: false), JSON_THROW_ON_ERROR));
     }
 
-    /** @return list<Off> the rules of the tool itself that are off, one for each rule and place */
-    public function off(OwnsRules $Tool): array
+    /** @return list<DisabledRule> the rules of the tool itself that are off, one for each rule and place */
+    public function disabledRulesFor(OwnsRules $Tool): array
     {
         $off = [];
 
-        foreach ($this->exemptions as $Exemption) {
-            foreach ($Exemption->of as $of) {
-                if (! $Tool->owns($of, $this)) {
+        foreach ($this->exemptions as $Exempt) {
+            foreach ($Exempt->from as $from) {
+                if (! $Tool->owns($from, $this)) {
                     continue;
                 }
 
-                foreach ($Exemption->in as $in) {
-                    foreach (new Place($in, $this->Source)->found() as $path => $class) {
-                        $off["$of $path"] ??= new Off($of, $path, $class, $Exemption->because, $Exemption->optional);
+                foreach ($Exempt->subjects as $subject) {
+                    foreach (new Place($subject, $this->Source)->found() as $path => $class) {
+                        $off["$from $path"] ??= new DisabledRule($from, $path, $class, $Exempt->because, $Exempt->mayChangeNothing);
                     }
                 }
             }
@@ -281,7 +282,7 @@ final readonly class Ratify implements JsonSerializable
         $by = [];
         $mistakes = [];
 
-        foreach ($this->read(Tool::class) as $Tool) {
+        foreach ($this->all(Tool::class) as $Tool) {
             foreach ($Tool instanceof WritesFiles ? $Tool->files($this) : [] as $path => $contents) {
                 if ($path === '' || Place::isAbsolute($path) || str_contains('/'.str_replace('\\', '/', $path).'/', '/../')) {
                     $mistakes[] = "{$Tool->key()} writes \"$path\", which is not in the root.";
@@ -304,12 +305,12 @@ final readonly class Ratify implements JsonSerializable
      *
      * @internal
      *
-     * @param  bool  $withAsked  false: null for all that has to read the project
+     * @param  bool  $withChecks  false: null for all that has to read the project
      * @return array<string, mixed>
      */
-    public function printed(bool $withAsked = true): array
+    public function printed(bool $withChecks = true): array
     {
-        return new Printed($this, $this->Contributions, $this->rows(), $this->exemptions, $this->covers, $this->planted)->all($withAsked);
+        return new Printed($this, $this->Contributions, $this->rows(), $this->exemptions, $this->covers, $this->skipping)->all($withChecks);
     }
 
     /** @return array<string, mixed> */
@@ -327,8 +328,8 @@ final readonly class Ratify implements JsonSerializable
     {
         // @phpstan-ignore isset.initializedProperty (a tool may be asking while this is being made)
         isset($this->Rows) || throw new LogicException(Rows::early);
-        $Tool === null || array_any($this->read(Tool::class), fn (Tool $One): bool => $One === $Tool || Values::agree($One, $Tool))
-            || throw new InvalidArgumentException(Given::classOf($Tool)." {$Tool->key()} is not one of the tools. Give it to the definition, and find it with tool() or read().");
+        $Tool === null || array_any($this->all(Tool::class), fn (Tool $One): bool => $One === $Tool || Values::agree($One, $Tool))
+            || throw new InvalidArgumentException(Given::classOf($Tool)." {$Tool->key()} is not one of the tools. Give it to the definition, and find it with tool().");
 
         return $this->Rows;
     }

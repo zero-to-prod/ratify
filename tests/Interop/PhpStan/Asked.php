@@ -10,7 +10,7 @@ use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 use Tests\Interop\Code;
-use Zerotoprod\Ratify\Expectations\UsedOnlyBy;
+use Zerotoprod\Ratify\Expectations\BeUsedOnlyBy;
 use Zerotoprod\Ratify\ExternalTool;
 use Zerotoprod\Ratify\Ratify;
 
@@ -40,16 +40,16 @@ final class Asked implements Rule
         $errors = [];
 
         foreach (Code::subjects($Ratify, $scope->getFile(), (string) file_get_contents($scope->getFile())) as [$Subject, $Part]) {
-            $Asked = $Ratify->checksFor($Ratify->tool(ExternalTool::class), $Subject);
+            $Checks = $Ratify->checksFor($Ratify->tool(ExternalTool::class), on: $Subject);
 
-            foreach ($Asked->bounds as $Bound) {
+            foreach ($Checks->requirements as $Requirement) {
                 // Broken in another class, which UsedElsewhere reports.
-                if (! $Bound->Expectation instanceof UsedOnlyBy && Code::isBroken($Bound, $Part, $this->methodsOf(...))) {
-                    $errors[] = RuleErrorBuilder::message($Bound->message)->identifier('ratify.broken')->line(Code::lineOf($Part))->build();
+                if (! $Requirement->Expectation instanceof BeUsedOnlyBy && Code::isBroken($Requirement, $Part, $this->methodsOf(...))) {
+                    $errors[] = RuleErrorBuilder::message($Requirement->message)->identifier('ratify.broken')->line(Code::lineOf($Part))->build();
                 }
             }
 
-            foreach ($Asked->undecided as $Undecided) {
+            foreach ($Checks->undecided as $Undecided) {
                 $errors[] = RuleErrorBuilder::message("$Undecided->rule: $Undecided->message")->identifier('ratify.undecided')->line(Code::lineOf($Part))->build();
             }
         }

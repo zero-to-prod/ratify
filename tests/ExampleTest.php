@@ -38,7 +38,10 @@ it('is checked by a real analyser, which parses the classes itself', function ()
     ksort($found);
 
     expect($found)->toBe([
-        'src/Handlers/Orders.php' => ['handlers.suffix: The router finds them by name.'],
-        'src/Rules/LooseRule.php' => ['Acme\Rules.isFinal: A rule is a value.', 'Acme\Rules.isReadonly: A rule is a value.'],
+        'src/Handlers/Orders.php' => ['Acme\Handlers\Orders must have suffix Handler, because: The router finds them by name. [handlers.suffix]'],
+        'src/Rules/LooseRule.php' => [
+            'Acme\Rules\LooseRule must be final, because: A rule is a value. [Acme\Rules.beFinal]',
+            'Acme\Rules\LooseRule must be readonly, because: A rule is a value. [Acme\Rules.beReadonly]',
+        ],
     ]);
 });

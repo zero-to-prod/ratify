@@ -2,40 +2,41 @@
 
 namespace Tests\Interop;
 
+use Zerotoprod\Ratify\ClassesIn;
 use Zerotoprod\Ratify\Contribution;
-use Zerotoprod\Ratify\Exemption;
+use Zerotoprod\Ratify\EveryClass;
+use Zerotoprod\Ratify\Exempt;
 use Zerotoprod\Ratify\Expectation;
-use Zerotoprod\Ratify\Expectations\HasAttributes;
-use Zerotoprod\Ratify\Expectations\HasMethods;
-use Zerotoprod\Ratify\Expectations\HasNoConstructor;
-use Zerotoprod\Ratify\Expectations\HasSuffix;
-use Zerotoprod\Ratify\Expectations\IsFinal;
-use Zerotoprod\Ratify\Expectations\IsInvokable;
-use Zerotoprod\Ratify\Expectations\IsKind;
-use Zerotoprod\Ratify\Expectations\IsReadonly;
-use Zerotoprod\Ratify\Expectations\LacksAttributes;
-use Zerotoprod\Ratify\Expectations\LacksSuffix;
-use Zerotoprod\Ratify\Expectations\MayNotBeKind;
-use Zerotoprod\Ratify\Expectations\MayNotExtend;
-use Zerotoprod\Ratify\Expectations\MayNotImplement;
-use Zerotoprod\Ratify\Expectations\MayNotUse;
-use Zerotoprod\Ratify\Expectations\MayUse;
-use Zerotoprod\Ratify\Expectations\MustExtend;
-use Zerotoprod\Ratify\Expectations\MustImplement;
-use Zerotoprod\Ratify\Expectations\NoPublicMethodsBesides;
-use Zerotoprod\Ratify\Expectations\ParametersInjected;
-use Zerotoprod\Ratify\Expectations\ParametersOrdered;
-use Zerotoprod\Ratify\Expectations\Returns;
-use Zerotoprod\Ratify\Expectations\UsedOnlyBy;
-use Zerotoprod\Ratify\Expectations\UsesTraits;
+use Zerotoprod\Ratify\Expectations\BeFinal;
+use Zerotoprod\Ratify\Expectations\BeInvokable;
+use Zerotoprod\Ratify\Expectations\BeOfKind;
+use Zerotoprod\Ratify\Expectations\BeReadonly;
+use Zerotoprod\Ratify\Expectations\BeUsedOnlyBy;
+use Zerotoprod\Ratify\Expectations\Extend;
+use Zerotoprod\Ratify\Expectations\ExtendNothing;
+use Zerotoprod\Ratify\Expectations\HaveAttributes;
+use Zerotoprod\Ratify\Expectations\HaveMethods;
+use Zerotoprod\Ratify\Expectations\HaveNoConstructor;
+use Zerotoprod\Ratify\Expectations\HaveNoPublicMethodsBesides;
+use Zerotoprod\Ratify\Expectations\HaveParameterAttributes;
+use Zerotoprod\Ratify\Expectations\HaveReturnType;
+use Zerotoprod\Ratify\Expectations\HaveSuffix;
+use Zerotoprod\Ratify\Expectations\Implement;
+use Zerotoprod\Ratify\Expectations\NotBeOfKind;
+use Zerotoprod\Ratify\Expectations\NotExtend;
+use Zerotoprod\Ratify\Expectations\NotHaveAttributes;
+use Zerotoprod\Ratify\Expectations\NotHaveSuffix;
+use Zerotoprod\Ratify\Expectations\NotImplement;
+use Zerotoprod\Ratify\Expectations\NotUse;
+use Zerotoprod\Ratify\Expectations\OrderParametersBy;
+use Zerotoprod\Ratify\Expectations\UseOnly;
+use Zerotoprod\Ratify\Expectations\UseTraits;
 use Zerotoprod\Ratify\Kind;
 use Zerotoprod\Ratify\Ratify;
-use Zerotoprod\Ratify\Rule;
 use Zerotoprod\Ratify\Selector;
 use Zerotoprod\Ratify\Selectors\Implementing;
 use Zerotoprod\Ratify\Selectors\In;
 use Zerotoprod\Ratify\Selectors\Not;
-use Zerotoprod\Ratify\Shape;
 
 /**
  * What holds a tool to what it says that it checks. For each expectation there is a folder, with a file for each kind that it is asked
@@ -55,18 +56,18 @@ final class Cases
         $support = '\\'.self::support;
 
         return [
-            'IsFinal' => [
-                'expect' => new IsFinal,
+            'BeFinal' => [
+                'expect' => new BeFinal,
                 'broken' => ['Open' => 'class Open {}'],
                 'kept' => ['Sealed' => 'final class Sealed {}', 'Free' => 'interface Free {}'],
             ],
-            'IsReadonly' => [
-                'expect' => new IsReadonly,
+            'BeReadonly' => [
+                'expect' => new BeReadonly,
                 'broken' => ['Loose' => 'final class Loose { public function __construct(public int $one) {} }'],
                 'kept' => ['Fixed' => 'final readonly class Fixed { public function __construct(public int $one) {} }'],
             ],
-            'IsInvokable' => [
-                'expect' => new IsInvokable,
+            'BeInvokable' => [
+                'expect' => new BeInvokable,
                 'broken' => ['Mute' => 'class Mute {}', 'MuteTrait' => 'trait MuteTrait {}', 'MuteContract' => 'interface MuteContract {}', 'MuteEnum' => 'enum MuteEnum { case One; }'],
                 'kept' => [
                     'Says' => 'class Says { public function __invoke(): int { return 1; } }',
@@ -76,64 +77,64 @@ final class Cases
                     'SaysEnum' => 'enum SaysEnum { case One; public function __invoke(): int { return 1; } }',
                 ],
             ],
-            'IsKind' => [
-                'expect' => new IsKind(Kind::Interface_),
+            'BeOfKind' => [
+                'expect' => new BeOfKind(Kind::Interface_),
                 'broken' => ['Plain' => 'class Plain {}', 'PlainTrait' => 'trait PlainTrait {}', 'PlainEnum' => 'enum PlainEnum {}'],
                 'kept' => ['Contract' => 'interface Contract {}'],
             ],
             'IsKindBacked' => [
-                'expect' => new IsKind(Kind::Enum, 'string'),
+                'expect' => new BeOfKind(Kind::Enum, 'string'),
                 'broken' => ['Pure' => 'enum Pure { case One; }', 'Number' => 'enum Number: int { case One = 1; }'],
                 'kept' => ['Text' => 'enum Text: string { case One = "one"; }'],
             ],
-            'MayNotBeKind' => [
-                'expect' => new MayNotBeKind(Kind::Trait_),
+            'NotBeOfKind' => [
+                'expect' => new NotBeOfKind(Kind::Trait_),
                 'broken' => ['Shared' => 'trait Shared {}'],
                 'kept' => ['Plain' => 'class Plain {}', 'Contract' => 'interface Contract {}', 'Pure' => 'enum Pure {}'],
             ],
-            'HasSuffix' => [
-                'expect' => new HasSuffix('Part'),
+            'HaveSuffix' => [
+                'expect' => new HaveSuffix('Part'),
                 'broken' => ['One' => 'class One {}', 'OneTrait' => 'trait OneTrait {}', 'OneContract' => 'interface OneContract {}', 'OneEnum' => 'enum OneEnum {}'],
                 'kept' => ['APart' => 'class APart {}', 'BPart' => 'trait BPart {}', 'CPart' => 'interface CPart {}', 'DPart' => 'enum DPart {}'],
             ],
-            'LacksSuffix' => [
-                'expect' => new LacksSuffix('Part'),
+            'NotHaveSuffix' => [
+                'expect' => new NotHaveSuffix('Part'),
                 'broken' => ['APart' => 'class APart {}', 'BPart' => 'trait BPart {}', 'CPart' => 'interface CPart {}', 'DPart' => 'enum DPart {}'],
                 'kept' => ['One' => 'class One {}', 'OneTrait' => 'trait OneTrait {}', 'OneContract' => 'interface OneContract {}', 'OneEnum' => 'enum OneEnum {}'],
             ],
-            'HasAttributes' => [
-                'expect' => new HasAttributes(self::support.'\Marker'),
+            'HaveAttributes' => [
+                'expect' => new HaveAttributes(self::support.'\Marker'),
                 'broken' => ['Bare' => 'class Bare {}', 'BareTrait' => 'trait BareTrait {}', 'BareContract' => 'interface BareContract {}', 'BareEnum' => 'enum BareEnum {}'],
                 'kept' => [
                     'Marked' => "#[$support\\Marker] class Marked {}", 'MarkedTrait' => "#[$support\\Marker] trait MarkedTrait {}",
                     'MarkedContract' => "#[$support\\Marker] interface MarkedContract {}", 'MarkedEnum' => "#[$support\\Marker] enum MarkedEnum {}",
                 ],
             ],
-            'LacksAttributes' => [
-                'expect' => new LacksAttributes(self::support.'\Marker'),
+            'NotHaveAttributes' => [
+                'expect' => new NotHaveAttributes(self::support.'\Marker'),
                 'broken' => [
                     'Marked' => "#[$support\\Marker] class Marked {}", 'MarkedTrait' => "#[$support\\Marker] trait MarkedTrait {}",
                     'MarkedContract' => "#[$support\\Marker] interface MarkedContract {}", 'MarkedEnum' => "#[$support\\Marker] enum MarkedEnum {}",
                 ],
                 'kept' => ['Bare' => 'class Bare {}', 'BareTrait' => 'trait BareTrait {}', 'BareContract' => 'interface BareContract {}', 'BareEnum' => 'enum BareEnum {}'],
             ],
-            'MustExtend' => [
-                'expect' => new MustExtend(self::support.'\Base'),
+            'Extend' => [
+                'expect' => new Extend(self::support.'\Base'),
                 'broken' => ['Alone' => 'class Alone {}'],
                 'kept' => ['Child' => "class Child extends $support\\Base {}", 'Grandchild' => "class Grandchild extends $support\\Middle {}"],
             ],
-            'ExtendsNothing' => [
-                'expect' => new MustExtend(null),
+            'ExtendNothing' => [
+                'expect' => new ExtendNothing,
                 'broken' => ['Child' => "class Child extends $support\\Base {}"],
                 'kept' => ['Alone' => 'class Alone {}'],
             ],
-            'MayNotExtend' => [
-                'expect' => new MayNotExtend(self::support.'\Base'),
+            'NotExtend' => [
+                'expect' => new NotExtend(self::support.'\Base'),
                 'broken' => ['Child' => "class Child extends $support\\Base {}", 'Grandchild' => "class Grandchild extends $support\\Middle {}"],
                 'kept' => ['Alone' => 'class Alone {}'],
             ],
-            'MustImplement' => [
-                'expect' => new MustImplement(self::support.'\Contract'),
+            'Implement' => [
+                'expect' => new Implement(self::support.'\Contract'),
                 'broken' => ['Bare' => 'class Bare {}', 'BareEnum' => 'enum BareEnum {}', 'BareContract' => 'interface BareContract {}'],
                 'kept' => [
                     'Bound' => "class Bound implements $support\\Contract {}", 'BoundAbove' => "class BoundAbove extends $support\\Bound {}",
@@ -141,28 +142,28 @@ final class Cases
                 ],
             ],
             'MustImplementBoth' => [
-                'expect' => new MustImplement(self::support.'\Contract', self::support.'\CanRun'),
+                'expect' => new Implement(self::support.'\Contract', self::support.'\CanRun'),
                 'broken' => ['One' => "class One implements $support\\Contract {}"],
                 'kept' => ['Two' => "class Two implements $support\\CanRun, $support\\Contract { public function run(): void {} }"],
             ],
-            'MayNotImplement' => [
-                'expect' => new MayNotImplement(self::support.'\Contract'),
+            'NotImplement' => [
+                'expect' => new NotImplement(self::support.'\Contract'),
                 'broken' => [
                     'Bound' => "class Bound implements $support\\Contract {}", 'BoundAbove' => "class BoundAbove extends $support\\Bound {}",
                     'BoundEnum' => "enum BoundEnum implements $support\\Contract {}", 'BoundContract' => "interface BoundContract extends $support\\Contract {}",
                 ],
                 'kept' => ['Bare' => 'class Bare {}', 'BareEnum' => 'enum BareEnum {}', 'BareContract' => 'interface BareContract {}'],
             ],
-            'UsesTraits' => [
-                'expect' => new UsesTraits(self::support.'\Helps'),
+            'UseTraits' => [
+                'expect' => new UseTraits(self::support.'\Helps'),
                 'broken' => ['Bare' => 'class Bare {}', 'BareEnum' => 'enum BareEnum {}', 'BareTrait' => 'trait BareTrait {}'],
                 'kept' => [
                     'Helped' => "class Helped { use $support\\Helps; }", 'HelpedEnum' => "enum HelpedEnum { use $support\\Helps; }",
                     'HelpedTrait' => "trait HelpedTrait { use $support\\Helps; }",
                 ],
             ],
-            'HasMethods' => [
-                'expect' => new HasMethods('run'),
+            'HaveMethods' => [
+                'expect' => new HaveMethods('run'),
                 'broken' => ['Bare' => 'class Bare {}', 'BareTrait' => 'trait BareTrait {}', 'BareContract' => 'interface BareContract {}', 'BareEnum' => 'enum BareEnum {}'],
                 'kept' => [
                     'RunsAbove' => "class RunsAbove extends $support\\Able {}", 'RunsByTrait' => "class RunsByTrait { use $support\\Runs; }",
@@ -171,8 +172,8 @@ final class Cases
                     'RunsContract' => 'interface RunsContract { public function run(): void; }', 'RunsEnum' => 'enum RunsEnum { public function run(): void {} }',
                 ],
             ],
-            'HasNoConstructor' => [
-                'expect' => new HasNoConstructor,
+            'HaveNoConstructor' => [
+                'expect' => new HaveNoConstructor,
                 'broken' => [
                     'MadeAbove' => "class MadeAbove extends $support\\Able {}",
                     'Made' => 'class Made { public function __construct() {} }', 'MadeTrait' => 'trait MadeTrait { public function __construct() {} }',
@@ -180,8 +181,8 @@ final class Cases
                 ],
                 'kept' => ['Bare' => 'class Bare {}', 'BareTrait' => 'trait BareTrait {}', 'BareContract' => 'interface BareContract {}'],
             ],
-            'NoPublicMethodsBesides' => [
-                'expect' => new NoPublicMethodsBesides('run'),
+            'HaveNoPublicMethodsBesides' => [
+                'expect' => new HaveNoPublicMethodsBesides('run'),
                 'broken' => [
                     'MoreAbove' => "class MoreAbove extends $support\\Able {}", 'MoreByTrait' => "class MoreByTrait { use $support\\Stops; }",
                     'More' => 'class More { public function run(): void {} public function stop(): void {} }', 'MoreTrait' => 'trait MoreTrait { public function stop(): void {} }',
@@ -194,8 +195,8 @@ final class Cases
                     'RunsEnum' => 'enum RunsEnum: string { case One = "one"; public function run(): void {} }',
                 ],
             ],
-            'ParametersInjected' => [
-                'expect' => new ParametersInjected([self::support => self::support.'\Inject']),
+            'HaveParameterAttributes' => [
+                'expect' => new HaveParameterAttributes([self::support => self::support.'\Inject']),
                 'broken' => [
                     'Asks' => "class Asks { public function __construct($support\\Base \$Base) {} }",
                     'AsksLater' => "class AsksLater { public function run($support\\Base \$Base): void {} }",
@@ -209,8 +210,8 @@ final class Cases
                     'GivenTrait' => "trait GivenTrait { public function run(#[$support\\Inject] $support\\Base \$Base): void {} }",
                 ],
             ],
-            'ParametersOrdered' => [
-                'expect' => new ParametersOrdered([self::support.'\First', self::support.'\Second']),
+            'OrderParametersBy' => [
+                'expect' => new OrderParametersBy([self::support.'\First', self::support.'\Second']),
                 'broken' => [
                     'Mixed' => "class Mixed { public function run(#[$support\\Second] int \$two, #[$support\\First] int \$one): void {} }",
                     'MixedTrait' => "trait MixedTrait { public function run(#[$support\\Second] int \$two, #[$support\\First] int \$one): void {} }",
@@ -218,8 +219,8 @@ final class Cases
                 ],
                 'kept' => ['Ordered' => "class Ordered { public function run(#[$support\\First] int \$one, #[$support\\Second] int \$two): void {} }"],
             ],
-            'Returns' => [
-                'expect' => new Returns('int', of: 'run'),
+            'HaveReturnType' => [
+                'expect' => new HaveReturnType('int', on: 'run'),
                 'broken' => [
                     'Text' => 'class Text { public function run(): string { return ""; } }', 'TextTrait' => 'trait TextTrait { public function run(): string { return ""; } }',
                     'TextContract' => 'interface TextContract { public function run(): string; }', 'TextEnum' => 'enum TextEnum { public function run(): string { return ""; } }',
@@ -232,7 +233,7 @@ final class Cases
                 'kept' => ['Number' => 'class Number { public function __construct() {} public function Run(): int { return 1; } public function name(): string { return ""; } }'],
             ],
             'ReturnsNullable' => [
-                'expect' => new Returns('?'.self::support.'\Base', of: 'run'),
+                'expect' => new HaveReturnType('?'.self::support.'\Base', on: 'run'),
                 'broken' => ['Never' => "class Never { public function run(): $support\\Base { return new $support\\Base; } }"],
                 // It is the same type, however it is written.
                 'kept' => [
@@ -240,8 +241,8 @@ final class Cases
                     'Long' => "class Long { public function run(): null|$support\\Base { return null; } }",
                 ],
             ],
-            'MayUse' => [
-                'expect' => new MayUse(['Interop\MayUse', self::support.'\Base']),
+            'UseOnly' => [
+                'expect' => new UseOnly(['Interop\UseOnly', self::support.'\Base']),
                 'broken' => [
                     'Reaches' => "class Reaches { public function run(): object { return new $support\\Bound; } }",
                     'ReachesTrait' => "trait ReachesTrait { public function run(): object { return new $support\\Bound; } }",
@@ -251,12 +252,12 @@ final class Cases
                 'kept' => ['Stays' => "class Stays extends $support\\Base { public function run(): object { return new \\ArrayObject([strlen('one'), self::class, new Stays]); } }"],
             ],
             'MayUseFunction' => [
-                'expect' => new MayUse('Interop\MayUseFunction'),
+                'expect' => new UseOnly('Interop\MayUseFunction'),
                 'broken' => ['Calls' => "class Calls { public function run(): int { return $support\\help(); } }"],
                 'kept' => ['Counts' => "class Counts { public function run(): int { return strlen('one'); } }"],
             ],
-            'MayNotUse' => [
-                'expect' => new MayNotUse(self::support.'\*ound'),
+            'NotUse' => [
+                'expect' => new NotUse(self::support.'\*ound'),
                 'broken' => [
                     'Reaches' => "class Reaches { public function run(): object { return new $support\\Bound; } }",
                     'ReachesTrait' => "trait ReachesTrait { public function run(): object { return new $support\\Bound; } }",
@@ -271,17 +272,17 @@ final class Cases
             ],
             // Of a file without a class, which only a selector finds.
             'Files' => [
-                'expect' => new MayNotUse(self::support.'\Bound'),
+                'expect' => new NotUse(self::support.'\Bound'),
                 'select' => new Not(new In('Interop')),
                 'broken' => ['makes' => "function makes(): object { return new $support\\Bound; }"],
                 'kept' => ['counts' => "use Interop\Support\Bound; function counts(): int { return $support\\help(); }"],
             ],
-            'UsedOnlyBy' => [
-                'expect' => new UsedOnlyBy('Interop\UsedOnlyBy\Allowed'),
+            'BeUsedOnlyBy' => [
+                'expect' => new BeUsedOnlyBy('Interop\BeUsedOnlyBy\Allowed'),
                 // Asked of what is in Guarded, and broken by what is not.
-                'on' => 'Interop\UsedOnlyBy\Guarded',
-                'broken' => ['Other\Intruder' => 'class Intruder { public function run(): object { return new \Interop\UsedOnlyBy\Guarded\Secret; } }', 'Other\intrudes' => 'function intrudes(): object { return new \Interop\UsedOnlyBy\Guarded\Secret; }'],
-                'kept' => ['Guarded\Secret' => 'class Secret {}', 'Allowed\Friend' => 'class Friend { public function run(): object { return new \Interop\UsedOnlyBy\Guarded\Secret; } }'],
+                'on' => 'Interop\BeUsedOnlyBy\Guarded',
+                'broken' => ['Other\Intruder' => 'class Intruder { public function run(): object { return new \Interop\BeUsedOnlyBy\Guarded\Secret; } }', 'Other\intrudes' => 'function intrudes(): object { return new \Interop\BeUsedOnlyBy\Guarded\Secret; }'],
+                'kept' => ['Guarded\Secret' => 'class Secret {}', 'Allowed\Friend' => 'class Friend { public function run(): object { return new \Interop\BeUsedOnlyBy\Guarded\Secret; } }'],
             ],
         ];
     }
@@ -332,9 +333,9 @@ final class Cases
     public const array lost = ['src/Undecided/Lost.php' => "<?php\n\nnamespace Interop\\Undecided;\n\nfinal class Lost extends \\Interop\\Gone\\Base {}\n"];
 
     /** The rule that depends on that. */
-    public static function undecided(Expectation $Expectation): Rule
+    public static function undecided(Expectation $Expectation): EveryClass
     {
-        return new Rule('undecided', new Implementing('Interop\Gone\Contract'), $Expectation, because: 'Undecided.', optional: true);
+        return new EveryClass(new Implementing('Interop\Gone\Contract'), must: $Expectation, because: 'Undecided.', name: 'undecided', mayMatchNothing: true);
     }
 
     /**
@@ -373,14 +374,14 @@ final class Cases
      *
      * @param  list<Contribution>  $tools
      * @param  list<class-string<Expectation>>  $supports
-     * @param  list<Contribution|Exemption>  $more
+     * @param  list<Contribution|Exempt>  $more
      */
     public static function ratify(string $root, array $tools, array $supports, array $more = [], bool $fix = true): Ratify
     {
         $shapes = [];
 
         foreach (self::of($supports) as $case => $one) {
-            $shapes[] = isset($one['select']) ? new Rule($case, $one['select'], $one['expect'], because: "$case.", fix: $fix) : new Shape($one['on'] ?? "Interop\\$case", $one['expect'], because: "$case.", fix: $fix);
+            $shapes[] = isset($one['select']) ? new EveryClass($one['select'], must: $one['expect'], because: "$case.", name: $case, mayAutoFix: $fix) : new ClassesIn($one['on'] ?? "Interop\\$case", must: $one['expect'], because: "$case.", mayAutoFix: $fix);
         }
 
         return new Ratify($root, [...$tools, ...$shapes, ...$more], ['Interop' => 'src']);

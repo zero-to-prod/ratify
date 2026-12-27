@@ -3,10 +3,10 @@
 namespace Zerotoprod\Ratify\Selectors;
 
 use InvalidArgumentException;
+use Zerotoprod\Ratify\IncompleteSubject;
 use Zerotoprod\Ratify\Selector;
 use Zerotoprod\Ratify\Subject;
 use Zerotoprod\Ratify\UnresolvedSubject;
-use Zerotoprod\Ratify\UnsaidSubject;
 
 /** What any of them means. It captures the names that all of them do. */
 final readonly class AnyOf implements HoldsSelectors
@@ -38,7 +38,7 @@ final readonly class AnyOf implements HoldsSelectors
         foreach ($this->Selectors as $Selector) {
             try {
                 $captures = $Selector->match($Subject);
-            } catch (UnresolvedSubject|UnsaidSubject $Thrown) {
+            } catch (UnresolvedSubject|IncompleteSubject $Thrown) {
                 $Unresolved = $Thrown;
 
                 continue;

@@ -41,51 +41,51 @@ final readonly class Subject
     /**
      * @return list<string>
      *
-     * @throws UnsaidSubject
+     * @throws IncompleteSubject
      */
     public function parents(): array
     {
-        return $this->parents ?? throw new UnsaidSubject($this, 'parents');
+        return $this->parents ?? throw new IncompleteSubject($this, 'parents');
     }
 
     /**
      * @return list<string>
      *
-     * @throws UnsaidSubject
+     * @throws IncompleteSubject
      */
     public function interfaces(): array
     {
-        return $this->interfaces ?? throw new UnsaidSubject($this, 'interfaces');
+        return $this->interfaces ?? throw new IncompleteSubject($this, 'interfaces');
     }
 
     /**
      * @return list<string>
      *
-     * @throws UnsaidSubject
+     * @throws IncompleteSubject
      */
     public function traits(): array
     {
-        return $this->traits ?? throw new UnsaidSubject($this, 'traits');
+        return $this->traits ?? throw new IncompleteSubject($this, 'traits');
     }
 
     /**
      * @return list<string>
      *
-     * @throws UnsaidSubject
+     * @throws IncompleteSubject
      */
     public function attributes(): array
     {
-        return $this->attributes ?? throw new UnsaidSubject($this, 'attributes');
+        return $this->attributes ?? throw new IncompleteSubject($this, 'attributes');
     }
 
     /**
      * @return list<string>
      *
-     * @throws UnsaidSubject
+     * @throws IncompleteSubject
      */
     public function unresolved(): array
     {
-        return $this->unresolved ?? throw new UnsaidSubject($this, 'unresolved');
+        return $this->unresolved ?? throw new IncompleteSubject($this, 'unresolved');
     }
 
     /**

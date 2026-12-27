@@ -1,53 +1,53 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Ratify definition, version 3",
-  "description": "`asked` says what each class is held to, and is what a tool reads. A tool reports a row that has its name in `tools` and an expectation that it does not know as not checked, and never as a pass, and so it does all that has its name in `undecided`. A file that declares nothing, such as one of functions, may be asked something too. It ignores a field that it does not know.",
+  "title": "Ratify definition, version 4",
+  "description": "`checks` says what each class must meet, and is what a tool reads. A tool reports a row that has its name in `tools` and an expectation that it does not know as not checked, and never as a pass, and so it does all that has its name in `undecided`. A file that declares nothing, such as one of functions, may be asked something too. It ignores a field that it does not know.",
   "type": "object",
   "required": [
     "version",
-    "source",
-    "shapes",
-    "rules",
-    "covers",
-    "exemptions",
+    "namespaces",
+    "classesIn",
+    "everyClass",
+    "codeLivesIn",
+    "exempt",
     "replaced",
     "omitted",
-    "skipped",
-    "planted",
+    "notUsing",
+    "skipping",
     "tools",
     "contributions",
-    "asked",
+    "checks",
     "undecided",
-    "off",
+    "disabledRules",
     "problems"
   ],
   "properties": {
     "version": {
-      "const": 3
+      "const": 4
     },
-    "source": {
+    "namespaces": {
       "type": "object",
       "additionalProperties": {
         "type": "string"
       }
     },
-    "shapes": {
+    "classesIn": {
       "type": "object",
-      "description": "What each folder says of each slot, by folder and then by slot, with what every preset adds to it. For people, and to compare. A tool reads `asked`.",
+      "description": "What each folder says of each slot, by folder and then by slot, with what every preset adds to it. For people, and to compare. A tool reads `checks`.",
       "additionalProperties": {
         "type": "object",
         "additionalProperties": {
           "type": "object",
           "required": [
-            "expect",
+            "must",
             "because",
-            "fix",
+            "mayAutoFix",
             "except",
-            "optional",
+            "mayBeMissing",
             "from"
           ],
           "properties": {
-            "expect": {
+            "must": {
               "description": "null: what a folder above asks is not asked here.",
               "anyOf": [
                 {
@@ -64,7 +64,7 @@
                 "null"
               ]
             },
-            "fix": {
+            "mayAutoFix": {
               "type": "boolean"
             },
             "except": {
@@ -74,7 +74,7 @@
                 "type": "string"
               }
             },
-            "optional": {
+            "mayBeMissing": {
               "description": "Whether the folder may be missing.",
               "type": "boolean"
             },
@@ -88,25 +88,25 @@
         }
       }
     },
-    "rules": {
+    "everyClass": {
       "type": "object",
       "additionalProperties": {
         "type": "object",
         "required": [
           "select",
-          "expect",
+          "must",
           "because",
-          "fix",
-          "optional",
+          "mayAutoFix",
+          "mayMatchNothing",
           "from"
         ],
         "properties": {
           "select": {
             "type": "object",
-            "description": "For people, and to compare. A tool reads `asked`.",
+            "description": "For people, and to compare. A tool reads `checks`.",
             "minProperties": 1
           },
-          "expect": {
+          "must": {
             "type": "array",
             "items": {
               "$ref": "#/$defs/expectation"
@@ -115,10 +115,10 @@
           "because": {
             "type": "string"
           },
-          "fix": {
+          "mayAutoFix": {
             "type": "boolean"
           },
-          "optional": {
+          "mayMatchNothing": {
             "type": "boolean"
           },
           "from": {
@@ -130,23 +130,23 @@
         }
       }
     },
-    "covers": {
+    "codeLivesIn": {
       "type": "object",
       "additionalProperties": {
         "type": "object",
         "required": [
-          "below",
-          "optional",
-          "classes"
+          "includingSubfolders",
+          "mayBeMissing",
+          "eachContaining"
         ],
         "properties": {
-          "below": {
+          "includingSubfolders": {
             "type": "boolean"
           },
-          "optional": {
+          "mayBeMissing": {
             "type": "boolean"
           },
-          "classes": {
+          "eachContaining": {
             "type": "array",
             "items": {
               "type": "string"
@@ -155,24 +155,24 @@
         }
       }
     },
-    "exemptions": {
+    "exempt": {
       "type": "array",
       "items": {
         "type": "object",
         "required": [
-          "of",
-          "in",
+          "from",
+          "subjects",
           "because",
-          "optional"
+          "mayChangeNothing"
         ],
         "properties": {
-          "of": {
+          "from": {
             "type": "array",
             "items": {
               "type": "string"
             }
           },
-          "in": {
+          "subjects": {
             "type": "array",
             "items": {
               "type": "string"
@@ -181,7 +181,7 @@
           "because": {
             "type": "string"
           },
-          "optional": {
+          "mayChangeNothing": {
             "type": "boolean"
           }
         }
@@ -283,7 +283,7 @@
         }
       }
     },
-    "skipped": {
+    "notUsing": {
       "type": "array",
       "items": {
         "type": "object",
@@ -304,7 +304,7 @@
         }
       }
     },
-    "planted": {
+    "skipping": {
       "type": "array",
       "items": {
         "type": "string"
@@ -340,7 +340,7 @@
         }
       }
     },
-    "asked": {
+    "checks": {
       "description": "By path from the root, and then by class. A file that declares nothing has the class `` and an anonymous class has `@` and its line. null: it was not asked for.",
       "anyOf": [
         {
@@ -353,18 +353,18 @@
                 "type": "object",
                 "required": [
                   "rule",
-                  "expect",
+                  "must",
                   "because",
                   "message",
                   "line",
-                  "fix",
+                  "mayAutoFix",
                   "tools"
                 ],
                 "properties": {
                   "rule": {
                     "type": "string"
                   },
-                  "expect": {
+                  "must": {
                     "$ref": "#/$defs/expectation"
                   },
                   "because": {
@@ -374,7 +374,7 @@
                     ]
                   },
                   "message": {
-                    "description": "What to report when it is broken: the rule, and why when that was said.",
+                    "description": "What to report when it is broken: who must do what, why when that was said, and the rule.",
                     "type": "string"
                   },
                   "line": {
@@ -384,7 +384,7 @@
                       "null"
                     ]
                   },
-                  "fix": {
+                  "mayAutoFix": {
                     "type": "boolean"
                   },
                   "tools": {
@@ -411,7 +411,7 @@
       ]
     },
     "undecided": {
-      "description": "In the form of `asked`: what cannot be said, which is not a pass.",
+      "description": "In the form of `checks`: what cannot be said, which is not a pass.",
       "anyOf": [
         {
           "type": "object",
@@ -456,7 +456,7 @@
         }
       ]
     },
-    "off": {
+    "disabledRules": {
       "description": "Where the rules of a tool itself are off, by tool. null: it was not asked for.",
       "anyOf": [
         {
@@ -470,7 +470,7 @@
                 "path",
                 "class",
                 "because",
-                "optional"
+                "mayChangeNothing"
               ],
               "properties": {
                 "rule": {
@@ -489,7 +489,7 @@
                 "because": {
                   "type": "string"
                 },
-                "optional": {
+                "mayChangeNothing": {
                   "description": "Whether there may be nothing to ignore.",
                   "type": "boolean"
                 }
@@ -539,21 +539,21 @@
       "maxProperties": 1,
       "description": "Its name, with true, its value, or its values. Those of a tool or a project have a name with the vendor or tool before it.",
       "properties": {
-        "isFinal": {
+        "beFinal": {
           "const": true
         },
-        "isReadonly": {
+        "beReadonly": {
           "const": true
         },
-        "isInvokable": {
+        "beInvokable": {
           "description": "By an `__invoke()` that is written in it or inherited.",
           "const": true
         },
-        "hasNoConstructor": {
+        "haveNoConstructor": {
           "description": "It inherits none either.",
           "const": true
         },
-        "isKind": {
+        "beOfKind": {
           "anyOf": [
             {
               "enum": [
@@ -567,7 +567,7 @@
               "type": "object",
               "required": [
                 "value",
-                "backing"
+                "backedBy"
               ],
               "properties": {
                 "value": {
@@ -578,7 +578,7 @@
                     "trait"
                   ]
                 },
-                "backing": {
+                "backedBy": {
                   "enum": [
                     "string",
                     "int"
@@ -588,7 +588,7 @@
             }
           ]
         },
-        "mayNotBeKind": {
+        "notBeOfKind": {
           "type": "array",
           "items": {
             "enum": [
@@ -599,88 +599,88 @@
             ]
           }
         },
-        "hasSuffix": {
+        "haveSuffix": {
           "type": "string"
         },
-        "lacksSuffix": {
+        "notHaveSuffix": {
           "description": "It ends with none of them.",
           "type": "array",
           "items": {
             "type": "string"
           }
         },
-        "mustExtend": {
-          "description": "At any depth. null: it extends nothing.",
-          "type": [
-            "string",
-            "null"
-          ]
+        "extend": {
+          "description": "At any depth.",
+          "type": "string"
         },
-        "mayNotExtend": {
+        "extendNothing": {
+          "const": true
+        },
+        "notExtend": {
           "description": "None of them, at any depth.",
           "type": "array",
           "items": {
             "type": "string"
           }
         },
-        "mustImplement": {
+        "implement": {
           "description": "Each of them, at any depth.",
           "type": "array",
           "items": {
             "type": "string"
           }
         },
-        "mayNotImplement": {
+        "notImplement": {
           "description": "None of them, at any depth.",
           "type": "array",
           "items": {
             "type": "string"
           }
         },
-        "usesTraits": {
+        "useTraits": {
           "type": "array",
           "items": {
             "type": "string"
           }
         },
-        "hasAttributes": {
+        "haveAttributes": {
           "type": "array",
           "items": {
             "type": "string"
           }
         },
-        "lacksAttributes": {
+        "notHaveAttributes": {
           "type": "array",
           "items": {
             "type": "string"
           }
         },
-        "hasMethods": {
+        "haveMethods": {
           "description": "Written in it or inherited. Case is ignored.",
           "type": "array",
           "items": {
             "type": "string"
           }
         },
-        "noPublicMethodsBesides": {
+        "haveNoPublicMethodsBesides": {
           "description": "Written in it or inherited. Case is ignored, and what PHP gives every enum does not count.",
           "type": "array",
           "items": {
             "type": "string"
           }
         },
-        "returns": {
+        "haveReturnType": {
           "type": "object",
           "required": [
             "value",
-            "of"
+            "on"
           ],
           "properties": {
             "value": {
               "description": "A type is what it means, and not how it is written: `?int` is `int|null`, and the order and the case of the names say nothing. Names are in full.",
               "type": "string"
             },
-            "of": {
+            "on": {
               "description": "The methods. One that is not there, or has no type, does not keep it.",
               "type": "array",
               "items": {
@@ -689,29 +689,29 @@
             }
           }
         },
-        "parametersInjected": {
+        "haveParameterAttributes": {
           "description": "The attribute that a parameter has, by the namespace of its class. In the public methods that are written in it.",
           "type": "object",
           "additionalProperties": {
             "type": "string"
           }
         },
-        "parametersOrdered": {
+        "orderParametersBy": {
           "description": "Attributes of parameters, in the order that they come in.",
           "type": "array",
           "items": {
             "type": "string"
           }
         },
-        "mayUse": {
+        "useOnly": {
           "$ref": "#/$defs/used",
           "description": "It may use only these. It may always use itself, and what PHP itself declares."
         },
-        "mayNotUse": {
+        "notUse": {
           "$ref": "#/$defs/used",
           "description": "It may use none of these. It may always use itself."
         },
-        "usedOnlyBy": {
+        "beUsedOnlyBy": {
           "$ref": "#/$defs/used",
           "description": "Only these classes, and itself, may use it. With none, nothing may. It is broken in another file than the one that it is asked of."
         }

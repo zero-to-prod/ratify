@@ -4,7 +4,7 @@ use Tests\Interop\Cases;
 use Tests\Interop\Code;
 use Tests\Interop\Project;
 use Tests\Interop\Rector\Fix;
-use Zerotoprod\Ratify\Expectations\IsFinal;
+use Zerotoprod\Ratify\Expectations\BeFinal;
 use Zerotoprod\Ratify\ExternalTool;
 use Zerotoprod\Ratify\Ratify;
 use Zerotoprod\Ratify\Subject;
@@ -32,9 +32,9 @@ it('has Rector change all that breaks what is asked to what keeps it, and nothin
     $Ratify = Ratify::load("$Project->root/ratify.php");
     $broken = [];
 
-    foreach ($Ratify->checks($Ratify->tool(ExternalTool::class))->bounds as $Bound) {
-        foreach (Code::parse($Project->read($Bound->Subject->path)) as $Node) {
-            $Bound->Subject->class === (string) $Node->namespacedName && Code::isBroken($Bound, $Node) && $broken[] = $Bound->Subject->path;
+    foreach ($Ratify->allChecksFor($Ratify->tool(ExternalTool::class))->requirements as $Requirement) {
+        foreach (Code::parse($Project->read($Requirement->Subject->path)) as $Node) {
+            $Requirement->Subject->class === (string) $Node->namespacedName && Code::isBroken($Requirement, $Node) && $broken[] = $Requirement->Subject->path;
         }
     }
 
@@ -42,11 +42,11 @@ it('has Rector change all that breaks what is asked to what keeps it, and nothin
 });
 
 it('has Rector leave what may not be fixed, or not safely, for a tool that checks', function () {
-    $final = '[\\'.IsFinal::class.'::class]';
+    $final = '[\\'.BeFinal::class.'::class]';
     $files = [
-        'src/IsFinal/Parent_.php' => Cases::php('Interop\IsFinal', 'class Parent_ {}'),
-        'src/IsFinal/Child.php' => Cases::php('Interop\IsFinal', 'final class Child extends Parent_ {}'),
-        'src/IsFinal/Idea.php' => Cases::php('Interop\IsFinal', 'abstract class Idea {}'),
+        'src/BeFinal/Parent_.php' => Cases::php('Interop\BeFinal', 'class Parent_ {}'),
+        'src/BeFinal/Child.php' => Cases::php('Interop\BeFinal', 'final class Child extends Parent_ {}'),
+        'src/BeFinal/Idea.php' => Cases::php('Interop\BeFinal', 'abstract class Idea {}'),
     ];
     $Project = new Project(rectorTools, $final, $files, more: ', fix: false');
 
@@ -55,11 +55,11 @@ it('has Rector leave what may not be fixed, or not safely, for a tool that check
     // Another definition, on files that Rector has kept its results of.
     $Project->write('ratify.php', Project::definition(rectorTools, $final));
 
-    expect(rector($Project))->toBe(['src/IsFinal/Open.php']);
+    expect(rector($Project))->toBe(['src/BeFinal/Open.php']);
 
     $Ratify = Ratify::load("$Project->root/ratify.php");
-    $Parent = new Subject('src/IsFinal/Parent_.php', 'Interop\IsFinal\Parent_', $Ratify->Subjects->of('Interop\IsFinal\Parent_')?->kind);
+    $Parent = new Subject('src/BeFinal/Parent_.php', 'Interop\BeFinal\Parent_', $Ratify->Subjects->of('Interop\BeFinal\Parent_')?->kind);
 
     // It is still asked, and still broken.
-    expect($Ratify->checksFor($Ratify->tool(ExternalTool::class), $Parent)->bounds)->toHaveCount(1);
+    expect($Ratify->checksFor($Ratify->tool(ExternalTool::class), on: $Parent)->requirements)->toHaveCount(1);
 });
