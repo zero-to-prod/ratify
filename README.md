@@ -1279,6 +1279,9 @@ When omitting a `ClassesIn`, the entire rule is removed. Therefore, you will not
 
 The following integrations demonstrate how to connect Ratify to a variety of popular tools. Each integration consists of an adapter that you may copy into your project, a line that lists the tool in your `ratify.php` file, and the configuration of the tool itself. Before getting started, ensure that the `Tools` namespace has been added to your project's `composer.json` file, as described in the [quickstart](#creating-the-adapter).
 
+> [!NOTE]
+> If you would prefer not to write your own adapters, the [Ratify Plugins](https://github.com/zero-to-prod/ratify-plugins) package includes ready-made integrations for PHPStan, Rector, Pest, and Laravel Pint, as well as a variety of additional rules for projects that share Laravel's directory structure.
+
 <div class="overflow-auto">
 
 | Tool                                    | Responsibility | Expectations in the Example                      |
