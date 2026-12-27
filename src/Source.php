@@ -41,8 +41,6 @@ final readonly class Source
 
     /**
      * What a file is named for, whether or not it declares that, or the namespace of a folder. null when it is in none of these.
-     *
-     * @internal
      */
     public function classOf(string $path): ?string
     {

@@ -125,3 +125,17 @@ it('asks the folders below a namespace, and not the class', function (string $cl
     'one that does not' => ['Acme\Http\MailOne\Two\MailThree', false],
     'what is not below it' => ['Acme\Https\Two\Plain', true],
 ]);
+
+it('says which attributes a parameter needs', function (string $class, array $attributes) {
+    $Expectation = new Expectations\HaveParameterAttributes([
+        'Acme\Settings' => 'Config', 'Acme\Settings\Mail' => 'Mail', 'Acme\*\Current' => 'Current', 'Acme\Settings\<Name>' => 'Config',
+    ]);
+
+    expect($Expectation->attributesFor($class))->toBe($attributes);
+})->with([
+    'a namespace' => ['Acme\Settings\Queue', ['Config']],
+    'a class, and its namespace' => ['Acme\Settings\Mail', ['Config', 'Mail']],
+    'a *' => ['Acme\User\Current', ['Current']],
+    'another case' => ['acme\settings\mail', ['Config', 'Mail']],
+    'none' => ['Acme\Other', []],
+]);

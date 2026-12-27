@@ -60,29 +60,75 @@ final readonly class Place
     /** By path alone, as for a file that has several classes. */
     public function hasPath(string $path): bool
     {
-        $regex = str_replace('\*', '[^\/]*', preg_quote($this->path, '/'));
+        $regex = self::regex($this->path);
+        // A namespace means a folder whatever its case, as has() and found() do, and a path only as it is spelled.
+        $flags = $this->isName ? 'Di' : 'D';
 
-        return preg_match("/^$regex(?:\/|$)/D", $path) === 1 || ($this->isName && preg_match("/^$regex\.php$/D", $path) === 1);
+        return preg_match("/^$regex(?:\/|$)/$flags", $path) === 1 || ($this->isName && preg_match("/^$regex\.php$/$flags", $path) === 1);
     }
 
-    /** @return array<string, string|null> what is there, by path from the root, with the class when it is one */
+    /** @return array<string, string|null> what is there, by path from the root as it is spelled, with the class when it is one */
     public function found(): array
     {
-        $found = [];
+        // A namespace starts at its folder as `namespaces` has it, and only what comes after is looked for.
+        $base = $this->isName ? $this->Source->roots[(string) $this->Source->rootOf($this->name)] : '';
+        $below = ltrim(substr($this->path, strlen($base)), '/');
 
-        foreach (glob("{$this->Source->root}/$this->path", $this->isName ? GLOB_ONLYDIR : 0) ?: [] as $path) {
-            $found[$this->relative($path)] = null;
+        if ($below === '') {
+            return is_dir("{$this->Source->root}/$base") ? [$base => null] : [];
         }
 
-        foreach ($this->isName ? glob("{$this->Source->root}/$this->path.php") ?: [] : [] as $path) {
-            $found[$this->relative($path)] = $this->Source->classOf($this->relative($path));
+        $segments = explode('/', $below);
+        $last = (string) array_pop($segments);
+        $folders = [$base];
+
+        foreach ($segments as $segment) {
+            $folders = $this->listed($folders, $segment);
+        }
+
+        $found = [];
+
+        foreach ($this->listed($folders, $last) as $path) {
+            if (! $this->isName || is_dir("{$this->Source->root}/$path")) {
+                $found[$path] = null;
+            }
+        }
+
+        foreach ($this->isName ? $this->listed($folders, "$last.php") : [] as $path) {
+            $found[$path] = $this->Source->classOf($path);
         }
 
         return $found;
     }
 
-    private function relative(string $path): string
+    /**
+     * The disk is not asked whether a name is there, as one that ignores case says yes to any.
+     *
+     * @param  list<string>  $folders  from the root
+     * @return list<string> what these have that the segment means
+     */
+    private function listed(array $folders, string $segment): array
     {
-        return substr($path, strlen("{$this->Source->root}/"));
+        $regex = '/^'.self::regex($segment).($this->isName ? '$/Di' : '$/D');
+        $listed = [];
+
+        foreach ($folders as $folder) {
+            $path = rtrim("{$this->Source->root}/$folder", '/');
+
+            foreach (is_dir($path) ? scandir($path) ?: [] : [] as $entry) {
+                // What is hidden is meant only by a segment that is too.
+                if (preg_match($regex, $entry) === 1 && ($entry[0] !== '.' || str_starts_with($segment, '.'))) {
+                    $listed[] = ltrim("$folder/$entry", '/');
+                }
+            }
+        }
+
+        return $listed;
+    }
+
+    /** With `*` for any part of one segment. */
+    private static function regex(string $path): string
+    {
+        return str_replace('\*', '[^\/]*', preg_quote($path, '/'));
     }
 }

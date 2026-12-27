@@ -301,6 +301,16 @@ final class Validation
         }
     }
 
+    /** The selectors that settings hold. */
+    public function selectors(): void
+    {
+        foreach ($this->Ratify->all(SelectsClasses::class) as $Setting) {
+            foreach ($Setting->selectors() as $Selector) {
+                $this->isWhole($Selector) || $this->mistakes[] = "{$Setting->key()} selects by something that is empty: ".json_encode($Selector, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES).'.';
+            }
+        }
+    }
+
     /** @param  list<string>  $refused */
     private function refused(array $refused, string $about): void
     {
@@ -396,11 +406,17 @@ final class Validation
                 $expectations[$Expectation::name()][$Expectation::class] = true;
             }
 
-            for ($queue = [$EveryClass->Select]; $queue !== [];) {
-                $Selector = array_shift($queue);
-                $selectors[$Selector::name()][$Selector::class] = true;
-                $Selector instanceof HoldsSelectors && array_push($queue, ...$Selector->selectors());
-            }
+        }
+
+        $queue = array_merge(
+            array_map(fn (EveryClass $EveryClass): Selector => $EveryClass->Select, $this->Ratify->all(EveryClass::class)),
+            ...array_map(fn (SelectsClasses $Setting): array => $Setting->selectors(), $this->Ratify->all(SelectsClasses::class)),
+        );
+
+        while ($queue !== []) {
+            $Selector = array_shift($queue);
+            $selectors[$Selector::name()][$Selector::class] = true;
+            $Selector instanceof HoldsSelectors && array_push($queue, ...$Selector->selectors());
         }
 
         foreach ([...array_values($expectations), ...array_values($selectors)] as $classes) {

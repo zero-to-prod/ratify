@@ -9,6 +9,8 @@ use Tests\Fixtures\DependencyChecker;
 use Tests\Fixtures\Formatter;
 use Tests\Fixtures\FormatterRule;
 use Tests\Fixtures\Layer;
+use Tests\Fixtures\Selecting;
+use Tests\Fixtures\SettingReader;
 use Tests\Fixtures\StyleChecker;
 use Zerotoprod\Ratify\ClassesIn;
 use Zerotoprod\Ratify\CodeLivesIn;
@@ -25,15 +27,19 @@ use Zerotoprod\Ratify\Expectations\HaveSuffix;
 use Zerotoprod\Ratify\Expectations\HoldsValue;
 use Zerotoprod\Ratify\Expectations\UseOnly;
 use Zerotoprod\Ratify\ExternalTool;
+use Zerotoprod\Ratify\HoldsData;
 use Zerotoprod\Ratify\InvalidDefinition;
 use Zerotoprod\Ratify\Kind;
 use Zerotoprod\Ratify\Omit;
 use Zerotoprod\Ratify\Ratify;
+use Zerotoprod\Ratify\Selector;
 use Zerotoprod\Ratify\Selectors\AllOf;
+use Zerotoprod\Ratify\Selectors\AnyOf;
 use Zerotoprod\Ratify\Selectors\In;
 use Zerotoprod\Ratify\Selectors\Not;
 use Zerotoprod\Ratify\Selectors\OfKind;
 use Zerotoprod\Ratify\Source;
+use Zerotoprod\Ratify\Subject;
 use Zerotoprod\Ratify\UnreadableFile;
 use Zerotoprod\Ratify\WhenUsing;
 
@@ -224,4 +230,53 @@ it('takes a case wherever a folder is', function () {
     expect(askedOf($Ratify, ListCall::class))->toBe(['Acme\Integrations\<System>\Read.useOnly' => ['useOnly' => ['Acme\Integrations\Google\Read', 'Acme\Rules']]])
         ->and(problemsOf($Ratify))->toBeEmpty()
         ->and(new Bundle)->define()->toBe([]);
+});
+
+it('refuses a selector of a setting that is empty, and two with one name()', function () {
+    expect(mistakesOf(fn () => definition([new SettingReader, new Selecting(new AnyOf)])))
+        ->toBe(['pure selects by something that is empty: {"anyOf":[]}.']);
+
+    $In = new class implements Selector
+    {
+        use HoldsData;
+
+        public static function name(): string
+        {
+            return 'in';
+        }
+
+        public function captures(): array
+        {
+            return [];
+        }
+
+        public function match(Subject $Subject): ?array
+        {
+            return null;
+        }
+    };
+
+    expect(mistakesOf(fn () => definition([new SettingReader, new Selecting($In)])))->toHaveCount(1);
+});
+
+it('says where a name is', function () {
+    $root = folderWith([
+        'src/Orders.php' => '<?php namespace Acme; final class Orders {}',
+        'src/Orders/Place.php' => '<?php namespace Acme\Orders; final class Place {}',
+        'routes/web.php' => '<?php',
+        '.hidden/One.php' => '<?php',
+    ]);
+    $Ratify = new Ratify($root, [], ['Acme' => 'src'], ['src/Orders/*.php']);
+
+    expect($Ratify->pathsOf('\Acme\Orders'))->toBe(['src/Orders', 'src/Orders.php'])
+        ->and($Ratify->pathsOf(Layer::rules))->toBeEmpty()
+        ->and($Ratify->pathsOf('Acme\<Module>\Place'))->toBe(['src/Orders/Place.php'])
+        ->and($Ratify->pathsOf('Acme'))->toBe(['src'])
+        ->and($Ratify->pathsOf('./routes/'))->toBe(['routes'])
+        ->and($Ratify->pathsOf('*/web.php'))->toBe(['routes/web.php'])
+        ->and($Ratify->pathsOf('*/One.php'))->toBeEmpty()
+        ->and($Ratify->pathsOf('.hidden'))->toBe(['.hidden'])
+        ->and($Ratify->pathsOf('gone'))->toBeEmpty()
+        ->and($Ratify->skippedPaths())->toBe(['src/Orders/Place.php'])
+        ->and($Ratify->Source->classOf('src/Orders'))->toBe('Acme\Orders');
 });

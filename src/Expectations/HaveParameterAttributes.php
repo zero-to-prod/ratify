@@ -5,6 +5,7 @@ namespace Zerotoprod\Ratify\Expectations;
 use Zerotoprod\Ratify\Expectation;
 use Zerotoprod\Ratify\InvalidDefinition;
 use Zerotoprod\Ratify\Kind;
+use Zerotoprod\Ratify\Ratify;
 
 /**
  * A parameter of a class from one of the namespaces has its attribute, in each public method that is written in it. The constructor is
@@ -33,6 +34,20 @@ final readonly class HaveParameterAttributes implements Expectation
         }
 
         $this->values = $all;
+    }
+
+    /**
+     * So that every tool takes a key for the same classes. Each key that fits asks for its own attribute.
+     *
+     * @return list<string> the attributes that a parameter of the class has to have
+     */
+    public function attributesFor(string $class): array
+    {
+        return array_values(array_unique(array_filter(
+            $this->values,
+            fn (string $namespace): bool => Ratify::nameMatches($namespace, $class),
+            ARRAY_FILTER_USE_KEY,
+        )));
     }
 
     public static function appliesTo(): array

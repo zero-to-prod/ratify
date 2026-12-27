@@ -88,7 +88,7 @@ final class Fix extends AbstractRector implements ConfigurableRectorInterface
             $Expectation instanceof HaveAttributes => $this->attribute($Node, array_values(array_diff($Expectation->values, Code::attributesOf($Node)))),
             $Expectation instanceof NotHaveAttributes => $this->strip($Node, $Expectation->values),
             $Expectation instanceof UseTraits => $this->uses($Node, $Expectation->values),
-            $Expectation instanceof HaveParameterAttributes => $this->inject($Node, $Expectation->values),
+            $Expectation instanceof HaveParameterAttributes => $this->inject($Node, $Expectation),
             default => false,
         };
     }
@@ -153,15 +153,14 @@ final class Fix extends AbstractRector implements ConfigurableRectorInterface
         return true;
     }
 
-    /** @param  array<string, string>  $injected */
-    private function inject(ClassLike $Node, array $injected): bool
+    private function inject(ClassLike $Node, HaveParameterAttributes $Expectation): bool
     {
         $isChanged = false;
 
         foreach ($Node->getMethods() as $Method) {
             foreach ($Method->isPublic() ? $Method->params : [] as $Param) {
-                foreach ($injected as $namespace => $attribute) {
-                    if ($Param->type instanceof Name && Ratify::nameMatches($namespace, Code::nameOf($Param->type)) && ! in_array($attribute, Code::attributesOf($Param), true)) {
+                foreach ($Param->type instanceof Name ? $Expectation->attributesFor(Code::nameOf($Param->type)) : [] as $attribute) {
+                    if (! in_array($attribute, Code::attributesOf($Param), true)) {
                         $isChanged = $this->attribute($Param, [$attribute]) || $isChanged;
                     }
                 }

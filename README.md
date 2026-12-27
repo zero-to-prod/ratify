@@ -884,6 +884,8 @@ Each parameter of a public method, including the constructor, must have the corr
 new HaveParameterAttributes(['Acme\Settings' => Config::class])
 ```
 
+A key may be a namespace or a class. When several keys fit the type of a parameter, the parameter must have the attributes of all of them.
+
 <a name="expectation-have-return-type"></a>
 #### HaveReturnType
 
@@ -1052,6 +1054,10 @@ The `ratify --test` command will display the mistake and exit with a status code
 
   FAIL  1 problem
 ```
+
+A namespace means a folder whatever its case, while a path means one only as it is spelled. So `Acme\orders` is the folder `src/Orders`, and the path `src/orders` is reported as missing.
+
+Ratify checks the places that a setting of a tool names, and the selectors that it holds, in the same way. A place that no tool which reads the setting looks at is also reported.
 
 Ratify will also stop if your definition contains a rule that none of your tools are able to check. In the following example, no tool checks the `BeReadonly` expectation:
 
@@ -2433,6 +2439,9 @@ If a tool needs settings or rules of its own, you may write your own class inste
 | `Tool`         | A tool that reads settings. The `reads` method lists the types of settings, and `settings` returns only the tool's own settings.    |
 | `Contribution` | A setting that is read by a tool. The setting must have a `key` method, and its other properties should be public.                  |
 | `Checker`      | A tool that checks classes. The `canCheck` method determines which expectations it checks, and `looksAt` which files it reads.      |
+| `LooksAt`      | A tool that does not read every file. The `looksAt` method determines which files it reads. A `Checker` is one.                     |
+| `NamesPlaces`  | A setting that is about places. Ratify reports a place that is not there, or that no tool which reads the setting looks at.         |
+| `SelectsClasses` | A setting that holds selectors. Ratify reports one that is empty, selects no class, or names what is not there.                  |
 | `Fixer`        | A tool that changes code. The `canFix` method determines which expectations it fixes.                                               |
 | `OwnsRules`    | A tool that has its own rules. These rules may be named by an `Exempt`.                                                             |
 | `WritesFiles`  | A tool that cannot read PHP. The `files` method returns the tool's configuration files, which are written by `vendor/bin/ratify`.   |
@@ -2496,6 +2505,9 @@ The `Ratify` class provides a variety of methods that are helpful when writing a
 | `all($type)`                            | Get the settings of the given type. This is the only method that may be called within `canCheck`, `canFix`, and `owns`.                  |
 | `allChecksFor($Checker)`                | Get the rules for all of the classes in the project.                                                                                     |
 | `disabledRulesFor($Tool)`               | Get the places where the tool's own rules are turned off, and why.                                                                       |
+| `pathsOf($name)`                        | Get the files and folders of a namespace, class, or path.                                                                                |
+| `skippedPaths()`                        | Get the files and folders of `skipping`, for a tool that must be told what to leave out.                                                 |
+| `Source->classOf($path)`                | Get the name that a file or folder has in `namespaces`, or `null` when it is in none of them.                                            |
 | `fingerprint()`                         | Get a string that changes when the definition changes. If your tool caches its results, you should store this string alongside them.     |
 | `fixesFor($Fixer, on: $Subject)`        | Get the rules that a tool may fix in a class. Undecided rules, exempt rules, and rules with `mayAutoFix: false` are not included.        |
 | `Ratify::nameMatches($name, $symbol)`   | Determine if a name given to `UseOnly`, `NotUse`, or `BeUsedOnlyBy` matches a class or function.                                         |

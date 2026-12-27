@@ -4,6 +4,7 @@ namespace Zerotoprod\Ratify;
 
 use Closure;
 use LogicException;
+use Symfony\Component\Finder\Finder;
 use Zerotoprod\Ratify\Expectations\BeUsedOnlyBy;
 use Zerotoprod\Ratify\Selectors\HoldsSelectors;
 use Zerotoprod\Ratify\Selectors\Not;
@@ -215,6 +216,7 @@ final class Rows
 
         $problems = [
             ...$this->places(),
+            ...$this->namedBySettings(),
             ...new Accounted($this->covers, $classes, $this->Ratify->Source)->problems(),
             ...$this->dead(),
             ...$this->misspelled(),
@@ -269,6 +271,86 @@ final class Rows
         return $problems;
     }
 
+    /** @return list<Problem> the places of a setting that are not there, or that no tool which reads it looks at */
+    private function namedBySettings(): array
+    {
+        $problems = [];
+
+        foreach ($this->Ratify->all(NamesPlaces::class) as $Setting) {
+            $readers = array_values(array_filter($this->Ratify->all(Tool::class), fn (Tool $Tool): bool => array_any($Tool->reads(), fn (string $type): bool => $Setting instanceof $type)));
+            // One that does not say where it looks is taken to look everywhere.
+            $looking = array_values(array_filter($readers, fn (Tool $Tool): bool => $Tool instanceof LooksAt));
+            $mayBeUnseen = $readers !== [] && count($looking) === count($readers);
+
+            foreach ($Setting->places() as $name) {
+                $paths = $this->pathsNamed($name);
+
+                if ($paths === []) {
+                    $hint = str_contains($name, '/') || $this->Ratify->Source->rootOf($name) !== null ? '' : ' It is in none of `namespaces`. Write its path, such as `tests/Unit`.';
+                    $problems[] = new Problem(ProblemKind::MissingFolder, $name, "There is no $name, which {$Setting->key()} is about.$hint");
+
+                    continue;
+                }
+
+                $files = $mayBeUnseen ? $this->phpFiles($paths) : [];
+
+                if ($files !== [] && ! array_any($files, fn (string $file): bool => ! $this->isSkipped($file) && array_any($looking, fn (LooksAt $Tool): bool => $Tool->looksAt($file)))) {
+                    $problems[] = new Problem(ProblemKind::Unchecked, $Setting->key(), "{$Setting->key()} is about $name, where no tool that reads it looks.");
+                }
+            }
+        }
+
+        return $problems;
+    }
+
+    /** @return list<string> its folders and files, or else those that declare a class of it */
+    private function pathsNamed(string $name): array
+    {
+        $paths = $this->Ratify->pathsOf($name);
+
+        if ($paths !== []) {
+            return $paths;
+        }
+
+        // A class that shares a file has none of its own.
+        $Place = new Place($name, $this->Ratify->Source);
+
+        return array_values(array_map(fn (Subject $Subject): string => $Subject->path, array_filter($this->Ratify->Subjects->all(), $Place->has(...))));
+    }
+
+    /**
+     * @param  list<string>  $paths
+     * @return list<string> the PHP files that are these, or in them
+     */
+    private function phpFiles(array $paths): array
+    {
+        $files = [];
+
+        foreach ($paths as $path) {
+            if (is_dir("{$this->Ratify->root}/$path")) {
+                foreach (Finder::create()->files()->name('*.php')->in("{$this->Ratify->root}/$path") as $File) {
+                    $files[] = ltrim("$path/".str_replace('\\', '/', $File->getRelativePathname()), '/');
+                }
+            } elseif (str_ends_with($path, '.php')) {
+                $files[] = $path;
+            }
+        }
+
+        return $files;
+    }
+
+    /** Whether a selector matches a class. One that cannot be decided counts. */
+    private function selects(Selector $Selector): bool
+    {
+        return array_any($this->Ratify->Subjects->all(), function (Subject $Subject) use ($Selector): bool {
+            try {
+                return $Subject->class !== null && $Selector->match($Subject) !== null;
+            } catch (UnresolvedSubject) {
+                return true;
+            }
+        });
+    }
+
     /** @return list<Problem> */
     private function dead(): array
     {
@@ -277,6 +359,12 @@ final class Rows
 
         foreach ($this->Ratify->all(EveryClass::class) as $EveryClass) {
             $EveryClass->mayMatchNothing || isset($asking[$EveryClass->name]) || $problems[] = new Problem(ProblemKind::DeadRule, $EveryClass->name, "$EveryClass->name asks nothing of anything. It selects nothing, or only kinds that it cannot be asked of.");
+        }
+
+        foreach ($this->Ratify->all(SelectsClasses::class) as $Setting) {
+            foreach ($Setting->selectors() as $Selector) {
+                $this->selects($Selector) || $problems[] = new Problem(ProblemKind::DeadRule, $Setting->key(), "{$Setting->key()} selects no class by ".json_encode($Selector, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES).'.');
+            }
         }
 
         return $problems;
@@ -343,6 +431,16 @@ final class Rows
             foreach (isset($asking[$EveryClass->name]) ? self::named($EveryClass->Select, isNot: false) : [] as [$name, $isNot]) {
                 if (($isNot || ! $EveryClass->mayMatchNothing) && ! $this->isThere($name)) {
                     $problems[] = new Problem(ProblemKind::MissingClass, $name, "There is no $name, which $EveryClass->name selects by.");
+                }
+            }
+        }
+
+        // Those of a preset too, as a setting with selectors is often one.
+        foreach ($this->Ratify->all(SelectsClasses::class) as $Setting) {
+            // One that selects nothing is reported as that.
+            foreach (array_filter($Setting->selectors(), $this->selects(...)) as $Selector) {
+                foreach (self::named($Selector, isNot: false) as [$name]) {
+                    $this->isThere($name) || $problems[] = new Problem(ProblemKind::MissingClass, $name, "There is no $name, which {$Setting->key()} selects by.");
                 }
             }
         }

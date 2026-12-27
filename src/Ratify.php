@@ -73,6 +73,7 @@ final readonly class Ratify implements JsonSerializable
         $Validation->tools();
         $Validation->shapes();
         $Validation->rules();
+        $Validation->selectors();
         $Validation->names();
         $Validation->covers($covers);
         $Validation->exemptions($exemptions);
@@ -102,6 +103,23 @@ final readonly class Ratify implements JsonSerializable
     public static function nameMatches(string $name, string $symbol): bool
     {
         return Place::names(ltrim($name, '\\'), ltrim($symbol, '\\'));
+    }
+
+    /**
+     * Where a namespace, class or path is. A class that shares a file with others, and is not the one that the file is named
+     * for, has none.
+     *
+     * @return list<string> the files and folders, from the root, as they are spelled. None when it is not there
+     */
+    public function pathsOf(BackedEnum|string $name): array
+    {
+        return array_map(strval(...), array_keys(new Place(Name::of($name), $this->Source)->found()));
+    }
+
+    /** @return list<string> the files and folders of `skipping`, for a tool that has to be told what to leave out */
+    public function skippedPaths(): array
+    {
+        return array_merge([], ...array_map($this->pathsOf(...), $this->skipping));
     }
 
     /**

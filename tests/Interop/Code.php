@@ -211,7 +211,7 @@ final class Code
             $Expectation instanceof HaveMethods => array_diff(array_map(strtolower(...), $Expectation->values), array_keys($has)) !== [],
             $Expectation instanceof HaveNoConstructor => isset($has['__construct']),
             $Expectation instanceof HaveNoPublicMethodsBesides => array_diff(array_keys(array_filter($has)), array_map(strtolower(...), $Expectation->values)) !== [],
-            $Expectation instanceof HaveParameterAttributes => array_any($methods, fn (ClassMethod $Method): bool => $Method->isPublic() && array_any($Method->params, fn (Param $Param): bool => self::lacks($Param, $Expectation->values))),
+            $Expectation instanceof HaveParameterAttributes => array_any($methods, fn (ClassMethod $Method): bool => $Method->isPublic() && array_any($Method->params, fn (Param $Param): bool => self::lacks($Param, $Expectation))),
             $Expectation instanceof OrderParametersBy => array_any($methods, fn (ClassMethod $Method): bool => self::isMixed($Method, $Expectation->values)),
             $Expectation instanceof HaveReturnType => array_any($Expectation->on, fn (string $name): bool => ! self::returns($Node->getMethod($name)?->returnType, $Expectation)),
             // What it says it checks and does not is a mistake in the adapter, and never a pass.
@@ -297,12 +297,9 @@ final class Code
             || ((class_exists($symbol) || interface_exists($symbol)) && new ReflectionClass($symbol)->isInternal());
     }
 
-    /** @param  array<string, string>  $injected */
-    private static function lacks(Param $Param, array $injected): bool
+    private static function lacks(Param $Param, HaveParameterAttributes $Expectation): bool
     {
-        return array_any(array_keys($injected), fn (string $namespace): bool => $Param->type instanceof Name
-            && Ratify::nameMatches($namespace, self::nameOf($Param->type))
-            && ! in_array($injected[$namespace], self::attributesOf($Param), true));
+        return $Param->type instanceof Name && array_diff($Expectation->attributesFor(self::nameOf($Param->type)), self::attributesOf($Param)) !== [];
     }
 
     /** @param  list<string>  $order */

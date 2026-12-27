@@ -4,9 +4,14 @@ use Acme\Rules\OpenRule;
 use Tests\Fixtures\Anything;
 use Tests\Fixtures\Bundle;
 use Tests\Fixtures\DependencyChecker;
+use Tests\Fixtures\PlacedReader;
+use Tests\Fixtures\Placing;
+use Tests\Fixtures\Selecting;
+use Tests\Fixtures\SettingReader;
 use Tests\Fixtures\StyleChecker;
 use Zerotoprod\Ratify\ClassesIn;
 use Zerotoprod\Ratify\CodeLivesIn;
+use Zerotoprod\Ratify\Contribution;
 use Zerotoprod\Ratify\EveryClass;
 use Zerotoprod\Ratify\Except;
 use Zerotoprod\Ratify\Exempt;
@@ -15,9 +20,13 @@ use Zerotoprod\Ratify\Expectations\Extend;
 use Zerotoprod\Ratify\Expectations\HaveSuffix;
 use Zerotoprod\Ratify\Expectations\UseOnly;
 use Zerotoprod\Ratify\Kind;
+use Zerotoprod\Ratify\Preset;
+use Zerotoprod\Ratify\ProblemKind;
 use Zerotoprod\Ratify\Ratify;
+use Zerotoprod\Ratify\Selectors\AnyOf;
 use Zerotoprod\Ratify\Selectors\Implementing;
 use Zerotoprod\Ratify\Selectors\In;
+use Zerotoprod\Ratify\Selectors\Not;
 use Zerotoprod\Ratify\Selectors\OfKind;
 
 it('reports what only a look at the project shows', function (array $define, string ...$problems) {
@@ -94,4 +103,78 @@ it('does not take what cannot be known for a pass, or let it hide the rest', fun
 
 it('reads a class of an expectation that asks for a parent', function () {
     expect(askedOf(anything([new ClassesIn('Acme\Rules', must: new Extend('\Acme\Rule'))]), OpenRule::class))->toBe(['Acme\Rules.extend' => ['extend' => 'Acme\Rule']]);
+});
+
+/**
+ * A project with a folder of its own for each case.
+ *
+ * @param  list<Contribution|Preset|Exempt>  $define
+ * @param  list<string>  $skipping
+ */
+function orders(array $define, array $skipping = []): Ratify
+{
+    $root = folderWith([
+        'src/Orders/Place.php' => '<?php namespace Acme\Orders; final class Place {} final class Several {}',
+        'routes/web.php' => '<?php',
+        'tests/Unit/OneTest.php' => '<?php',
+    ]);
+    mkdir("$root/src/Empty");
+
+    return new Ratify($root, $define, ['Acme' => 'src'], $skipping);
+}
+
+it('matches the case of a namespace to the folder, and of a path to nothing', function (Exempt $Exempt, array $problems, array $paths) {
+    $Ratify = orders([new Anything, new StyleChecker(['src']), new EveryClass(new In('Acme'), must: new BeFinal, because: 'So.', name: 'a'), $Exempt]);
+
+    expect(problemsOf($Ratify))->toBe($problems)
+        ->and(array_column($Ratify->disabledRulesFor($Ratify->tool(StyleChecker::class)), 'path'))->toBe($paths);
+})->with([
+    'a namespace' => [new Exempt('Acme\orders', from: 'a', because: 'So.', mayChangeNothing: true), [], []],
+    'a path' => [new Exempt('src/orders', from: 'a', because: 'So.', mayChangeNothing: true), ['missingFolder: There is no src/orders, where a is off.'], []],
+]);
+
+it('gives the folder as it is spelled, and skips it', function () {
+    $Ratify = orders([new Anything, new ClassesIn('Acme', must: new BeFinal)], ['Acme\orders']);
+
+    expect($Ratify->problems())->toBeEmpty()
+        ->and($Ratify->skippedPaths())->toBe(['src/Orders'])
+        ->and(asked($Ratify)->requirements)->toBeEmpty();
+});
+
+it('checks the places that a setting names', function (string $place, string ...$problems) {
+    expect(problemsOf(orders([new PlacedReader(['src', 'tests'], ['src/Orders/Gone']), new Placing([$place])])))->toBe($problems);
+})->with([
+    'a misspelled namespace' => ['Acme\Ordrs', 'missingFolder: There is no Acme\Ordrs, which placing is about.'],
+    'a misspelled root' => ['Ap\Orders', 'missingFolder: There is no Ap\Orders, which placing is about. It is in none of `namespaces`. Write its path, such as `tests/Unit`.'],
+    'a misspelled path' => ['routs/', 'missingFolder: There is no routs/, which placing is about.'],
+    'a second class of a file' => ['Acme\Orders\Several'],
+    'an empty folder' => ['Acme\Empty'],
+    'a folder that is looked at' => ['tests/Unit'],
+    'a file that is looked at' => ['tests/Unit/OneTest.php'],
+    'a folder outside the paths' => ['routes/', 'unchecked: placing is about routes/, where no tool that reads it looks.'],
+]);
+
+it('reports a place that is all skipped, unless a reader does not say where it looks', function () {
+    $define = [new PlacedReader(['src']), new Placing(['Acme\Orders'])];
+
+    expect(problemsOf(orders($define, ['src/Orders'])))->toBe(['unchecked: placing is about Acme\Orders, where no tool that reads it looks.'])
+        ->and(problemsOf(orders([new SettingReader, ...$define], ['src/Orders'])))->toBeEmpty();
+});
+
+it('checks the selectors that a setting holds', function (Selecting|Bundle $Setting, string ...$problems) {
+    expect(problemsOf(orders([new SettingReader, $Setting])))->toBe($problems);
+})->with([
+    'one that selects' => [new Selecting(new In('Acme'))],
+    'one that selects nothing' => [new Selecting(new In('Acme\Dta')), 'deadRule: pure selects no class by {"in":["Acme\\\\Dta"]}.'],
+    'one partly misspelled' => [new Selecting(new In('Acme\Orders', 'Acme\Vlues')), 'missingClass: There is no Acme\Vlues, which pure selects by.'],
+    'one under a Not' => [new Selecting(new Not(new In('Acme\Vlues'))), 'missingClass: There is no Acme\Vlues, which pure selects by.'],
+    'one of a preset' => [new Bundle([new Selecting(new In('Acme\Orders', 'Acme\Vlues'))]), 'missingClass: There is no Acme\Vlues, which pure selects by.'],
+    'a vendor class' => [new Selecting(new AnyOf(new In('Acme'), new In('Vendor\Gone')))],
+]);
+
+it('takes a parent that is not found for a match', function () {
+    $root = folderWith(['src/One.php' => '<?php namespace Acme; class One extends \Gone {}']);
+
+    expect(new Ratify($root, [new SettingReader, new Selecting(new Implementing('Acme\Handler'))], ['Acme' => 'src'])->problems())
+        ->each(fn ($Problem) => $Problem->kind->not->toBe(ProblemKind::DeadRule));
 });
