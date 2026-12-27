@@ -42,6 +42,18 @@
 - [Presets](#presets)
     - [Defining Advanced Presets](#defining-advanced-presets)
     - [Customizing Presets](#customizing-presets)
+- [Integrations](#integrations)
+    - [Generic Tools](#generic-tools)
+    - [PHPStan](#phpstan)
+    - [Psalm](#psalm)
+    - [Mago](#mago)
+    - [PHP_CodeSniffer](#php-codesniffer)
+    - [Pest](#pest)
+    - [PHPUnit](#phpunit)
+    - [Deptrac](#deptrac)
+    - [Rector](#rector)
+    - [PHP-CS-Fixer](#php-cs-fixer)
+    - [Laravel Pint](#laravel-pint)
 - [Connecting Tools](#connecting-tools)
     - [Tools Written in Other Languages](#tools-written-in-other-languages)
     - [Writing Tool Classes](#writing-tool-classes)
@@ -1262,6 +1274,1069 @@ When omitting a `ClassesIn`, the entire rule is removed. Therefore, you will not
 > [!NOTE]
 > Ratify will refuse a `Replace` or `Omit` that does not match anything, so you will always know when a preset has renamed one of its rules.
 
+<a name="integrations"></a>
+## Integrations
+
+The following integrations demonstrate how to connect Ratify to a variety of popular tools. Each integration consists of an adapter that you may copy into your project, a line that lists the tool in your `ratify.php` file, and the configuration of the tool itself. Before getting started, ensure that the `Tools` namespace has been added to your project's `composer.json` file, as described in the [quickstart](#creating-the-adapter).
+
+<div class="overflow-auto">
+
+| Tool                                    | Responsibility | Expectations in the Example                      |
+| --------------------------------------- | -------------- | ------------------------------------------------ |
+| [Generic Tools](#generic-tools)         | Checks         | `BeFinal`, `HaveSuffix`                          |
+| [PHPStan](#phpstan)                     | Checks         | `BeFinal`, `HaveSuffix`, `UseOnly`, `NotUse`     |
+| [Psalm](#psalm)                         | Checks         | `BeFinal`, `HaveSuffix`                          |
+| [Mago](#mago)                           | Checks         | `BeFinal`, `HaveSuffix`                          |
+| [PHP_CodeSniffer](#php-codesniffer)     | Checks         | `BeFinal`, `HaveSuffix`                          |
+| [Pest](#pest)                           | Checks         | `BeFinal`, `HaveSuffix`                          |
+| [PHPUnit](#phpunit)                     | Checks         | `BeFinal`, `HaveSuffix`                          |
+| [Deptrac](#deptrac)                     | Checks         | `NotUse`                                         |
+| [Rector](#rector)                       | Fixes          | `BeFinal`                                        |
+| [PHP-CS-Fixer](#php-cs-fixer)           | Fixes          | `BeFinal`                                        |
+| [Laravel Pint](#laravel-pint)           | Formats        | None                                             |
+
+</div>
+
+You only need to integrate the tools that your project already uses. These adapters are intentionally small, and you are free to extend them with any of the [available expectations](#available-expectations). For adapters that support nearly every expectation, please consult the `tests/Interop` directory of the Ratify repository.
+
+> [!WARNING]
+> The `checks` argument should only contain expectations that the adapter actually checks. Ratify trusts this list when determining whether each of your rules is checked by a tool.
+
+<a name="generic-tools"></a>
+### Generic Tools
+
+If your tool is written in PHP and is able to provide the path and contents of a file, you may connect it to Ratify using a single class. The following `FileChecker` class accepts a file and returns an error for each rule that the file breaks. It is also used by the Psalm, Mago, and PHP_CodeSniffer integrations below:
+
+<details>
+<summary><code>tools/FileChecker.php</code></summary>
+
+```php
+<?php
+
+namespace Tools;
+
+use LogicException;
+use PhpParser\Node\Stmt\Class_;
+use PhpParser\Node\Stmt\ClassLike;
+use PhpParser\NodeFinder;
+use PhpParser\ParserFactory;
+use Zerotoprod\Ratify\Expectations\BeFinal;
+use Zerotoprod\Ratify\Expectations\HaveSuffix;
+use Zerotoprod\Ratify\ExternalTool;
+use Zerotoprod\Ratify\Ratify;
+use Zerotoprod\Ratify\Requirement;
+
+final readonly class FileChecker
+{
+    /** The expectations that isBroken() can check. */
+    public const array checks = [BeFinal::class, HaveSuffix::class];
+
+    private ExternalTool $Tool;
+
+    public function __construct(private Ratify $Ratify, string $tool)
+    {
+        $this->Tool = $Ratify->tool(ExternalTool::class, named: $tool);
+    }
+
+    /** @return list<array{line: int, message: string}> */
+    public function errorsIn(string $path, string $code): array
+    {
+        $nodes = new ParserFactory()->createForNewestSupportedVersion()->parse($code) ?? [];
+        $classes = new NodeFinder()->findInstanceOf($nodes, ClassLike::class);
+        $errors = [];
+
+        // Ratify returns the classes of a file in the order that they are written.
+        foreach ($this->Ratify->subjectsIn($path, $code) as $index => $Subject) {
+            $Checks = $this->Ratify->checksFor($this->Tool, on: $Subject);
+            $line = $Subject->line ?? 1;
+
+            foreach ($Checks->requirements as $Requirement) {
+                if ($this->isBroken($Requirement, $classes[$index])) {
+                    $errors[] = ['line' => $line, 'message' => $Requirement->message];
+                }
+            }
+
+            // Ratify could not decide. Report it, because it is not a pass.
+            foreach ($Checks->undecided as $Undecided) {
+                $errors[] = ['line' => $line, 'message' => $Undecided->message];
+            }
+        }
+
+        return $errors;
+    }
+
+    private function isBroken(Requirement $Requirement, ClassLike $Class): bool
+    {
+        $Expectation = $Requirement->Expectation;
+
+        return match (true) {
+            $Expectation instanceof BeFinal => ! ($Class instanceof Class_ && $Class->isFinal()),
+            $Expectation instanceof HaveSuffix => ! str_ends_with((string) $Class->name, $Expectation->value),
+            default => throw new LogicException($Expectation::class.' is not checked.'),
+        };
+    }
+}
+```
+
+</details>
+
+To support another expectation, add it to the `checks` constant and to the `isBroken` method.
+
+To demonstrate, let's create a simple command line tool that checks every file in the project. First, list the tool in your `ratify.php` file:
+
+```php
+new ExternalTool('checker', checks: FileChecker::checks, in: ['src']),
+```
+
+Next, create a `tools/check.php` script that passes each of the project's files to the `FileChecker`:
+
+```php
+<?php
+
+use Tools\FileChecker;
+use Zerotoprod\Ratify\Ratify;
+
+require __DIR__.'/../vendor/autoload.php';
+
+$Ratify = Ratify::load(__DIR__.'/../ratify.php');
+$FileChecker = new FileChecker($Ratify, tool: 'checker');
+$hasErrors = false;
+
+foreach ($Ratify->Source->files() as $path) {
+    foreach ($FileChecker->errorsIn($path, file_get_contents("$Ratify->root/$path")) as $error) {
+        echo "$path:{$error['line']} {$error['message']}\n";
+        $hasErrors = true;
+    }
+}
+
+exit($hasErrors ? 1 : 0);
+```
+
+Finally, run the script. If any rules are broken, the script will display them and exit with a status code of `1`:
+
+```shell
+php tools/check.php
+```
+
+```text
+src/Http/Orders.php:5 Acme\Http\Orders must be final, because: The router finds a controller by its name. [Acme\Http.beFinal]
+```
+
+If your tool is not written in PHP, it may [read your rules as JSON](#tools-written-in-other-languages) instead.
+
+<a name="phpstan"></a>
+### PHPStan
+
+The PHPStan integration is covered in the [quickstart](#creating-the-adapter). Once you have created the `RatifyRule` class and added it to your `phpstan.neon` file, list PHPStan in your `ratify.php` file:
+
+```php
+new ExternalTool('phpstan', checks: RatifyRule::checks, in: ['src']),
+```
+
+```shell
+vendor/bin/phpstan analyse
+```
+
+<a name="psalm"></a>
+### Psalm
+
+Psalm may be connected to Ratify using a plugin. First, create the [`FileChecker`](#generic-tools) class if you have not already done so. Then, create the plugin, along with the issue that it reports:
+
+<details>
+<summary><code>tools/RatifyPlugin.php</code></summary>
+
+```php
+<?php
+
+namespace Tools;
+
+use Psalm\CodeLocation\Raw;
+use Psalm\IssueBuffer;
+use Psalm\Plugin\EventHandler\AfterFileAnalysisInterface;
+use Psalm\Plugin\EventHandler\Event\AfterFileAnalysisEvent;
+use Psalm\Plugin\PluginEntryPointInterface;
+use Psalm\Plugin\RegistrationInterface;
+use SimpleXMLElement;
+use Zerotoprod\Ratify\Ratify;
+
+final class RatifyPlugin implements AfterFileAnalysisInterface, PluginEntryPointInterface
+{
+    private static ?FileChecker $FileChecker = null;
+
+    public function __invoke(RegistrationInterface $registration, ?SimpleXMLElement $config = null): void
+    {
+        $registration->registerHooksFromClass(self::class);
+    }
+
+    public static function afterAnalyzeFile(AfterFileAnalysisEvent $event): void
+    {
+        self::$FileChecker ??= new FileChecker(Ratify::load(dirname(__DIR__).'/ratify.php'), tool: 'psalm');
+
+        $Source = $event->getStatementsSource();
+        $code = $event->getCodebase()->getFileContents($Source->getFilePath());
+
+        foreach (self::$FileChecker->errorsIn($Source->getFilePath(), $code) as $error) {
+            // Psalm locates an issue by its offset within the file.
+            $lines = array_slice(explode("\n", $code), 0, $error['line'] - 1);
+            $start = strlen(implode("\n", $lines)) + ($lines === [] ? 0 : 1);
+
+            IssueBuffer::maybeAdd(new RatifyIssue($error['message'], new Raw($code, $Source->getFilePath(), $Source->getFileName(), $start, $start + 1)));
+        }
+    }
+}
+```
+
+</details>
+
+```php
+<?php
+
+namespace Tools;
+
+use Psalm\Issue\PluginIssue;
+
+final class RatifyIssue extends PluginIssue {}
+```
+
+Next, list Psalm in your `ratify.php` file:
+
+```php
+new ExternalTool('psalm', checks: FileChecker::checks, in: ['src']),
+```
+
+Finally, register the plugin in the `plugins` section of your project's `psalm.xml` file and run Psalm:
+
+```xml
+<plugins>
+    <pluginClass class="Tools\RatifyPlugin"/>
+</plugins>
+```
+
+```shell
+vendor/bin/psalm
+```
+
+<a name="mago"></a>
+### Mago
+
+Mago's analyzer is able to run plugins that are written in PHP. First, create the [`FileChecker`](#generic-tools) class if you have not already done so. Then, create a `tools/mago.php` script that contains the plugin and the worker that runs it:
+
+<details>
+<summary><code>tools/mago.php</code></summary>
+
+```php
+<?php
+
+use Mago\Sdk\Analyzer\AfterAnalysisContext;
+use Mago\Sdk\Analyzer\AfterAnalysisHook;
+use Mago\Sdk\Analyzer\Plugin;
+use Mago\Sdk\Analyzer\PluginDefinition;
+use Mago\Sdk\Analyzer\PluginRegistry;
+use Mago\Sdk\Extension;
+use Mago\Sdk\Reporting\Issue;
+use Mago\Sdk\Reporting\Level;
+use Mago\Sdk\SourceLocation;
+use Mago\Sdk\Span;
+use Mago\Sdk\Worker;
+use Tools\FileChecker;
+use Zerotoprod\Ratify\Ratify;
+
+require __DIR__.'/../vendor/autoload.php';
+
+$Plugin = new class(Ratify::load(__DIR__.'/../ratify.php')) implements AfterAnalysisHook, Plugin
+{
+    public function __construct(private readonly Ratify $Ratify) {}
+
+    public function getDefinition(): PluginDefinition
+    {
+        return new PluginDefinition('ratify', 'Ratify', 'Checks the rules of ratify.php.');
+    }
+
+    public function register(PluginRegistry $registry): void
+    {
+        $registry->registerAfterAnalysisHook($this);
+    }
+
+    public function afterAnalysis(AfterAnalysisContext $context): void
+    {
+        $FileChecker = new FileChecker($this->Ratify, tool: 'mago');
+
+        foreach ($this->Ratify->Source->files() as $path) {
+            $code = file_get_contents("{$this->Ratify->root}/$path");
+
+            foreach ($FileChecker->errorsIn($path, $code) as $error) {
+                // Mago locates an issue by its offset within the file.
+                $lines = array_slice(explode("\n", $code), 0, $error['line'] - 1);
+                $start = strlen(implode("\n", $lines)) + ($lines === [] ? 0 : 1);
+
+                $context->report(Level::Error, 'broken', Issue::at($error['message'], new SourceLocation($path, new Span($start, $start + 1))));
+            }
+        }
+    }
+};
+
+new Worker(new Extension('acme/ratify', 'Ratify', '1.0.0', analyzerPlugins: [$Plugin]))->run();
+```
+
+</details>
+
+Next, list Mago in your `ratify.php` file:
+
+```php
+new ExternalTool('mago', checks: FileChecker::checks, in: ['src']),
+```
+
+Finally, add the worker to your project's `mago.toml` file and run the analyzer:
+
+```toml
+[extension-hosts.ratify]
+command = ["php", "tools/mago.php"]
+workers = 1
+```
+
+```shell
+vendor/bin/mago analyze
+```
+
+<a name="php-codesniffer"></a>
+### PHP_CodeSniffer
+
+PHP_CodeSniffer may be connected to Ratify using a custom standard that contains a single sniff. First, create the [`FileChecker`](#generic-tools) class if you have not already done so. Then, create the sniff in your project's `tools/Ratify/Sniffs/Classes/RulesSniff.php` file:
+
+<details>
+<summary><code>tools/Ratify/Sniffs/Classes/RulesSniff.php</code></summary>
+
+```php
+<?php
+
+namespace Tools\Ratify\Sniffs\Classes;
+
+use PHP_CodeSniffer\Files\File;
+use PHP_CodeSniffer\Sniffs\Sniff;
+use Tools\FileChecker;
+use Zerotoprod\Ratify\Ratify;
+
+final class RulesSniff implements Sniff
+{
+    private ?FileChecker $FileChecker = null;
+
+    public function register(): array
+    {
+        return [T_OPEN_TAG];
+    }
+
+    public function process(File $phpcsFile, int $stackPtr): int
+    {
+        $this->FileChecker ??= new FileChecker(Ratify::load(dirname(__DIR__, 4).'/ratify.php'), tool: 'phpcs');
+
+        $code = $phpcsFile->getTokensAsString(0, $phpcsFile->numTokens);
+
+        foreach ($this->FileChecker->errorsIn($phpcsFile->getFilename(), $code) as $error) {
+            $phpcsFile->addErrorOnLine('%s', $error['line'], 'Broken', [$error['message']]);
+        }
+
+        // The entire file has been checked, so skip the rest of its tokens.
+        return $phpcsFile->numTokens;
+    }
+}
+```
+
+</details>
+
+The standard also needs a `tools/Ratify/ruleset.xml` file:
+
+```xml
+<?xml version="1.0"?>
+<ruleset name="Ratify" namespace="Tools\Ratify">
+    <description>Checks the rules of ratify.php.</description>
+</ruleset>
+```
+
+Next, list PHP_CodeSniffer in your `ratify.php` file:
+
+```php
+new ExternalTool('phpcs', checks: FileChecker::checks, in: ['src']),
+```
+
+Then, reference the standard from your project's `phpcs.xml` file:
+
+```xml
+<?xml version="1.0"?>
+<ruleset name="Acme">
+    <file>src</file>
+    <autoload>vendor/autoload.php</autoload>
+    <rule ref="./tools/Ratify"/>
+</ruleset>
+```
+
+If your project uses PHP 8.4, PHP_CodeSniffer and PHP-Parser will each attempt to define the same tokens. To prevent this conflict, create a `tools/parser.php` file that loads PHP-Parser first:
+
+```php
+<?php
+
+// Before PHP 8.5, PHP-Parser has to define its tokens before PHP_CodeSniffer does.
+class_exists(PhpParser\Lexer::class);
+```
+
+This file should be added to the `autoload-dev` section of your project's `composer.json` file. After doing so, run the `composer dump-autoload` command:
+
+```json
+{
+  "autoload-dev": {
+    "psr-4": {
+      "Tools\\": "tools/"
+    },
+    "files": ["tools/parser.php"]
+  }
+}
+```
+
+Finally, run PHP_CodeSniffer:
+
+```shell
+vendor/bin/phpcs
+```
+
+> [!WARNING]
+> PHP_CodeSniffer's cache does not detect changes to your `ratify.php` file. If you use the `--cache` option, you should delete the cache after changing your rules.
+
+<a name="pest"></a>
+### Pest
+
+When using Pest, each rule of each class may be a test of its own. To get started, list Pest in your `ratify.php` file:
+
+```php
+new ExternalTool('pest', checks: [BeFinal::class, HaveSuffix::class], in: ['src']),
+```
+
+Then, create a `tests/ArchitectureTest.php` file:
+
+```php
+<?php
+
+use Zerotoprod\Ratify\Expectations\BeFinal;
+use Zerotoprod\Ratify\Expectations\HaveSuffix;
+use Zerotoprod\Ratify\ExternalTool;
+use Zerotoprod\Ratify\Ratify;
+use Zerotoprod\Ratify\Requirement;
+
+$Ratify = Ratify::load(dirname(__DIR__).'/ratify.php');
+$Checks = $Ratify->allChecksFor($Ratify->tool(ExternalTool::class, named: 'pest'));
+
+test('the class follows the rule', function (Requirement $Requirement) {
+    $Class = new ReflectionClass($Requirement->Subject->class);
+    $Expectation = $Requirement->Expectation;
+
+    $isKept = match (true) {
+        $Expectation instanceof BeFinal => $Class->isFinal(),
+        $Expectation instanceof HaveSuffix => str_ends_with($Class->getShortName(), $Expectation->value),
+        default => throw new LogicException($Expectation::class.' is not checked.'),
+    };
+
+    expect($isKept)->toBeTrue($Requirement->message);
+})->with(function () use ($Checks) {
+    foreach ($Checks->requirements as $Requirement) {
+        yield "{$Requirement->Subject->class} $Requirement->rule" => [$Requirement];
+    }
+});
+
+test('every rule is decided', function () use ($Checks) {
+    expect(array_column($Checks->undecided, 'message'))->toBe([]);
+});
+```
+
+```shell
+vendor/bin/pest tests/ArchitectureTest.php
+```
+
+> [!NOTE]
+> You may also use Pest's own architecture expectations, such as `toBeFinal`. However, these expectations pass when Pest does not find the class. The `tests/Interop/Pest/Expects.php` file in the Ratify repository demonstrates how to guard against this.
+
+<a name="phpunit"></a>
+### PHPUnit
+
+The PHPUnit integration is similar to that of Pest. First, list PHPUnit in your `ratify.php` file:
+
+```php
+new ExternalTool('phpunit', checks: [BeFinal::class, HaveSuffix::class], in: ['src']),
+```
+
+Then, create a `tests/RatifyTest.php` file that uses a data provider to test each rule of each class:
+
+<details>
+<summary><code>tests/RatifyTest.php</code></summary>
+
+```php
+<?php
+
+namespace Tests;
+
+use LogicException;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use ReflectionClass;
+use Zerotoprod\Ratify\Checks;
+use Zerotoprod\Ratify\Expectations\BeFinal;
+use Zerotoprod\Ratify\Expectations\HaveSuffix;
+use Zerotoprod\Ratify\ExternalTool;
+use Zerotoprod\Ratify\Ratify;
+use Zerotoprod\Ratify\Requirement;
+
+final class RatifyTest extends TestCase
+{
+    public static function requirements(): iterable
+    {
+        foreach (self::checks()->requirements as $Requirement) {
+            yield "{$Requirement->Subject->class} $Requirement->rule" => [$Requirement];
+        }
+    }
+
+    #[DataProvider('requirements')]
+    public function test_the_class_follows_the_rule(Requirement $Requirement): void
+    {
+        $Class = new ReflectionClass($Requirement->Subject->class);
+        $Expectation = $Requirement->Expectation;
+
+        $isKept = match (true) {
+            $Expectation instanceof BeFinal => $Class->isFinal(),
+            $Expectation instanceof HaveSuffix => str_ends_with($Class->getShortName(), $Expectation->value),
+            default => throw new LogicException($Expectation::class.' is not checked.'),
+        };
+
+        $this->assertTrue($isKept, $Requirement->message);
+    }
+
+    public function test_every_rule_is_decided(): void
+    {
+        $this->assertSame([], array_column(self::checks()->undecided, 'message'));
+    }
+
+    private static function checks(): Checks
+    {
+        $Ratify = Ratify::load(dirname(__DIR__).'/ratify.php');
+
+        return $Ratify->allChecksFor($Ratify->tool(ExternalTool::class, named: 'phpunit'));
+    }
+}
+```
+
+</details>
+
+```shell
+vendor/bin/phpunit tests/RatifyTest.php
+```
+
+<a name="deptrac"></a>
+### Deptrac
+
+Deptrac checks which classes your code uses, making it a great fit for the `NotUse` expectation. The following class creates a Deptrac layer for each class that has a rule, as well as a layer for what each rule forbids:
+
+<details>
+<summary><code>tools/DeptracLayers.php</code></summary>
+
+```php
+<?php
+
+namespace Tools;
+
+use Deptrac\Deptrac\Contract\Config\AnalyserConfig;
+use Deptrac\Deptrac\Contract\Config\CollectorConfig;
+use Deptrac\Deptrac\Contract\Config\CollectorType;
+use Deptrac\Deptrac\Contract\Config\DeptracConfig;
+use Deptrac\Deptrac\Contract\Config\EmitterType;
+use Deptrac\Deptrac\Contract\Config\Layer;
+use Deptrac\Deptrac\Contract\Config\Ruleset;
+use LogicException;
+use Zerotoprod\Ratify\Expectations\NotUse;
+use Zerotoprod\Ratify\ExternalTool;
+use Zerotoprod\Ratify\Ratify;
+
+final class DeptracLayers
+{
+    /** The expectations that configure() can check. */
+    public const array checks = [NotUse::class];
+
+    public static function configure(DeptracConfig $Config, Ratify $Ratify): void
+    {
+        $Checks = $Ratify->allChecksFor($Ratify->tool(ExternalTool::class, named: 'deptrac'));
+
+        // Deptrac cannot report these, and leaving them out would be a pass.
+        $Checks->undecided === [] || throw new LogicException(implode("\n", array_column($Checks->undecided, 'message')));
+
+        $layers = [];
+        $denied = [];
+
+        // Create a layer for each class that has a rule, and a layer for what the rule forbids.
+        foreach ($Checks->requirements as $Requirement) {
+            $class = $Requirement->Subject->class ?? throw new LogicException("{$Requirement->Subject->path} does not declare a class.");
+            $names = implode('|', array_map(fn (string $name): string => str_replace('\*', '[^\\\\]*', preg_quote($name, '/')), $Requirement->Expectation->values));
+
+            $layers[$class] ??= Layer::withName($class)->collectors(self::collector(CollectorType::TYPE_CLASS_NAME_REGEX, '/^'.preg_quote($class, '/').'$/'));
+            $layers[$Requirement->rule] ??= Layer::withName($Requirement->rule)->collectors(
+                self::collector(CollectorType::TYPE_CLASS_NAME_REGEX, "/^(?:$names)(?:$|\\\\)/i"),
+                self::collector(CollectorType::TYPE_FUNCTION_NAME, "^(?:$names)(?:$|\\\\)"),
+            );
+            $denied[$class][] = $Requirement->rule;
+        }
+
+        // Each layer may use every layer, except for those that its rules forbid.
+        $rulesets = array_map(
+            fn (Layer $Layer): Ruleset => Ruleset::forLayer($Layer)->accesses(...array_values(array_diff_key($layers, array_flip($denied[$Layer->name] ?? [])))),
+            $layers,
+        );
+
+        $Config->paths(...array_map(fn (string $path): string => "$Ratify->root/$path", array_values($Ratify->Source->roots)))
+            ->analyser(AnalyserConfig::create([EmitterType::CLASS_TOKEN, EmitterType::FUNCTION_CALL, EmitterType::FUNCTION_TOKEN]))
+            ->layers(...array_values($layers))
+            ->rulesets(...array_values($rulesets));
+    }
+
+    /** Deptrac's own collectors escape backslashes, which breaks a regular expression that contains a namespace. */
+    private static function collector(CollectorType $Type, string $value): CollectorConfig
+    {
+        return new class($Type, $value) extends CollectorConfig
+        {
+            public function __construct(CollectorType $Type, private readonly string $value)
+            {
+                $this->collectorType = $Type;
+            }
+
+            public function toArray(): array
+            {
+                return ['value' => $this->value, 'type' => $this->collectorType->value, 'private' => $this->private];
+            }
+        };
+    }
+}
+```
+
+</details>
+
+Next, list Deptrac in your `ratify.php` file:
+
+```php
+new ExternalTool('deptrac', checks: DeptracLayers::checks, in: ['src']),
+```
+
+Finally, create a `deptrac.php` file in the root directory of your project and provide it to Deptrac. Since this file is written in PHP, your layers will always match your `ratify.php` file:
+
+```php
+<?php
+
+use Deptrac\Deptrac\Contract\Config\DeptracConfig;
+use Tools\DeptracLayers;
+use Zerotoprod\Ratify\Ratify;
+
+return static function (DeptracConfig $Config): void {
+    DeptracLayers::configure($Config, Ratify::load(__DIR__.'/ratify.php'));
+};
+```
+
+```shell
+vendor/bin/deptrac analyse --config-file=deptrac.php
+```
+
+Deptrac displays its own message instead of Ratify's, but the message will include the name of the rule, such as `Acme\Orders.notUse`.
+
+> [!WARNING]
+> Deptrac considers a class that is named in a docblock to be used, while Ratify [does not](#what-counts-as-a-use). If you would like Deptrac to ignore docblocks, please consult the `tests/Interop/Deptrac/OnlyUses.php` file in the Ratify repository.
+
+<a name="fixing-code"></a>
+#### Fixing Code
+
+The remaining integrations change your code instead of checking it. Rector and PHP-CS-Fixer may share the following `FixerTool` class, which describes a tool that is able to fix some of your rules:
+
+<details>
+<summary><code>tools/FixerTool.php</code></summary>
+
+```php
+<?php
+
+namespace Tools;
+
+use Zerotoprod\Ratify\Expectation;
+use Zerotoprod\Ratify\Fixer;
+use Zerotoprod\Ratify\Paths;
+use Zerotoprod\Ratify\Ratify;
+use Zerotoprod\Ratify\Subject;
+
+final readonly class FixerTool implements Fixer
+{
+    private Paths $Paths;
+
+    public function __construct(private string $name, private array $fixes, array $in)
+    {
+        $this->Paths = new Paths($in);
+    }
+
+    public function key(): string
+    {
+        return $this->name;
+    }
+
+    public function reads(): array
+    {
+        return [];
+    }
+
+    public function settings(Ratify $Ratify): array
+    {
+        return $this->Paths->settings();
+    }
+
+    public function canFix(Expectation $Expectation, Ratify $Ratify): bool
+    {
+        return in_array($Expectation::class, $this->fixes, true);
+    }
+
+    public function looksAt(string $path): bool
+    {
+        return $this->Paths->contains($path);
+    }
+
+    /** A class that is extended cannot be made final. */
+    public static function isExtended(Ratify $Ratify, string $class): bool
+    {
+        return array_any($Ratify->Subjects->all(), fn (Subject $Subject): bool => in_array($class, $Subject->parents(), true));
+    }
+}
+```
+
+</details>
+
+> [!NOTE]
+> A tool that fixes a rule does not count as a tool that checks it. Therefore, your `ratify.php` file must also contain a tool that checks the rule, such as PHPStan.
+
+<a name="rector"></a>
+### Rector
+
+First, create the [`FixerTool`](#fixing-code) class if you have not already done so. Then, create a Rector rule that makes a class `final` when your rules require it. Classes that are abstract or extended by another class are left for you to fix:
+
+<details>
+<summary><code>tools/RatifyRector.php</code></summary>
+
+```php
+<?php
+
+namespace Tools;
+
+use PhpParser\Modifiers;
+use PhpParser\Node;
+use PhpParser\Node\Stmt\Class_;
+use Rector\Contract\Rector\ConfigurableRectorInterface;
+use Rector\Rector\AbstractRector;
+use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
+use Zerotoprod\Ratify\Expectations\BeFinal;
+use Zerotoprod\Ratify\Ratify;
+
+final class RatifyRector extends AbstractRector implements ConfigurableRectorInterface
+{
+    /** The expectations that refactor() can fix. */
+    public const array fixes = [BeFinal::class];
+
+    private Ratify $Ratify;
+
+    public function configure(array $configuration): void
+    {
+        $this->Ratify = Ratify::load($configuration['definition']);
+    }
+
+    public function getRuleDefinition(): RuleDefinition
+    {
+        return new RuleDefinition('Fixes the classes that break a rule of ratify.php', []);
+    }
+
+    public function getNodeTypes(): array
+    {
+        return [Class_::class];
+    }
+
+    /** @param  Class_  $node */
+    public function refactor(Node $node): ?Node
+    {
+        $class = (string) $node->namespacedName;
+        $Subject = $this->Ratify->Subjects->of($class);
+
+        if ($Subject === null || $node->isFinal() || $node->isAbstract() || FixerTool::isExtended($this->Ratify, $class)) {
+            return null;
+        }
+
+        foreach ($this->Ratify->fixesFor($this->Ratify->tool(FixerTool::class, named: 'rector'), on: $Subject) as $Requirement) {
+            if ($Requirement->Expectation instanceof BeFinal) {
+                $node->flags |= Modifiers::FINAL;
+
+                return $node;
+            }
+        }
+
+        return null;
+    }
+}
+```
+
+</details>
+
+Next, list Rector in your `ratify.php` file:
+
+```php
+new FixerTool('rector', fixes: RatifyRector::fixes, in: ['src']),
+```
+
+Finally, register the rule in your project's `rector.php` file and run Rector:
+
+```php
+<?php
+
+use Rector\Config\RectorConfig;
+use Tools\RatifyRector;
+use Zerotoprod\Ratify\Ratify;
+
+$definition = __DIR__.'/ratify.php';
+
+return RectorConfig::configure()
+    ->withPaths([__DIR__.'/src'])
+    ->withConfiguredRule(RatifyRector::class, [
+        'definition' => $definition,
+        // Rector caches its results. This makes it look again after ratify.php changes.
+        'fingerprint' => Ratify::load($definition)->fingerprint(),
+    ]);
+```
+
+```shell
+vendor/bin/rector process
+```
+
+<a name="php-cs-fixer"></a>
+### PHP-CS-Fixer
+
+First, create the [`FixerTool`](#fixing-code) class if you have not already done so. Then, create a custom fixer that makes a class `final` when your rules require it:
+
+<details>
+<summary><code>tools/RatifyFixer.php</code></summary>
+
+```php
+<?php
+
+namespace Tools;
+
+use PhpCsFixer\Fixer\ConfigurableFixerInterface;
+use PhpCsFixer\FixerConfiguration\FixerConfigurationResolver;
+use PhpCsFixer\FixerConfiguration\FixerConfigurationResolverInterface;
+use PhpCsFixer\FixerConfiguration\FixerOptionBuilder;
+use PhpCsFixer\FixerDefinition\FixerDefinition;
+use PhpCsFixer\FixerDefinition\FixerDefinitionInterface;
+use PhpCsFixer\Tokenizer\Token;
+use PhpCsFixer\Tokenizer\Tokens;
+use SplFileInfo;
+use Zerotoprod\Ratify\Expectations\BeFinal;
+use Zerotoprod\Ratify\Ratify;
+
+final class RatifyFixer implements ConfigurableFixerInterface
+{
+    /** The expectations that fix() can fix. */
+    public const array fixes = [BeFinal::class];
+
+    private Ratify $Ratify;
+
+    public function configure(array $configuration): void
+    {
+        $this->Ratify = Ratify::load($configuration['definition']);
+    }
+
+    public function getConfigurationDefinition(): FixerConfigurationResolverInterface
+    {
+        return new FixerConfigurationResolver([
+            new FixerOptionBuilder('definition', 'The path of ratify.php.')->setAllowedTypes(['string'])->getOption(),
+            new FixerOptionBuilder('fingerprint', 'The fingerprint of the definition.')->setAllowedTypes(['string'])->getOption(),
+        ]);
+    }
+
+    public function getName(): string
+    {
+        return 'Acme/ratify';
+    }
+
+    public function getDefinition(): FixerDefinitionInterface
+    {
+        return new FixerDefinition('Fixes the classes that break a rule of ratify.php.', []);
+    }
+
+    public function isCandidate(Tokens $tokens): bool
+    {
+        return $tokens->isTokenKindFound(T_CLASS);
+    }
+
+    public function isRisky(): bool
+    {
+        return true;
+    }
+
+    public function getPriority(): int
+    {
+        return 0;
+    }
+
+    public function supports(SplFileInfo $file): bool
+    {
+        return true;
+    }
+
+    public function fix(SplFileInfo $file, Tokens $tokens): void
+    {
+        $Tool = $this->Ratify->tool(FixerTool::class, named: 'php-cs-fixer');
+
+        foreach ($this->Ratify->subjectsIn($file->getRealPath(), $tokens->generateCode()) as $Subject) {
+            if ($Subject->class === null || FixerTool::isExtended($this->Ratify, $Subject->class)) {
+                continue;
+            }
+
+            foreach ($this->Ratify->fixesFor($Tool, on: $Subject) as $Requirement) {
+                if ($Requirement->Expectation instanceof BeFinal) {
+                    $this->makeFinal($tokens, $Subject->class);
+                }
+            }
+        }
+    }
+
+    private function makeFinal(Tokens $tokens, string $class): void
+    {
+        $name = substr((string) strrchr("\\$class", '\\'), 1);
+
+        foreach ($tokens->findGivenKind(T_CLASS) as $index => $Token) {
+            if ($tokens[$tokens->getNextMeaningfulToken($index)]->getContent() !== $name) {
+                continue;
+            }
+
+            // The class may have other modifiers, such as `readonly`.
+            for ($first = $index; $tokens[$previous = $tokens->getPrevMeaningfulToken($first)]->isGivenKind([T_ABSTRACT, T_FINAL, T_READONLY]); $first = $previous) {
+                if (! $tokens[$previous]->isGivenKind(T_READONLY)) {
+                    return;
+                }
+            }
+
+            $tokens->insertAt($first, [new Token([T_FINAL, 'final']), new Token([T_WHITESPACE, ' '])]);
+
+            return;
+        }
+    }
+}
+```
+
+</details>
+
+Next, list PHP-CS-Fixer in your `ratify.php` file:
+
+```php
+new FixerTool('php-cs-fixer', fixes: RatifyFixer::fixes, in: ['src']),
+```
+
+Finally, register the fixer in your project's `.php-cs-fixer.php` file and run PHP-CS-Fixer:
+
+```php
+<?php
+
+use PhpCsFixer\Config;
+use PhpCsFixer\Finder;
+use Tools\RatifyFixer;
+use Zerotoprod\Ratify\Ratify;
+
+$definition = __DIR__.'/ratify.php';
+
+return new Config()
+    ->setRiskyAllowed(true)
+    ->registerCustomFixers([new RatifyFixer])
+    ->setRules([
+        'Acme/ratify' => [
+            'definition' => $definition,
+            // PHP-CS-Fixer caches its results. This makes it look again after ratify.php changes.
+            'fingerprint' => Ratify::load($definition)->fingerprint(),
+        ],
+    ])
+    ->setFinder(Finder::create()->in(__DIR__.'/src'));
+```
+
+```shell
+vendor/bin/php-cs-fixer fix
+```
+
+<a name="laravel-pint"></a>
+### Laravel Pint
+
+Pint does not check any of your rules, and it is not able to read PHP configuration files. However, Ratify can write its `pint.json` file for you, allowing you to manage the files that Pint should skip alongside the rest of your exemptions. To accomplish this, create a tool that implements the `WritesFiles` interface:
+
+<details>
+<summary><code>tools/PintTool.php</code></summary>
+
+```php
+<?php
+
+namespace Tools;
+
+use Zerotoprod\Ratify\DisabledRule;
+use Zerotoprod\Ratify\OwnsRules;
+use Zerotoprod\Ratify\Ratify;
+use Zerotoprod\Ratify\WritesFiles;
+
+final readonly class PintTool implements OwnsRules, WritesFiles
+{
+    public function __construct(private string $preset) {}
+
+    public function key(): string
+    {
+        return 'pint';
+    }
+
+    public function reads(): array
+    {
+        return [];
+    }
+
+    public function settings(Ratify $Ratify): array
+    {
+        return ['preset' => $this->preset];
+    }
+
+    /** Pint skips a file as a whole, so an Exempt may only name Pint itself. */
+    public function owns(string $rule, Ratify $Ratify): bool
+    {
+        return $rule === 'pint';
+    }
+
+    public function files(Ratify $Ratify): array
+    {
+        $skipped = array_map(
+            fn (DisabledRule $DisabledRule): string => '#^'.preg_quote($DisabledRule->path, '#').'(/|$)#',
+            $Ratify->disabledRulesFor($this),
+        );
+
+        return ['pint.json' => json_encode(['preset' => $this->preset, 'notPath' => $skipped], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n"];
+    }
+}
+```
+
+</details>
+
+Next, list Pint in your `ratify.php` file, as well as anything that it should skip:
+
+```php
+new PintTool(preset: 'laravel'),
+
+new Exempt('src/Generated', from: 'pint', because: 'It is written by a generator.'),
+```
+
+Finally, run Ratify to write the `pint.json` file before running Pint:
+
+```shell
+vendor/bin/ratify
+
+vendor/bin/pint
+```
+
+> [!WARNING]
+> Ratify will overwrite your existing `pint.json` file. Before running Ratify, you should move any custom Pint configuration into the `files` method of your `PintTool` class.
+
+You may use the same approach for any other tool that reads a static configuration file.
+
 <a name="connecting-tools"></a>
 ## Connecting Tools
 
@@ -1276,7 +2351,7 @@ new ExternalTool('phpcs', checks: [BeFinal::class], in: ['src', 'tests']),
 
 In this example, both PHPStan and PHP_CodeSniffer check the same `BeFinal` expectation. When you change the `ClassesIn`, the rule changes for both tools.
 
-Each tool also needs an [adapter](#writing-adapters). The `tests/Interop` directory of the Ratify repository contains test adapters for PHPStan, Rector, Pest, PHPUnit, Psalm, Mago, Deptrac, PHP-CS-Fixer, and PHP_CodeSniffer, which you may use as inspiration when writing your own.
+Each tool also needs an [adapter](#writing-adapters). The [integrations](#integrations) documentation contains an adapter for each of the most popular tools, while the `tests/Interop` directory of the Ratify repository contains more complete examples.
 
 <a name="tools-written-in-other-languages"></a>
 ### Tools Written in Other Languages
