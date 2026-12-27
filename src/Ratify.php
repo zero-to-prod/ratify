@@ -74,6 +74,7 @@ final readonly class Ratify implements JsonSerializable
         $Validation->shapes();
         $Validation->rules();
         $Validation->selectors();
+        $Validation->wildcards($this->skipping, $exemptions);
         $Validation->names();
         $Validation->covers($covers);
         $Validation->exemptions($exemptions);

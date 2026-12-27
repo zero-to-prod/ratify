@@ -311,6 +311,67 @@ final class Validation
         }
     }
 
+    /**
+     * `**` reads as any number of names, and would mean what `*` does, so that less is asked than it seems. In a selector or
+     * expectation of a project's own it may mean something.
+     *
+     * @param  array<string>  $skipping
+     * @param  list<Exempt>  $exemptions
+     */
+    public function wildcards(array $skipping, array $exemptions): void
+    {
+        $this->wildcard('`skipping`', $skipping);
+
+        foreach ($exemptions as $Exempt) {
+            $this->wildcard('The exemption of '.implode(', ', $Exempt->from), $Exempt->subjects);
+        }
+
+        foreach ($this->Ratify->all(ClassesIn::class) as $ClassesIn) {
+            $this->wildcard("The ClassesIn of $ClassesIn->folder", array_map($this->written(...), $ClassesIn->must));
+
+            foreach ($ClassesIn->except as $Except) {
+                $this->wildcard("The `except` of $ClassesIn->folder", $Except->subjects);
+            }
+        }
+
+        foreach ($this->Ratify->all(EveryClass::class) as $EveryClass) {
+            $this->wildcard($EveryClass->name, [$this->written($EveryClass->Select), ...array_map($this->written(...), $EveryClass->must)]);
+        }
+
+        foreach ($this->Ratify->all(NamesPlaces::class) as $Setting) {
+            $this->wildcard($Setting->key(), $Setting->places());
+        }
+
+        foreach ($this->Ratify->all(SelectsClasses::class) as $Setting) {
+            $this->wildcard($Setting->key(), array_map($this->written(...), $Setting->selectors()));
+        }
+    }
+
+    /** @param  array<mixed>  $values  names, and arrays of them, which may be their keys */
+    private function wildcard(string $about, array $values): void
+    {
+        foreach ($values as $key => $value) {
+            foreach ([$key, $value] as $name) {
+                is_string($name) && str_contains($name, '**') && $this->mistakes[] = "$about has $name. ** means no more than *. Write a * for each part of the name.";
+            }
+
+            is_array($value) && $this->wildcard($about, $value);
+        }
+    }
+
+    /** @return array<mixed> the names that one of the package has */
+    private function written(Selector|Expectation $One): array
+    {
+        // Each of those that it holds says for itself whether it is of the package.
+        if ($One instanceof HoldsSelectors) {
+            return array_map($this->written(...), $One->selectors());
+        }
+
+        $isOfPackage = $One instanceof Selector ? str_starts_with($One::class, __NAMESPACE__.'\Selectors\\') : self::isOfPackage($One);
+
+        return $isOfPackage ? (array) $One->jsonSerialize() : [];
+    }
+
     /** @param  list<string>  $refused */
     private function refused(array $refused, string $about): void
     {

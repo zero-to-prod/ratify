@@ -9,6 +9,7 @@ use Tests\Fixtures\DependencyChecker;
 use Tests\Fixtures\Formatter;
 use Tests\Fixtures\FormatterRule;
 use Tests\Fixtures\Layer;
+use Tests\Fixtures\Placing;
 use Tests\Fixtures\Selecting;
 use Tests\Fixtures\SettingReader;
 use Tests\Fixtures\StyleChecker;
@@ -22,9 +23,11 @@ use Zerotoprod\Ratify\Expectations\BeFinal;
 use Zerotoprod\Ratify\Expectations\BeOfKind;
 use Zerotoprod\Ratify\Expectations\BeReadonly;
 use Zerotoprod\Ratify\Expectations\HaveMethods;
+use Zerotoprod\Ratify\Expectations\HaveParameterAttributes;
 use Zerotoprod\Ratify\Expectations\HaveReturnType;
 use Zerotoprod\Ratify\Expectations\HaveSuffix;
 use Zerotoprod\Ratify\Expectations\HoldsValue;
+use Zerotoprod\Ratify\Expectations\NotUse;
 use Zerotoprod\Ratify\Expectations\UseOnly;
 use Zerotoprod\Ratify\ExternalTool;
 use Zerotoprod\Ratify\HoldsData;
@@ -279,4 +282,49 @@ it('says where a name is', function () {
         ->and($Ratify->pathsOf('gone'))->toBeEmpty()
         ->and($Ratify->skippedPaths())->toBe(['src/Orders/Place.php'])
         ->and($Ratify->Source->classOf('src/Orders'))->toBe('Acme\Orders');
+});
+
+it('refuses `**`, which means no more than *', function (array $define, array $skipping, string ...$mistakes) {
+    // @phpstan-ignore argument.type (a data set has lists)
+    $of = mistakesOf(fn () => definition([new SettingReader, new Anything, ...$define], planted: array_values(array_filter($skipping, is_string(...)))));
+
+    expect($of)->toBe(array_map(fn (string $mistake): string => "$mistake ** means no more than *. Write a * for each part of the name.", array_values($mistakes)));
+})->with([
+    'skipping' => [[], ['src/**'], '`skipping` has src/**.'],
+    'an exemption' => [[new EveryClass(new In('Acme'), must: new BeFinal, because: 'So.', name: 'a'), new Exempt('Acme\**\Read', from: 'a', because: 'So.')], [], 'The exemption of a has Acme\**\Read.'],
+    'an except, and two expectations of a ClassesIn' => [
+        [new ClassesIn('Acme', must: [new NotUse('Acme\**\Read'), new HaveParameterAttributes(['Acme\**\Write' => 'Config'])], except: new Except('Acme\**\Rules', because: 'So.'))],
+        [],
+        'The ClassesIn of Acme has Acme\**\Read.',
+        'The ClassesIn of Acme has Acme\**\Write.',
+        'The `except` of Acme has Acme\**\Rules.',
+    ],
+    'a selector inside a Not, and an expectation of an EveryClass' => [
+        [new EveryClass(new Not(new In('Acme\**')), must: new UseOnly('Acme\**'), because: 'So.', name: 'a')],
+        [],
+        'a has Acme\**.',
+    ],
+    'the places of a setting' => [[new Placing(['routes/**'])], [], 'placing has routes/**.'],
+    'the selectors of a setting' => [[new Selecting(new AnyOf(new In('Acme\**')))], [], 'pure has Acme\**.'],
+]);
+
+it('leaves `**` to an expectation of a project of its own', function () {
+    $Expectation = new class('Acme\**') implements Expectation
+    {
+        use HoldsValue;
+
+        public function __construct(public string $value) {}
+
+        public static function name(): string
+        {
+            return 'acme.matches';
+        }
+
+        public static function appliesTo(): array
+        {
+            return [Kind::Class_];
+        }
+    };
+
+    expect(mistakesOf(fn () => anything([new ClassesIn('Acme', must: $Expectation)])))->toBeEmpty();
 });

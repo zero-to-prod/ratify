@@ -1,3 +1,19 @@
+# Upgrading from version 3 to version 4
+
+Version 4 refuses `**` in a name or a path. It was accepted, but meant no more than `*`, which is one part of a name. So `new NotUse('Acme\**\Read')` let a class use `Acme\A\B\Read\Find`.
+
+Write a name for each depth that you mean:
+
+```php
+// Version 3
+new NotUse('Acme\**\Read'),
+
+// Version 4
+new NotUse('Acme\*\Read', 'Acme\*\*\Read'),
+```
+
+It is refused in `skipping`, `Exempt` and `Except`, in the selectors and expectations of a `ClassesIn` and an `EveryClass`, and in the places and selectors of a tool's settings. A selector or expectation of your own may still have it, and so may the settings that a tool reads itself, such as `excludePaths`.
+
 # Upgrading from version 2 to version 3
 
 Version 3 renames most of the API, so that `ratify.php` reads as sentences. Your rules mean the same as before.

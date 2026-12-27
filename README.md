@@ -541,7 +541,7 @@ Code uses a class or function when the code names it. The following do not count
 - A `use` statement for a name that the code never uses.
 - A constant of a namespace.
 
-A name given to `UseOnly`, `NotUse`, or `BeUsedOnlyBy` matches itself and everything inside of it, regardless of case. You may use `*` to match any text within one part of a name. A class may always use itself, as well as the classes and functions that are built into PHP.
+A name given to `UseOnly`, `NotUse`, or `BeUsedOnlyBy` matches itself and everything inside of it, regardless of case. You may use `*` to match any text within one part of a name. `**` is refused, as it would mean no more than `*`, so write a name for each depth that you mean. A class may always use itself, as well as the classes and functions that are built into PHP.
 
 <a name="accounting-for-every-folder"></a>
 ### Accounting for Every Folder
