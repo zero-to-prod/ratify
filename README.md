@@ -570,6 +570,19 @@ You may also use the `eachContaining` argument to require that each folder conta
 new CodeLivesIn('Acme\Integrations\<System>', eachContaining: '<System>Client'),
 ```
 
+The class may also be in another namespace. Give the folders to an `EveryClass` with `eachFolder`, and its selector, a `Named` with the same `<Name>`s, names the class that each folder must have. Folders named in `exceptFolders` are left out:
+
+```php
+new EveryClass(
+    new Named('Acme\Providers\<System>ServiceProvider'),
+    must: new BeFinal,
+    because: 'Each integration has a provider.',
+    name: 'providers',
+    eachFolder: 'Acme\Integrations\<System>',
+    exceptFolders: 'Acme\Integrations\Assets',
+),
+```
+
 <a name="preventing-automatic-fixes"></a>
 ### Preventing Automatic Fixes
 

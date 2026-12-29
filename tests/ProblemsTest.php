@@ -1,6 +1,7 @@
 <?php
 
 use Acme\Rules\OpenRule;
+use InvalidArgumentException;
 use Tests\Fixtures\Anything;
 use Tests\Fixtures\Bundle;
 use Tests\Fixtures\DependencyChecker;
@@ -23,9 +24,11 @@ use Zerotoprod\Ratify\Kind;
 use Zerotoprod\Ratify\Preset;
 use Zerotoprod\Ratify\ProblemKind;
 use Zerotoprod\Ratify\Ratify;
+use Zerotoprod\Ratify\Selector;
 use Zerotoprod\Ratify\Selectors\AnyOf;
 use Zerotoprod\Ratify\Selectors\Implementing;
 use Zerotoprod\Ratify\Selectors\In;
+use Zerotoprod\Ratify\Selectors\Named;
 use Zerotoprod\Ratify\Selectors\Not;
 use Zerotoprod\Ratify\Selectors\OfKind;
 
@@ -178,3 +181,32 @@ it('takes a parent that is not found for a match', function () {
     expect(new Ratify($root, [new SettingReader, new Selecting(new Implementing('Acme\Handler'))], ['Acme' => 'src'])->problems())
         ->each(fn ($Problem) => $Problem->kind->not->toBe(ProblemKind::DeadRule));
 });
+
+it('holds each folder of eachFolder to the class that the rule names, unless it is excepted', function () {
+    $root = folderWith([
+        'src/Integrations/FusionAuth/Client.php' => '<?php namespace Acme\Integrations\FusionAuth; final class Client {}',
+        'src/Integrations/Mail/Client.php' => '<?php namespace Acme\Integrations\Mail; final class Client {}',
+        'src/Integrations/Assets/Layout.php' => '<?php namespace Acme\Integrations\Assets; final class Layout {}',
+        'src/Providers/FusionAuthServiceProvider.php' => '<?php namespace Acme\Providers; final class FusionAuthServiceProvider {}',
+    ]);
+    $providers = new EveryClass(
+        new Named('Acme\Providers\<System>ServiceProvider'),
+        must: new BeFinal,
+        because: 'So.',
+        name: 'providers',
+        eachFolder: 'Acme\Integrations\<System>',
+        exceptFolders: 'Acme\Integrations\Assets',
+    );
+
+    expect(problemsOf(anything([$providers], $root)))->toBe([
+        'missingClass: Acme\Providers\MailServiceProvider is not there, which providers asks of Acme\Integrations\Mail.',
+    ]);
+});
+
+it('refuses an eachFolder that is not a Named, or names a <Name> that it does not have', function (Selector $Selector, string $eachFolder, string $message) {
+    expect(fn () => new EveryClass($Selector, must: new BeFinal, because: 'So.', name: 'providers', eachFolder: $eachFolder))
+        ->toThrow(InvalidArgumentException::class, $message);
+})->with([
+    'not a Named' => [new In('Acme\Providers'), 'Acme\Integrations\<System>', 'providers has an eachFolder, so it takes one Named, which names the class of each folder.'],
+    'a Name that the folder does not have' => [new Named('Acme\Providers\<Other>ServiceProvider'), 'Acme\Integrations\<System>', 'providers names a <Name> that its eachFolder, Acme\Integrations\<System>, does not have.'],
+]);

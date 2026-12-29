@@ -220,6 +220,7 @@ final class Rows
             ...new Accounted($this->covers, $classes, $this->Ratify->Source)->problems(),
             ...$this->dead(),
             ...$this->misspelled(),
+            ...$this->eachFolder(),
             ...$this->unused(),
             ...$this->exceptions(),
             ...$this->switchedOff(),
@@ -441,6 +442,38 @@ final class Rows
             foreach (array_filter($Setting->selectors(), $this->selects(...)) as $Selector) {
                 foreach (self::named($Selector, isNot: false) as [$name]) {
                     $this->isThere($name) || $problems[] = new Problem(ProblemKind::MissingClass, $name, "There is no $name, which {$Setting->key()} selects by.");
+                }
+            }
+        }
+
+        return $problems;
+    }
+
+    /**
+     * Each folder of an EveryClass's `eachFolder` that is not excepted has the class that the selector names for it.
+     *
+     * @return list<Problem>
+     */
+    private function eachFolder(): array
+    {
+        $problems = [];
+
+        foreach ($this->Ratify->own(EveryClass::class) as $EveryClass) {
+            if ($EveryClass->eachFolder === null) {
+                continue;
+            }
+
+            $found = new Place($EveryClass->eachFolder, $this->Ratify->Source)->found();
+
+            foreach (array_keys(array_filter($found, fn (?string $class): bool => $class === null)) as $path) {
+                $folder = $this->Ratify->Source->classOf($path) ?? $path;
+
+                if (array_any($EveryClass->exceptFolders, fn (string $except): bool => Pattern::match($except, $folder) !== null)) {
+                    continue;
+                }
+
+                foreach ($EveryClass->classesFor(Pattern::match($EveryClass->eachFolder, $folder) ?? []) as $class) {
+                    $this->isThere($class) || $problems[] = new Problem(ProblemKind::MissingClass, $class, "$class is not there, which $EveryClass->name asks of $folder.");
                 }
             }
         }

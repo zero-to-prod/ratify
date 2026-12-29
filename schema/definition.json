@@ -121,6 +121,16 @@
           "mayMatchNothing": {
             "type": "boolean"
           },
+          "eachFolder": {
+            "type": ["string", "null"],
+            "description": "A folder with <Name>s, which each have the class that `select` names."
+          },
+          "exceptFolders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "from": {
             "type": "array",
             "items": {
