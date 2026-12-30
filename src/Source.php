@@ -2,13 +2,13 @@
 
 namespace Zerotoprod\Ratify;
 
-use Symfony\Component\Finder\Finder;
-
 /** Where the classes of a project are, as Composer has it: a folder for each namespace. The longest one that fits answers. */
 final readonly class Source
 {
     /** @var array<string, string> folder from the root, by namespace */
     public array $roots;
+
+    private SourceCache $cache;
 
     /**
      * @internal
@@ -25,6 +25,13 @@ final readonly class Source
         }
 
         $this->roots = $trimmed;
+        $this->cache = new SourceCache($this->root, $this->roots);
+    }
+
+    /** @internal */
+    public function cache(): SourceCache
+    {
+        return $this->cache;
     }
 
     /**
@@ -68,25 +75,93 @@ final readonly class Source
         return $roots[0] ?? null;
     }
 
-    /** @return list<string> every PHP file, from the root */
-    public function files(): array
+    /**
+     * The folders and files under the root in which the classes of a namespace pattern may be. null when that cannot be said,
+     * and every root has to be read.
+     *
+     * @internal
+     *
+     * @return list<string>|null
+     */
+    public function pathsForFolder(string $folder): ?array
     {
-        $files = [];
+        $segments = [];
 
-        foreach ($this->roots as $path) {
-            if (! is_dir("$this->root/$path")) {
+        foreach (explode('\\', $folder) as $segment) {
+            if (str_contains($segment, '<') || str_contains($segment, '*')) {
+                break;
+            }
+
+            $segments[] = $segment;
+        }
+
+        $prefix = implode('\\', $segments);
+
+        if ($prefix === '') {
+            return null;
+        }
+
+        $paths = [];
+        $mapped = false;
+
+        foreach ($this->roots as $namespace => $root) {
+            $namespace = trim((string) $namespace, '\\');
+
+            if ($prefix === $namespace || str_starts_with($prefix, "$namespace\\")) {
+                $mapped = true;
+
+                if (! is_dir("$this->root/$root")) {
+                    continue;
+                }
+
+                $suffix = $prefix === $namespace ? '' : substr($prefix, strlen($namespace) + 1);
+                $relative = ltrim(($root === '' ? '' : $root).($suffix === '' ? '' : '/'.str_replace('\\', '/', $suffix)), '/');
+                $resolved = $this->existingPath($relative);
+                $resolved === null || $paths[] = $resolved;
+
                 continue;
             }
 
-            foreach (Finder::create()->files()->name('*.php')->in("$this->root/$path") as $File) {
-                $files[] = ltrim("$path/".str_replace('\\', '/', $File->getRelativePathname()), '/');
+            if (str_starts_with($namespace, "$prefix\\")) {
+                $mapped = true;
+                is_dir("$this->root/$root") && $paths[] = $root;
             }
         }
 
-        $files = array_values(array_unique($files));
-        sort($files, SORT_STRING);
+        if (! $mapped) {
+            return null;
+        }
 
-        return $files;
+        $paths = array_values(array_unique($paths));
+        sort($paths, SORT_STRING);
+
+        return $paths;
+    }
+
+    /** The path of one that is there, as the disk spells it. */
+    private function existingPath(string $relative): ?string
+    {
+        $path = '';
+
+        foreach (array_filter(explode('/', trim($relative, '/')), fn (string $segment): bool => $segment !== '') as $segment) {
+            $found = array_find($this->cache->entries($path), fn (string $entry): bool => $entry !== '.' && $entry !== '..' && strcasecmp($entry, $segment) === 0);
+
+            if ($found === null) {
+                return null;
+            }
+
+            $path = $path === '' ? $found : "$path/$found";
+        }
+
+        $full = $path === '' ? $this->root : "$this->root/$path";
+
+        return is_dir($full) ? $path : null;
+    }
+
+    /** @return list<string> every PHP file, from the root */
+    public function files(): array
+    {
+        return $this->cache->files();
     }
 
     /** With a `/` before it, or '' when it is the folder. */

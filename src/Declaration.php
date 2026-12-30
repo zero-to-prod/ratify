@@ -14,6 +14,7 @@ final readonly class Declaration
      * @param  list<string>  $implements
      * @param  list<string>  $traits
      * @param  list<string>  $attributes
+     * @param  list<MethodDeclaration>  $methods
      */
     public function __construct(
         public ?string $class,         // null: anonymous
@@ -25,5 +26,8 @@ final readonly class Declaration
         public array $traits = [],
         public array $attributes = [],
         public bool $isStringable = false, // declares __toString()
+        public bool $final = false,
+        public bool $readonly = false,
+        public array $methods = [],
     ) {}
 }

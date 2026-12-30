@@ -3,7 +3,7 @@
 namespace Zerotoprod\Ratify;
 
 /**
- * Reads what a file declares, without running it.
+ * Reads what a file declares and uses, without running it.
  *
  * @internal
  */
@@ -24,4 +24,18 @@ interface Reader
      * @throws UnreadableFile
      */
     public function parse(string $code, string $path): array;
+
+    /**
+     * @param  string  $file  an absolute path
+     *
+     * @throws UnreadableFile
+     */
+    public function readFile(string $file): ParsedFile;
+
+    /**
+     * @param  string  $path  what to call it when it does not parse
+     *
+     * @throws UnreadableFile
+     */
+    public function parseCode(string $code, string $path): ParsedFile;
 }

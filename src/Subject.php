@@ -21,6 +21,11 @@ final readonly class Subject
      * @param  list<string>|null  $traits  of the class, its parents and their traits
      * @param  list<string>|null  $attributes  written on this declaration only
      * @param  list<string>|null  $unresolved  ancestors that nothing was found for, so the lists may be short
+     * @param  bool|null  $final  written final
+     * @param  bool|null  $readonly  written readonly
+     * @param  list<string>|null  $methods  every method it has, written or inherited, in its canonical case
+     * @param  list<string>|null  $publicMethods  the public ones, including a constructor
+     * @param  array<string, string>|null  $returnTypes  written in this declaration only, by the lowercased name of the method
      */
     public function __construct(
         string $path,
@@ -33,6 +38,11 @@ final readonly class Subject
         private ?array $traits = null,
         private ?array $attributes = null,
         private ?array $unresolved = null,
+        private ?bool $final = null,
+        private ?bool $readonly = null,
+        private ?array $methods = null,
+        private ?array $publicMethods = null,
+        private ?array $returnTypes = null,
     ) {
         $this->path = str_replace('\\', '/', $path);
         $this->class = $class === null ? null : ltrim($class, '\\');
@@ -88,6 +98,48 @@ final readonly class Subject
         return $this->unresolved ?? throw new IncompleteSubject($this, 'unresolved');
     }
 
+    /** @throws IncompleteSubject */
+    public function isFinal(): bool
+    {
+        return $this->final ?? throw new IncompleteSubject($this, 'final');
+    }
+
+    /** @throws IncompleteSubject */
+    public function isReadonly(): bool
+    {
+        return $this->readonly ?? throw new IncompleteSubject($this, 'readonly');
+    }
+
+    /**
+     * @return list<string>
+     *
+     * @throws IncompleteSubject
+     */
+    public function methods(): array
+    {
+        return $this->methods ?? throw new IncompleteSubject($this, 'methods');
+    }
+
+    /**
+     * @return list<string>
+     *
+     * @throws IncompleteSubject
+     */
+    public function publicMethods(): array
+    {
+        return $this->publicMethods ?? throw new IncompleteSubject($this, 'publicMethods');
+    }
+
+    /**
+     * @return array<string, string>
+     *
+     * @throws IncompleteSubject
+     */
+    public function returnTypes(): array
+    {
+        return $this->returnTypes ?? throw new IncompleteSubject($this, 'returnTypes');
+    }
+
     /**
      * The same in another place.
      *
@@ -95,6 +147,22 @@ final readonly class Subject
      */
     public function at(string $path): self
     {
-        return new self($path, $this->class, $this->kind, $this->line, $this->backing, $this->parents, $this->interfaces, $this->traits, $this->attributes, $this->unresolved);
+        return new self(
+            $path,
+            $this->class,
+            $this->kind,
+            $this->line,
+            $this->backing,
+            $this->parents,
+            $this->interfaces,
+            $this->traits,
+            $this->attributes,
+            $this->unresolved,
+            $this->final,
+            $this->readonly,
+            $this->methods,
+            $this->publicMethods,
+            $this->returnTypes,
+        );
     }
 }

@@ -2495,6 +2495,21 @@ foreach ($Ratify->subjectsIn($path, $code) as $Subject) {
 
 A file that does not declare a class also has a `Subject`. In this case, the subject's `class` property will be `null`.
 
+<a name="lazy-rule-checks"></a>
+#### Lazy Rule Checks
+
+A tool that registers one check for each rule may list the candidate rule names without reading the project, and ask for the checks of one rule only when that check runs:
+
+```php
+foreach ($Ratify->rulesFor($MyChecker) as $rule) {
+    $Checks = $Ratify->checksForRule($MyChecker, $rule);
+
+    // $Checks has the same requirements and undecided rows as filtering allChecksFor() to $rule.
+}
+```
+
+`rulesFor()` reads no project files. `checksForRule()` reads only the namespace prefix of a `ClassesIn` folder, plus any files needed to resolve the ancestors of the classes in it. An `EveryClass` selector can match any class, so it still reads all configured `namespaces` in this version. Files read by one rule are parsed at most once for the whole definition, so a later rule or a full `allChecksFor()` reuses the shared parse cache. `checksForRule()` throws an `InvalidArgumentException` for a rule that is not in the definition or that the tool cannot check; a rule that matches nothing or is wholly exempt returns empty `Checks`.
+
 <a name="creating-subjects-manually"></a>
 #### Creating Subjects Manually
 
@@ -2517,6 +2532,7 @@ The `Ratify` class provides a variety of methods that are helpful when writing a
 | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | `all($type)`                            | Get the settings of the given type. This is the only method that may be called within `canCheck`, `canFix`, and `owns`.                  |
 | `allChecksFor($Checker)`                | Get the rules for all of the classes in the project.                                                                                     |
+| `checksForRule($Checker, $rule)`        | Get the rules for one rule, reading only the folder prefix of a `ClassesIn` rule when possible.                                         |
 | `disabledRulesFor($Tool)`               | Get the places where the tool's own rules are turned off, and why.                                                                       |
 | `pathsOf($name)`                        | Get the files and folders of a namespace, class, or path.                                                                                |
 | `skippedPaths()`                        | Get the files and folders of `skipping`, for a tool that must be told what to leave out.                                                 |
@@ -2525,6 +2541,7 @@ The `Ratify` class provides a variety of methods that are helpful when writing a
 | `fixesFor($Fixer, on: $Subject)`        | Get the rules that a tool may fix in a class. Undecided rules, exempt rules, and rules with `mayAutoFix: false` are not included.        |
 | `Ratify::nameMatches($name, $symbol)`   | Determine if a name given to `UseOnly`, `NotUse`, or `BeUsedOnlyBy` matches a class or function.                                         |
 | `problems()`                            | Get the problems with the definition. You should report these in one place instead of in each tool.                                      |
+| `rulesFor($Checker)`                    | Get the names of the rules that the definition gives and the tool can check, without reading the project.                                 |
 | `tool($class, named: $name)`            | Get a tool from the definition.                                                                                                          |
 
 </div>

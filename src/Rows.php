@@ -3,8 +3,9 @@
 namespace Zerotoprod\Ratify;
 
 use Closure;
+use InvalidArgumentException;
 use LogicException;
-use Symfony\Component\Finder\Finder;
+use SplObjectStorage;
 use Zerotoprod\Ratify\Expectations\BeUsedOnlyBy;
 use Zerotoprod\Ratify\Selectors\HoldsSelectors;
 use Zerotoprod\Ratify\Selectors\Not;
@@ -26,6 +27,18 @@ final class Rows
 
     /** @var list<Problem>|null */
     private ?array $problems = null;
+
+    /** @var list<string>|null */
+    private ?array $visibleFiles = null;
+
+    /** @var array<int, list<Checker>> */
+    private array $checkersOf = [];
+
+    /** @var array<int, string|null> */
+    private array $missedBy = [];
+
+    /** @var SplObjectStorage<Subject, list<Row>>|null */
+    private ?SplObjectStorage $bySubject = null;
 
     private readonly Asking $Asking;
 
@@ -74,12 +87,119 @@ final class Rows
     /** @return list<Row> */
     public function all(): array
     {
-        return $this->all ??= array_merge([], ...array_map($this->Asking->of(...), $this->Ratify->Subjects->all()));
+        if ($this->all !== null) {
+            return $this->all;
+        }
+
+        $all = $this->ofSubjects($this->Ratify->Subjects->all());
+
+        return $this->all = $all;
+    }
+
+    /**
+     * What is asked of some subjects alone, without reading the rest of the project.
+     *
+     * @param  iterable<Subject>  $subjects
+     * @return list<Row>
+     */
+    public function ofSubjects(iterable $subjects): array
+    {
+        $rows = [];
+
+        foreach ($subjects as $Subject) {
+            array_push($rows, ...$this->rowsOf($Subject));
+        }
+
+        return $rows;
+    }
+
+    /** @return list<Row> */
+    private function rowsOf(Subject $Subject): array
+    {
+        $this->bySubject ??= new SplObjectStorage;
+
+        if ($this->bySubject->offsetExists($Subject)) {
+            /** @var list<Row> $rows */
+            $rows = $this->bySubject[$Subject];
+
+            return $rows;
+        }
+
+        $rows = $this->Asking->of($Subject);
+        $this->bySubject[$Subject] = $rows;
+
+        return $rows;
+    }
+
+    /**
+     * The rule names that this tool can check, without looking at the project.
+     *
+     * @return list<string>
+     */
+    public function rulesFor(Checker $Checker): array
+    {
+        $rules = [];
+
+        foreach ($this->held as $Held) {
+            if ($Held->Expectation !== null && $this->can(fn (): bool => $Checker->canCheck($Held->Expectation, $this->Ratify))) {
+                $rules[] = $Held->name();
+            }
+        }
+
+        foreach ($this->rules as $EveryClass) {
+            foreach ($EveryClass->must as $Expectation) {
+                if ($this->can(fn (): bool => $Checker->canCheck($Expectation, $this->Ratify))) {
+                    $rules[] = $EveryClass->name;
+
+                    continue 2;
+                }
+            }
+        }
+
+        return array_values(array_unique($rules));
+    }
+
+    /**
+     * What the tool has to check of one rule, without reading the rest of the project when the rule can be limited to a folder.
+     *
+     * @throws InvalidArgumentException when the rule is not of the definition, or not one that the tool can check
+     */
+    public function checksForRule(Checker $Checker, string $rule): Checks
+    {
+        array_any($this->held, fn (Held $Held): bool => $Held->name() === $rule)
+            || array_any($this->rules, fn (EveryClass $EveryClass): bool => $EveryClass->name === $rule)
+            || throw new InvalidArgumentException("$rule is not a rule of the definition.");
+
+        in_array($rule, $this->rulesFor($Checker), true)
+            || throw new InvalidArgumentException("$rule is not a rule that {$Checker->key()} can check.");
+
+        return $this->askedBy($Checker, $this->ruleRows($rule));
+    }
+
+    /** @return list<Row> */
+    private function ruleRows(string $rule): array
+    {
+        if ($this->all !== null) {
+            return array_values(array_filter($this->all, fn (Row $Row): bool => $Row->rule === $rule));
+        }
+
+        $Held = array_find($this->held, fn (Held $Held): bool => $Held->name() === $rule);
+        $paths = $Held === null ? null : $this->Ratify->Source->pathsForFolder($Held->folder);
+        $subjects = $this->Ratify->subjectsInPaths($paths)->all();
+
+        return array_values(array_filter($this->ofSubjects($subjects), fn (Row $Row): bool => $Row->rule === $rule));
     }
 
     /** @return list<Row> the same as all() has for it, and reads no file */
     public function of(Subject $Subject): array
     {
+        if ($this->bySubject !== null && $this->bySubject->offsetExists($Subject)) {
+            /** @var list<Row> $rows */
+            $rows = $this->bySubject[$Subject];
+
+            return $rows;
+        }
+
         return $this->isAskable($Subject->path) ? $this->Asking->of($Subject) : [];
     }
 
@@ -167,14 +287,37 @@ final class Rows
     /** @return list<string> the tools that both can check it and look there */
     public function toolsOf(Row $Row): array
     {
-        return array_values(array_map(fn (Checker $Checker): string => $Checker->key(), array_filter(
-            $this->Ratify->all(Checker::class),
-            fn (Checker $Checker): bool => $this->isCheckedBy($Checker, $Row),
-        )));
+        return array_map(fn (Checker $Checker): string => $Checker->key(), $this->checkersOf($Row));
+    }
+
+    /** @return list<Checker> those that both can check it and look there */
+    private function checkersOf(Row $Row): array
+    {
+        $id = spl_object_id($Row);
+
+        if (isset($this->checkersOf[$id])) {
+            return $this->checkersOf[$id];
+        }
+
+        $checkers = [];
+
+        foreach ($this->Ratify->all(Checker::class) as $Checker) {
+            if ($Checker->looksAt($Row->Subject->path) && array_any($Row->expect, fn (Expectation $Expectation): bool => $this->can(fn (): bool => $Checker->canCheck($Expectation, $this->Ratify)))) {
+                $checkers[] = $Checker;
+            }
+        }
+
+        return $this->checkersOf[$id] = $checkers;
     }
 
     private function isCheckedBy(Checker $Checker, Row $Row): bool
     {
+        $id = spl_object_id($Row);
+
+        if (isset($this->checkersOf[$id])) {
+            return array_any($this->checkersOf[$id], fn (Checker $One): bool => $One === $Checker || Values::agree($One, $Checker));
+        }
+
         return $Checker->looksAt($Row->Subject->path) && array_any($Row->expect, fn (Expectation $Expectation): bool => $this->can(fn (): bool => $Checker->canCheck($Expectation, $this->Ratify)));
     }
 
@@ -202,6 +345,15 @@ final class Rows
         return array_any($this->skipping, fn (Place $Place): bool => $Place->hasPath($path));
     }
 
+    /** @return list<string> every PHP file that is not skipped */
+    private function visibleFiles(): array
+    {
+        return $this->visibleFiles ??= array_values(array_filter(
+            $this->Ratify->Source->files(),
+            fn (string $path): bool => ! $this->isSkipped($path),
+        ));
+    }
+
     /** @return list<Problem> */
     public function problems(): array
     {
@@ -210,8 +362,8 @@ final class Rows
         }
 
         $classes = array_values(array_filter(array_map(
-            fn (string $path): ?string => $this->isSkipped($path) ? null : $this->Ratify->Source->classOf($path),
-            $this->Ratify->Source->files(),
+            $this->Ratify->Source->classOf(...),
+            $this->visibleFiles(),
         ), fn (?string $class): bool => $class !== null));
 
         $problems = [
@@ -326,12 +478,11 @@ final class Rows
     private function phpFiles(array $paths): array
     {
         $files = [];
+        $cache = $this->Ratify->Source->cache();
 
         foreach ($paths as $path) {
             if (is_dir("{$this->Ratify->root}/$path")) {
-                foreach (Finder::create()->files()->name('*.php')->in("{$this->Ratify->root}/$path") as $File) {
-                    $files[] = ltrim("$path/".str_replace('\\', '/', $File->getRelativePathname()), '/');
-                }
+                array_push($files, ...$cache->phpFilesIn($path));
             } elseif (str_ends_with($path, '.php')) {
                 $files[] = $path;
             }
@@ -634,22 +785,30 @@ final class Rows
      */
     private function unseenOf(Row $Row): ?string
     {
-        $files = array_filter($this->Ratify->Source->files(), fn (string $path): bool => ! $this->isSkipped($path));
         $unseen = null;
 
-        foreach ($this->Ratify->all(Checker::class) as $Checker) {
-            if ($this->isCheckedBy($Checker, $Row)) {
-                $missed = array_find($files, fn (string $path): bool => ! $Checker->looksAt($path));
+        foreach ($this->checkersOf($Row) as $Checker) {
+            $missed = $this->missedBy($Checker);
 
-                if ($missed === null) {
-                    return null;
-                }
-
-                $unseen ??= $missed;
+            if ($missed === null) {
+                return null;
             }
+
+            $unseen ??= $missed;
         }
 
         return $unseen;
+    }
+
+    private function missedBy(Checker $Checker): ?string
+    {
+        $id = spl_object_id($Checker);
+
+        if (! array_key_exists($id, $this->missedBy)) {
+            $this->missedBy[$id] = array_find($this->visibleFiles(), fn (string $path): bool => ! $Checker->looksAt($path));
+        }
+
+        return $this->missedBy[$id];
     }
 
     /** @return list<Problem> */

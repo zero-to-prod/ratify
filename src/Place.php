@@ -60,7 +60,7 @@ final readonly class Place
     /** By path alone, as for a file that has several classes. */
     public function hasPath(string $path): bool
     {
-        $regex = self::regex($this->path);
+        $regex = $this->Source->cache()->regex($this->path, $this->isName);
         // A namespace means a folder whatever its case, as has() and found() do, and a path only as it is spelled.
         $flags = $this->isName ? 'Di' : 'D';
 
@@ -69,6 +69,12 @@ final readonly class Place
 
     /** @return array<string, string|null> what is there, by path from the root as it is spelled, with the class when it is one */
     public function found(): array
+    {
+        return $this->Source->cache()->found($this->name, $this->find(...));
+    }
+
+    /** @return array<string, string|null> */
+    private function find(): array
     {
         // A namespace starts at its folder as `namespaces` has it, and only what comes after is looked for.
         $base = $this->isName ? $this->Source->roots[(string) $this->Source->rootOf($this->name)] : '';
@@ -109,13 +115,11 @@ final readonly class Place
      */
     private function listed(array $folders, string $segment): array
     {
-        $regex = '/^'.self::regex($segment).($this->isName ? '$/Di' : '$/D');
+        $regex = '/^'.$this->Source->cache()->regex($segment, $this->isName).($this->isName ? '$/Di' : '$/D');
         $listed = [];
 
         foreach ($folders as $folder) {
-            $path = rtrim("{$this->Source->root}/$folder", '/');
-
-            foreach (is_dir($path) ? scandir($path) ?: [] : [] as $entry) {
+            foreach ($this->Source->cache()->entries($folder) as $entry) {
                 // What is hidden is meant only by a segment that is too.
                 if (preg_match($regex, $entry) === 1 && ($entry[0] !== '.' || str_starts_with($segment, '.'))) {
                     $listed[] = ltrim("$folder/$entry", '/');
@@ -124,11 +128,5 @@ final readonly class Place
         }
 
         return $listed;
-    }
-
-    /** With `*` for any part of one segment. */
-    private static function regex(string $path): string
-    {
-        return str_replace('\*', '[^\/]*', preg_quote($path, '/'));
     }
 }

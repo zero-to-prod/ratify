@@ -25,6 +25,25 @@ final class Pattern
     /** @return array<string, string>|null what each name stands for, or null when it does not match */
     public static function match(string $pattern, string $name, bool $isBelow = false): ?array
     {
+        [$regex, $groups] = self::compiled($pattern, $isBelow);
+
+        if (preg_match($regex, $name, $matches) !== 1) {
+            return null;
+        }
+
+        return array_map(fn (int $group): string => $matches[$group], $groups);
+    }
+
+    /** @return array{string, array<string, int>} */
+    private static function compiled(string $pattern, bool $isBelow): array
+    {
+        static $compiled = [];
+        $key = $isBelow ? "$pattern\0below" : "$pattern\0exact";
+
+        if (isset($compiled[$key])) {
+            return $compiled[$key];
+        }
+
         $regex = '';
         $groups = [];
 
@@ -42,11 +61,7 @@ final class Pattern
             }
         }
 
-        if (preg_match("/^$regex".($isBelow ? '\\\\.' : '$').'/iD', $name, $matches) !== 1) {
-            return null;
-        }
-
-        return array_map(fn (int $group): string => $matches[$group], $groups);
+        return $compiled[$key] = ["/^$regex".($isBelow ? '\\\\.' : '$').'/iD', $groups];
     }
 
     /**

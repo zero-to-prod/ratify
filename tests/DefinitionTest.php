@@ -192,6 +192,29 @@ it('finds a class by the longest namespace, and a file by the longest folder', f
         ->and(new Source(project(), ['Acme' => 'src', 'Gone' => 'gone', 'Rules' => 'src/Rules'])->files())->toHaveCount(6);
 });
 
+it('finds the paths of a folder pattern, and says when all roots have to be read', function () {
+    $root = folderWith([
+        'src/Rules/One.php' => '<?php',
+        'src/Rules/Deep/Two.php' => '<?php',
+        'tests/Unit/Three.php' => '<?php',
+        'fileRoot.php' => '<?php',
+    ]);
+    $Source = new Source($root, ['Acme' => 'src', 'Acme\Tests' => 'tests', 'Acme\File' => 'fileRoot.php', 'Missing' => 'missing']);
+
+    expect($Source->pathsForFolder('Acme\Rules'))->toBe(['src/Rules'])
+        ->and($Source->pathsForFolder('Missing\Rules'))->toBe([])
+        ->and($Source->pathsForFolder('Acme\Rules\<Name>'))->toBe(['src/Rules'])
+        ->and($Source->pathsForFolder('Acme\Rules\Rul<Name>'))->toBe(['src/Rules'])
+        ->and($Source->pathsForFolder('Acme\Rules\Deep'))->toBe(['src/Rules/Deep'])
+        ->and($Source->pathsForFolder('Acme\Rules\Deep\<Name>'))->toBe(['src/Rules/Deep'])
+        ->and($Source->pathsForFolder('Acme\misspelled'))->toBe([])
+        ->and($Source->pathsForFolder('Acme\Tests'))->toBe(['tests'])
+        ->and($Source->pathsForFolder('Acme\File'))->toBe([])
+        ->and($Source->pathsForFolder('Acme'))->toBe(['src', 'tests'])
+        ->and($Source->pathsForFolder('Other\Rules'))->toBeNull()
+        ->and($Source->pathsForFolder('<Name>'))->toBeNull();
+});
+
 it('reads no file when it is made', function () {
     $Ratify = anything([new ClassesIn('Acme\Rulez', must: new BeFinal), new EveryClass(new In('Acme'), must: new BeFinal, because: 'So.', name: 'a')], folderWith(['src/Broken.php' => '<?php class {']));
 

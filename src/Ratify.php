@@ -21,10 +21,9 @@ final readonly class Ratify implements JsonSerializable
     /** What `namespaces` declares, without what is skipped. No file is read until one is asked for. */
     public Subjects $Subjects;
 
-    /** @var list<Contribution> */
-    private array $contributions;
-
     private Contributions $Contributions;
+
+    private Types $types;
 
     /** @var list<Exempt> */
     private array $exemptions;
@@ -35,6 +34,10 @@ final readonly class Ratify implements JsonSerializable
     private Rows $Rows;
 
     private DeferredSubjects $Deferred;
+
+    private ParsedFileCache $Parsed;
+
+    private UseIndexes $UseIndexes;
 
     /**
      * @param  list<Contribution|Preset|Replace|Omit|CodeLivesIn|Exempt>  $define  in any order
@@ -66,7 +69,7 @@ final readonly class Ratify implements JsonSerializable
         $this->Contributions = new Contributions($others);
         $contributions = array_map(fn (Given $Given): Contribution => $Given->Contribution, $this->Contributions->given);
         usort($contributions, fn (Contribution $one, Contribution $other): int => [$one::class, $one->key()] <=> [$other::class, $other->key()]);
-        $this->contributions = $contributions;
+        $this->types = new Types($contributions, $this->Contributions->given);
 
         $Validation = new Validation($this, $this->Contributions->given);
         $Validation->source($this->skipping);
@@ -82,10 +85,12 @@ final readonly class Ratify implements JsonSerializable
         $mistakes === [] || throw new InvalidDefinition($mistakes);
 
         $places = array_map(fn (string $name): Place => new Place($name, $this->Source), $this->skipping);
+        $this->Parsed = new ParsedFileCache;
+        $this->UseIndexes = new UseIndexes($this->root, $this->Source, $this->Parsed);
         $this->Subjects = $this->Deferred = new DeferredSubjects($this->Source, fn (): array => array_merge([], ...array_map(
             fn (Place $Place): array => array_map(strval(...), array_keys($Place->found())),
             $places,
-        )));
+        )), $this->Parsed);
         $this->Rows = new Rows($this, $Validation->held, $covers, $exemptions, $places);
     }
 
@@ -115,6 +120,19 @@ final readonly class Ratify implements JsonSerializable
     public function pathsOf(BackedEnum|string $name): array
     {
         return array_map(strval(...), array_keys(new Place(Name::of($name), $this->Source)->found()));
+    }
+
+    /**
+     * Every name and language expression that the files of a scope use, from one parse of each. Files already parsed for
+     * the subjects are not parsed again.
+     *
+     * @param  list<string>|null  $paths  more files or folders, from the root or absolute. null: the configured `namespaces` alone
+     *
+     * @throws UnreadableFile when one of the paths is not there
+     */
+    public function useIndex(?array $paths = null): UseIndex
+    {
+        return $this->UseIndexes->get($paths);
     }
 
     /** @return list<string> the files and folders of `skipping`, for a tool that has to be told what to leave out */
@@ -155,7 +173,7 @@ final readonly class Ratify implements JsonSerializable
      */
     public function all(string $type): array
     {
-        return array_values(array_filter($this->contributions, fn (Contribution $Contribution): bool => $Contribution instanceof $type));
+        return $this->types->all($type);
     }
 
     /**
@@ -170,9 +188,7 @@ final readonly class Ratify implements JsonSerializable
      */
     public function own(string $type): array
     {
-        $own = array_filter($this->Contributions->given, fn (Given $Given): bool => in_array([], $Given->paths, true));
-
-        return array_values(array_filter(array_map(fn (Given $Given): Contribution => $Given->Contribution, $own), fn (Contribution $Contribution): bool => $Contribution instanceof $type));
+        return $this->types->own($type);
     }
 
     /**
@@ -185,6 +201,43 @@ final readonly class Ratify implements JsonSerializable
         $Rows = $this->rows($Checker);
 
         return $Rows->askedBy($Checker, $Rows->all());
+    }
+
+    /**
+     * The rule names the definition gives that this tool can check. No project file is read. The classes of a ClassesIn come
+     * first, as they are held, and then EveryClass rules by name.
+     *
+     * @return list<string>
+     *
+     * @throws InvalidArgumentException when the tool is not in the definition
+     */
+    public function rulesFor(Checker $Checker): array
+    {
+        return $this->rows($Checker)->rulesFor($Checker);
+    }
+
+    /**
+     * What the tool has to check of one rule, without reading the rest of the project when the rule can be limited to a folder.
+     * A ClassesIn rule reads only the namespace prefix of its folder. An EveryClass rule reads all configured roots.
+     *
+     * @throws InvalidArgumentException when the tool is not in the definition, or the rule is not one that it can check
+     */
+    public function checksForRule(Checker $Checker, string $rule): Checks
+    {
+        return $this->rows($Checker)->checksForRule($Checker, $rule);
+    }
+
+    /**
+     * The subjects of some files or folders, for a rule that need not read the whole project. No file is read until one is
+     * asked for. null: the configured `namespaces` alone.
+     *
+     * @internal
+     *
+     * @param  list<string>|null  $paths  files or folders, from the root
+     */
+    public function subjectsInPaths(?array $paths): Subjects
+    {
+        return $this->Deferred->scoped($paths);
     }
 
     /**
@@ -360,32 +413,13 @@ final readonly class Ratify implements JsonSerializable
         (Place::isAbsolute($path) || str_starts_with($path, '../')) && $Subject->class !== null && $this->Source->rootOf($Subject->class) !== null
             && throw new InvalidArgumentException("$Subject->class is in $Subject->path, which is not in $this->root.");
 
-        return $Subject->at($path);
+        return $path === $Subject->path ? $Subject : $Subject->at($path);
     }
 
     /** A path that is in the root, from there. Another stays as it is. */
     private function fromRoot(string $path): string
     {
-        $path = (string) preg_replace('#(?<=.)/{2,}#', '/', str_replace('\\', '/', $path));
-
-        if (! Place::isAbsolute($path)) {
-            return (string) preg_replace('#^(?:\./)+#', '', $path);
-        }
-
-        $isIn = function (string $path): ?string {
-            foreach ([$this->root, (string) realpath($this->root)] as $root) {
-                $root = rtrim(str_replace('\\', '/', $root), '/').'/';
-
-                if ($root !== '/' && str_starts_with($path, $root)) {
-                    return substr($path, strlen($root));
-                }
-            }
-
-            return null;
-        };
-
-        // A link may lead to it, which only the disk says.
-        return $isIn($path) ?? $isIn(str_replace('\\', '/', (string) realpath($path))) ?? $path;
+        return FilePath::fromRoot($path, $this->root);
     }
 
     /** @return array<string, string> */

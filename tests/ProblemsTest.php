@@ -17,9 +17,11 @@ use Zerotoprod\Ratify\EveryClass;
 use Zerotoprod\Ratify\Except;
 use Zerotoprod\Ratify\Exempt;
 use Zerotoprod\Ratify\Expectations\BeFinal;
+use Zerotoprod\Ratify\Expectations\BeUsedOnlyBy;
 use Zerotoprod\Ratify\Expectations\Extend;
 use Zerotoprod\Ratify\Expectations\HaveSuffix;
 use Zerotoprod\Ratify\Expectations\UseOnly;
+use Zerotoprod\Ratify\ExternalTool;
 use Zerotoprod\Ratify\Kind;
 use Zerotoprod\Ratify\Preset;
 use Zerotoprod\Ratify\ProblemKind;
@@ -162,6 +164,45 @@ it('reports a place that is all skipped, unless a reader does not say where it l
 
     expect(problemsOf(orders($define, ['src/Orders'])))->toBe(['unchecked: placing is about Acme\Orders, where no tool that reads it looks.'])
         ->and(problemsOf(orders([new SettingReader, ...$define], ['src/Orders'])))->toBeEmpty();
+});
+
+it('finds the first missed file of the checkers that apply, for each BeUsedOnlyBy row', function (bool $seesAll) {
+    $root = folderWith([
+        'src/A/Free.php' => '<?php namespace Acme\A; final class Free {}',
+        'src/Rules/One.php' => '<?php namespace Acme\Rules; final class One {}',
+        'src/Rules/Two.php' => '<?php namespace Acme\Rules; final class Two {}',
+        'src/Z/Free.php' => '<?php namespace Acme\Z; final class Free {}',
+    ]);
+    $tools = [
+        new ExternalTool('a', [BeUsedOnlyBy::class], ['src/Rules']),
+        new ExternalTool('b', [BeUsedOnlyBy::class], ['src/A', 'src/Rules']),
+    ];
+
+    if ($seesAll) {
+        $tools[] = new ExternalTool('c', [BeUsedOnlyBy::class], ['src']);
+    }
+
+    $Ratify = new Ratify($root, [...$tools, new ClassesIn('Acme\Rules', must: new BeUsedOnlyBy('Acme\Actions'))], ['Acme' => 'src']);
+
+    expect(problemsOf($Ratify))->toBe($seesAll ? [] : [
+        'unchecked: Acme\Rules.beUsedOnlyBy can be broken in any file, and no tool that checks it looks at all of them. One that is missed is src/A/Free.php.',
+    ]);
+})->with(['one looks at all of them' => [true], 'none looks at all of them' => [false]]);
+
+it('checks places and settings that name the same folder', function () {
+    $root = folderWith([
+        'src/Rules/One.php' => '<?php namespace Acme\Rules; final class One {}',
+        'src/Rules/Two.php' => '<?php namespace Acme\Rules; final class Two {}',
+    ]);
+    $Ratify = new Ratify($root, [
+        new Anything,
+        new PlacedReader(['src']),
+        new Placing(['src/Rules', 'src/Rules/One.php', 'Acme\Rules']),
+        new ClassesIn('Acme\Rules', must: new BeFinal),
+    ], ['Acme' => 'src']);
+
+    expect(problemsOf($Ratify))->toBeEmpty()
+        ->and($Ratify->problems())->toBeEmpty();
 });
 
 it('checks the selectors that a setting holds', function (Selecting|Bundle $Setting, string ...$problems) {

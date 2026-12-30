@@ -3,11 +3,15 @@
 namespace Zerotoprod\Ratify;
 
 use PhpParser\Error;
+use PhpParser\Modifiers;
 use PhpParser\Node;
 use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\ClassLike;
+use PhpParser\Node\Stmt\ClassMethod;
 use PhpParser\Node\Stmt\Enum_;
+use PhpParser\Node\Stmt\Function_;
 use PhpParser\Node\Stmt\Interface_;
+use PhpParser\Node\Stmt\TraitUseAdaptation\Alias;
 use PhpParser\NodeFinder;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor\NameResolver;
@@ -25,12 +29,27 @@ final class ParserReader implements Reader
 
     public function read(string $file): array
     {
-        $code = is_file($file) ? @file_get_contents($file) : false;
-
-        return $this->parse($code === false ? throw new UnreadableFile($file) : $code, $file);
+        return $this->readFile($file)->declarations;
     }
 
     public function parse(string $code, string $path): array
+    {
+        return $this->parseCode($code, $path)->declarations;
+    }
+
+    public function readFile(string $file): ParsedFile
+    {
+        $code = is_file($file) ? @file_get_contents($file) : false;
+
+        return $this->parseCode($code === false ? throw new UnreadableFile($file) : $code, $file);
+    }
+
+    public function parseAll(string $code, string $path): ParsedFile
+    {
+        return $this->parseCode($code, $path);
+    }
+
+    public function parseCode(string $code, string $path): ParsedFile
     {
         $this->Parser ??= new ParserFactory()->createForNewestSupportedVersion();
 
@@ -40,10 +59,60 @@ final class ParserReader implements Reader
             throw new UnreadableFile($path, $Error);
         }
 
-        return array_values(array_map(self::declaration(...), new NodeFinder()->findInstanceOf($nodes, ClassLike::class)));
+        $classes = new NodeFinder()->findInstanceOf($nodes, ClassLike::class);
+        $visibilities = [];
+        $adaptations = [];
+
+        foreach ($classes as $ClassLike) {
+            $methods = [];
+
+            foreach ($ClassLike->getMethods() as $Method) {
+                $methods[$Method->name->toLowerString()] = self::visibility($Method);
+            }
+
+            if ($ClassLike->namespacedName === null) {
+                continue;
+            }
+
+            $class = strtolower($ClassLike->namespacedName->toString());
+            $visibilities[$class] = $methods;
+            $adapted = [];
+
+            foreach ($ClassLike->getTraitUses() as $TraitUse) {
+                foreach ($TraitUse->adaptations as $Adaptation) {
+                    if (! $Adaptation instanceof Alias) {
+                        continue;
+                    }
+
+                    $adapted[] = [
+                        'name' => ($Adaptation->newName ?? $Adaptation->method)->toString(),
+                        'method' => $Adaptation->method->toLowerString(),
+                        'trait' => $Adaptation->trait?->toString(),
+                        'visibility' => self::modifier($Adaptation->newModifier),
+                    ];
+                }
+            }
+
+            if ($adapted !== []) {
+                $adaptations[$class] = $adapted;
+            }
+        }
+
+        $declarations = array_values(array_map(fn (ClassLike $ClassLike): Declaration => self::declaration($ClassLike, $visibilities), $classes));
+        $Collector = new UseCollector($path);
+        new NodeTraverser($Collector)->traverse($nodes);
+        $functions = array_values(array_map(
+            fn (Function_ $Function): string => $Function->namespacedName?->toString() ?? $Function->name->toString(),
+            new NodeFinder()->findInstanceOf($nodes, Function_::class),
+        ));
+
+        return new ParsedFile($declarations, $Collector->uses(), $functions, $adaptations);
     }
 
-    private static function declaration(ClassLike $ClassLike): Declaration
+    /**
+     * @param  array<string, array<string, 'public'|'protected'|'private'>>  $visibilities  methods by lowercased class name, and their visibility
+     */
+    private static function declaration(ClassLike $ClassLike, array $visibilities): Declaration
     {
         [$kind, $extends, $implements] = match (true) {
             $ClassLike instanceof Class_ => [Kind::Class_, $ClassLike->extends === null ? [] : [$ClassLike->extends], $ClassLike->implements],
@@ -53,9 +122,29 @@ final class ParserReader implements Reader
         };
         $traits = [];
         $attributes = [];
+        $methods = [];
+
+        foreach ($ClassLike->getMethods() as $Method) {
+            $methods[] = new MethodDeclaration(
+                name: $Method->name->toString(),
+                visibility: self::visibility($Method),
+                return: self::type($Method->returnType, $ClassLike),
+            );
+        }
 
         foreach ($ClassLike->getTraitUses() as $TraitUse) {
             $traits = [...$traits, ...$TraitUse->traits];
+
+            foreach ($TraitUse->adaptations as $Adaptation) {
+                if (! $Adaptation instanceof Alias) {
+                    continue;
+                }
+
+                $methods[] = new MethodDeclaration(
+                    name: ($Adaptation->newName ?? $Adaptation->method)->toString(),
+                    visibility: self::adaptationVisibility($Adaptation, $ClassLike, $visibilities),
+                );
+            }
         }
 
         foreach ($ClassLike->attrGroups as $AttributeGroup) {
@@ -75,7 +164,86 @@ final class ParserReader implements Reader
             traits: self::names($traits),
             attributes: self::names($attributes),
             isStringable: $ClassLike->getMethod('__toString') !== null,
+            final: $ClassLike instanceof Class_ && $ClassLike->isFinal(),
+            readonly: $ClassLike instanceof Class_ && $ClassLike->isReadonly(),
+            methods: $methods,
         );
+    }
+
+    /** @return 'public'|'protected'|'private' */
+    private static function visibility(ClassMethod $Method): string
+    {
+        return match (true) {
+            $Method->isPrivate() => 'private',
+            $Method->isProtected() => 'protected',
+            default => 'public',
+        };
+    }
+
+    /** @return 'public'|'protected'|'private'|null */
+    private static function modifier(?int $Modifier): ?string
+    {
+        return match (true) {
+            $Modifier === null => null,
+            ($Modifier & Modifiers::PRIVATE) !== 0 => 'private',
+            ($Modifier & Modifiers::PROTECTED) !== 0 => 'protected',
+            default => 'public',
+        };
+    }
+
+    /**
+     * @param  array<string, array<string, 'public'|'protected'|'private'>>  $visibilities
+     * @return 'public'|'protected'|'private'
+     */
+    private static function adaptationVisibility(Alias $Alias, ClassLike $ClassLike, array $visibilities): string
+    {
+        $modifier = self::modifier($Alias->newModifier);
+
+        if ($modifier !== null) {
+            return $modifier;
+        }
+
+        $method = $Alias->method->toLowerString();
+
+        if ($Alias->trait !== null) {
+            return $visibilities[strtolower($Alias->trait->toString())][$method] ?? 'public';
+        }
+
+        foreach ($ClassLike->getTraitUses() as $TraitUse) {
+            foreach ($TraitUse->traits as $Trait) {
+                if (isset($visibilities[strtolower($Trait->toString())][$method])) {
+                    return $visibilities[strtolower($Trait->toString())][$method];
+                }
+            }
+        }
+
+        return 'public';
+    }
+
+    private static function type(?Node $Type, ClassLike $ClassLike): ?string
+    {
+        if ($Type === null) {
+            return null;
+        }
+
+        return self::typeName($Type, $ClassLike);
+    }
+
+    private static function typeName(Node $Type, ClassLike $ClassLike): string
+    {
+        return match (true) {
+            $Type instanceof Node\NullableType => '?'.self::typeName($Type->type, $ClassLike),
+            $Type instanceof Node\UnionType => implode('|', array_map(
+                fn (Node $Part): string => $Part instanceof Node\IntersectionType ? '('.self::typeName($Part, $ClassLike).')' : self::typeName($Part, $ClassLike),
+                $Type->types,
+            )),
+            $Type instanceof Node\IntersectionType => implode('&', array_map(fn (Node $Part): string => self::typeName($Part, $ClassLike), $Type->types)),
+            $Type instanceof Node\Identifier => $Type->toLowerString(),
+            $Type instanceof Node\Name && strtolower($Type->toString()) === 'self' => $ClassLike->namespacedName?->toString() ?? $Type->toString(),
+            $Type instanceof Node\Name && strtolower($Type->toString()) === 'parent' && $ClassLike instanceof Class_ && $ClassLike->extends !== null => $ClassLike->extends->toString(),
+            $Type instanceof Node\Name && strtolower($Type->toString()) === 'static' => 'static',
+            default => $Type instanceof Node\Name ? $Type->toString() : '',
+        };
     }
 
     /**
