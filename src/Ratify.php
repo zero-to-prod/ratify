@@ -85,7 +85,7 @@ final readonly class Ratify implements JsonSerializable
         $mistakes === [] || throw new InvalidDefinition($mistakes);
 
         $places = array_map(fn (string $name): Place => new Place($name, $this->Source), $this->skipping);
-        $this->Parsed = new ParsedFileCache;
+        $this->Parsed = new ParsedFileCache(Store: ParsedFileStore::for($this->root));
         $this->UseIndexes = new UseIndexes($this->root, $this->Source, $this->Parsed);
         $this->Subjects = $this->Deferred = new DeferredSubjects($this->Source, fn (): array => array_merge([], ...array_map(
             fn (Place $Place): array => array_map(strval(...), array_keys($Place->found())),

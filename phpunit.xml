@@ -12,6 +12,8 @@
     <php>
         <!-- That of PHP by itself is 128M, which is too little for all the tests in one process. -->
         <ini name="memory_limit" value="1G"/>
+        <!-- Each test has a project of its own, which would leave a file behind. -->
+        <env name="RATIFY_CACHE" value="off"/>
     </php>
     <source>
         <include>

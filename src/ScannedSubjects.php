@@ -236,17 +236,36 @@ final class ScannedSubjects implements Subjects
             return null;
         }
 
-        foreach ($this->read($file) as $Declaration) {
-            if (strcasecmp((string) $Declaration->class, $class) === 0) {
-                // A file from outside the root keeps its absolute path.
-                $real = str_replace('\\', '/', (string) realpath($file));
-                $root = str_replace('\\', '/', (string) realpath($this->root)).'/';
+        $Declaration = $this->declaration($file, $class);
 
-                return [$Declaration, str_starts_with($real, $root) ? substr($real, strlen($root)) : $real];
-            }
+        if ($Declaration !== null) {
+            // A file from outside the root keeps its absolute path.
+            $real = str_replace('\\', '/', (string) realpath($file));
+            $root = str_replace('\\', '/', (string) realpath($this->root)).'/';
+
+            return [$Declaration, str_starts_with($real, $root) ? substr($real, strlen($root)) : $real];
         }
 
         return null;
+    }
+
+    /** Of a dependency, only what is declared is parsed, as nothing asks what it uses. */
+    private function declaration(string $file, string $class): ?Declaration
+    {
+        $isNamed = fn (Declaration $Declaration): bool => strcasecmp((string) $Declaration->class, $class) === 0;
+
+        if (str_contains(str_replace('\\', '/', $file), '/vendor/')) {
+            $Parsed = $this->Parsed->declarations($file);
+            $this->remember($Parsed);
+            $Declaration = array_find($Parsed->declarations, $isNamed);
+
+            if ($Declaration !== null) {
+                return $Declaration;
+            }
+        }
+
+        // One that a method declares is only in the whole of it.
+        return array_find($this->read($file), $isNamed);
     }
 
     /** What PHP itself declares, by reflection, which loads nothing here. */

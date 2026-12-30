@@ -34,8 +34,9 @@ interface Reader
 
     /**
      * @param  string  $path  what to call it when it does not parse
+     * @param  bool  $isWhole  false: only what it declares, without what it uses and what is in its methods
      *
      * @throws UnreadableFile
      */
-    public function parseCode(string $code, string $path): ParsedFile;
+    public function parseCode(string $code, string $path, bool $isWhole = true): ParsedFile;
 }

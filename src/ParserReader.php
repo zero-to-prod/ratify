@@ -12,7 +12,6 @@ use PhpParser\Node\Stmt\Enum_;
 use PhpParser\Node\Stmt\Function_;
 use PhpParser\Node\Stmt\Interface_;
 use PhpParser\Node\Stmt\TraitUseAdaptation\Alias;
-use PhpParser\NodeFinder;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\Parser;
@@ -49,17 +48,20 @@ final class ParserReader implements Reader
         return $this->parseCode($code, $path);
     }
 
-    public function parseCode(string $code, string $path): ParsedFile
+    public function parseCode(string $code, string $path, bool $isWhole = true): ParsedFile
     {
         $this->Parser ??= new ParserFactory()->createForNewestSupportedVersion();
+        $Declared = new DeclarationCollector($isWhole);
+        $Used = new UseCollector($path);
 
         try {
-            $nodes = new NodeTraverser(new NameResolver)->traverse($this->Parser->parse($code) ?? []);
+            // In one walk, where the names of a node are resolved before the others see what is in it.
+            new NodeTraverser(new NameResolver, $Declared, ...$isWhole ? [$Used] : [])->traverse($this->Parser->parse($code) ?? []);
         } catch (Error $Error) {
             throw new UnreadableFile($path, $Error);
         }
 
-        $classes = new NodeFinder()->findInstanceOf($nodes, ClassLike::class);
+        $classes = $Declared->classes();
         $visibilities = [];
         $adaptations = [];
 
@@ -98,15 +100,13 @@ final class ParserReader implements Reader
             }
         }
 
-        $declarations = array_values(array_map(fn (ClassLike $ClassLike): Declaration => self::declaration($ClassLike, $visibilities), $classes));
-        $Collector = new UseCollector($path);
-        new NodeTraverser($Collector)->traverse($nodes);
-        $functions = array_values(array_map(
+        $declarations = array_map(fn (ClassLike $ClassLike): Declaration => self::declaration($ClassLike, $visibilities), $classes);
+        $functions = array_map(
             fn (Function_ $Function): string => $Function->namespacedName?->toString() ?? $Function->name->toString(),
-            new NodeFinder()->findInstanceOf($nodes, Function_::class),
-        ));
+            $Declared->functions(),
+        );
 
-        return new ParsedFile($declarations, $Collector->uses(), $functions, $adaptations);
+        return new ParsedFile($declarations, $Used->uses(), $functions, $adaptations, $isWhole);
     }
 
     /**

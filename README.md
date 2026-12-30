@@ -1185,6 +1185,19 @@ You may also write the result to a file using the `--output-to-file` option. By 
 vendor/bin/ratify --test --output-to-file=ratify.json --output-format=json
 ```
 
+<a name="caching"></a>
+#### Caching
+
+Ratify remembers what it has parsed, including the vendor classes that your classes extend, so that the next run only parses the files that have changed. The cache is a single file for each project within your system's temporary directory. An entry is used only if the contents of its file are the same, and the whole cache is discarded when Ratify or PHP-Parser is upgraded. Therefore, you never need to clear it.
+
+You may use the `RATIFY_CACHE` environment variable to store the cache in another folder, which allows your continuous integration pipeline to keep it between jobs:
+
+```shell
+RATIFY_CACHE=.cache vendor/bin/ratify --test
+```
+
+To disable the cache, you may set the variable to `off`.
+
 <a name="exit-codes"></a>
 #### Exit Codes
 
