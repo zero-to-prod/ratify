@@ -108,7 +108,12 @@ it('agrees with reflection', function () {
                 continue;
             }
 
-            $returnTypes[strtolower($name)] = (string) $Method->getReturnType();
+            // Before PHP 8.5 reflection has these two as they are written, and since then as the class that they mean.
+            $returnTypes[strtolower($name)] = (string) preg_replace_callback(
+                '/(?<![\w\\\\])(?:self|parent)(?![\w\\\\])/i',
+                fn (array $match): string => strtolower($match[0]) === 'self' ? $Class->getName() : (string) get_parent_class($Class->getName()),
+                (string) $Method->getReturnType(),
+            );
         }
 
         expect([$Subject->class, $Subject->kind, sorted($Subject->parents()), sorted($Subject->interfaces()), sorted($Subject->traits()), $Subject->attributes(), $Subject->unresolved()])
