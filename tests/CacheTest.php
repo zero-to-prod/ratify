@@ -2,8 +2,15 @@
 
 use Acme\Rules\OpenRule;
 use Tests\Fixtures\Anything;
+use Zerotoprod\Ratify\Checker;
+use Zerotoprod\Ratify\ClassesIn;
+use Zerotoprod\Ratify\EveryClass;
+use Zerotoprod\Ratify\Expectation;
+use Zerotoprod\Ratify\Expectations\BeFinal;
+use Zerotoprod\Ratify\Expectations\HaveSuffix;
 use Zerotoprod\Ratify\Place;
 use Zerotoprod\Ratify\Ratify;
+use Zerotoprod\Ratify\Selectors\In;
 use Zerotoprod\Ratify\Selectors\Pattern;
 use Zerotoprod\Ratify\Source;
 use Zerotoprod\Ratify\Subject;
@@ -51,4 +58,71 @@ it('gives the contributions of one type the same list on every ask', function ()
 
     expect($Ratify->all(Anything::class))->toHaveCount(1)
         ->and($Ratify->own(Anything::class))->toHaveCount(1);
+});
+
+it('asks a tool about each kind of expectation once, and keeps its rules and answers', function () {
+    $root = folderWith(['src/One.php' => '<?php namespace Acme; class One {}']);
+    $Checker = new class implements Checker
+    {
+        public int $calls = 0;
+
+        /** @var array<class-string<Expectation>, bool> */
+        public array $answers = [];
+
+        public function key(): string
+        {
+            return 'counter';
+        }
+
+        public function reads(): array
+        {
+            return [];
+        }
+
+        public function canCheck(Expectation $Expectation, Ratify $Ratify): bool
+        {
+            $this->calls++;
+
+            return $this->answers[$Expectation::class] ?? true;
+        }
+
+        public function looksAt(string $path): bool
+        {
+            return true;
+        }
+
+        public function settings(Ratify $Ratify): array
+        {
+            return [];
+        }
+    };
+    $Ratify = new Ratify($root, [
+        $Checker,
+        new ClassesIn('Acme', must: [new BeFinal, new HaveSuffix('One')]),
+        new EveryClass(new In('Acme'), must: new BeFinal, because: 'So.', name: 'sealed', mayMatchNothing: true),
+        new EveryClass(new In('Acme\Gone'), must: new BeFinal, because: 'So.', name: 'empty', mayMatchNothing: true),
+    ], ['Acme' => 'src']);
+    $Checker->answers = [HaveSuffix::class => false];
+    $afterDefinition = $Checker->calls;
+    $rules = $Ratify->rulesFor($Checker);
+
+    expect($rules)->toBe(['Acme.beFinal', 'empty', 'sealed'])
+        ->and($Checker->calls)->toBe($afterDefinition + 2)
+        ->and($Ratify->rulesFor($Checker))->toBe($rules)
+        ->and($Checker->calls)->toBe($afterDefinition + 2);
+
+    $checks = $Ratify->checksForRule($Checker, 'Acme.beFinal');
+
+    expect($checks->requirements)->toHaveCount(1)
+        ->and($Checker->calls)->toBe($afterDefinition + 2)
+        ->and($Ratify->checksForRule($Checker, 'Acme.beFinal'))->toEqual($checks)
+        ->and($Checker->calls)->toBe($afterDefinition + 2)
+        ->and($Ratify->allChecksFor($Checker)->requirements)->toHaveCount(2)
+        ->and($Checker->calls)->toBe($afterDefinition + 2);
+
+    $empty = $Ratify->checksForRule($Checker, 'empty');
+
+    expect($empty->requirements)->toBeEmpty()
+        ->and($empty->undecided)->toBeEmpty()
+        ->and($Checker->calls)->toBe($afterDefinition + 2);
 });

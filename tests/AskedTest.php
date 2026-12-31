@@ -381,6 +381,27 @@ it('lists the rules that a tool can check, without reading the project', functio
     ]);
 });
 
+it('lists the rules of a ClassesIn in the order given, and of an EveryClass by name, each once', function () {
+    $root = folderWith([
+        'src/One.php' => '<?php namespace Acme; class One {}',
+        'src/Sub/Two.php' => '<?php namespace Acme\Sub; class Two {}',
+    ]);
+    $Ratify = definition([
+        new Anything,
+        new EveryClass(new In('Acme'), must: new BeFinal, because: 'So.', name: 'zebra', mayMatchNothing: true),
+        new ClassesIn('Acme\Sub', must: new HaveSuffix('Two')),
+        new ClassesIn('Acme', must: new BeFinal),
+        new EveryClass(new In('Acme'), must: [new BeFinal, new HaveSuffix('One')], because: 'So.', name: 'alpha', mayMatchNothing: true),
+    ], root: $root);
+
+    expect($Ratify->rulesFor($Ratify->tool(Anything::class)))->toBe([
+        'Acme\Sub.haveSuffix',
+        'Acme.beFinal',
+        'alpha',
+        'zebra',
+    ]);
+});
+
 it('lists a rule for each tool that can check any of what it expects', function () {
     $Ratify = definition([
         new StyleChecker(['src']),

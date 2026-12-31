@@ -6,6 +6,7 @@ use Closure;
 use InvalidArgumentException;
 use LogicException;
 use SplObjectStorage;
+use WeakMap;
 use Zerotoprod\Ratify\Expectations\BeUsedOnlyBy;
 use Zerotoprod\Ratify\Selectors\HoldsSelectors;
 use Zerotoprod\Ratify\Selectors\Not;
@@ -24,6 +25,18 @@ final class Rows
 
     /** @var list<Row>|null */
     private ?array $all = null;
+
+    /** @var array<string, list<Row>>|null */
+    private ?array $rowsByRule = null;
+
+    /** @var WeakMap<Checker, array{list: list<string>, set: array<string, true>}>|null */
+    private ?WeakMap $rulesForCache = null;
+
+    /** @var WeakMap<Checker, array<string, bool>>|null */
+    private ?WeakMap $canCheckCache = null;
+
+    /** @var array<string, true> */
+    private readonly array $ruleNames;
 
     /** @var list<Problem>|null */
     private ?array $problems = null;
@@ -79,8 +92,19 @@ final class Rows
             }
         }
 
+        $ruleNames = [];
+
+        foreach ($held as $Held) {
+            $ruleNames[$Held->name()] = true;
+        }
+
+        foreach ($rules as $EveryClass) {
+            $ruleNames[$EveryClass->name] = true;
+        }
+
         $this->rules = $rules;
         $this->exempt = $exempt;
+        $this->ruleNames = $ruleNames;
         $this->Asking = new Asking($held, $rules, $exempt);
     }
 
@@ -92,6 +116,13 @@ final class Rows
         }
 
         $all = $this->ofSubjects($this->Ratify->Subjects->all());
+        $byRule = [];
+
+        foreach ($all as $Row) {
+            $byRule[$Row->rule][] = $Row;
+        }
+
+        $this->rowsByRule = $byRule;
 
         return $this->all = $all;
     }
@@ -138,17 +169,29 @@ final class Rows
      */
     public function rulesFor(Checker $Checker): array
     {
+        return $this->cachedRulesFor($Checker)['list'];
+    }
+
+    /** @return array{list: list<string>, set: array<string, true>} */
+    private function cachedRulesFor(Checker $Checker): array
+    {
+        $this->rulesForCache ??= new WeakMap;
+
+        if (isset($this->rulesForCache[$Checker])) {
+            return $this->rulesForCache[$Checker];
+        }
+
         $rules = [];
 
         foreach ($this->held as $Held) {
-            if ($Held->Expectation !== null && $this->can(fn (): bool => $Checker->canCheck($Held->Expectation, $this->Ratify))) {
+            if ($Held->Expectation !== null && $this->canCheck($Checker, $Held->Expectation)) {
                 $rules[] = $Held->name();
             }
         }
 
         foreach ($this->rules as $EveryClass) {
             foreach ($EveryClass->must as $Expectation) {
-                if ($this->can(fn (): bool => $Checker->canCheck($Expectation, $this->Ratify))) {
+                if ($this->canCheck($Checker, $Expectation)) {
                     $rules[] = $EveryClass->name;
 
                     continue 2;
@@ -156,7 +199,29 @@ final class Rows
             }
         }
 
-        return array_values(array_unique($rules));
+        $list = array_values(array_unique($rules));
+
+        return $this->rulesForCache[$Checker] = ['list' => $list, 'set' => array_fill_keys($list, true)];
+    }
+
+    /** Whether a tool can check an expectation, asked once for each kind of expectation. */
+    private function canCheck(Checker $Checker, Expectation $Expectation): bool
+    {
+        $this->isAsking && throw new LogicException(self::early);
+
+        $this->canCheckCache ??= new WeakMap;
+        $values = $this->canCheckCache[$Checker] ?? [];
+        $key = $Expectation::class;
+
+        if (array_key_exists($key, $values)) {
+            return $values[$key];
+        }
+
+        $result = $this->can(fn (): bool => $Checker->canCheck($Expectation, $this->Ratify));
+        $values[$key] = $result;
+        $this->canCheckCache[$Checker] = $values;
+
+        return $result;
     }
 
     /**
@@ -166,11 +231,10 @@ final class Rows
      */
     public function checksForRule(Checker $Checker, string $rule): Checks
     {
-        array_any($this->held, fn (Held $Held): bool => $Held->name() === $rule)
-            || array_any($this->rules, fn (EveryClass $EveryClass): bool => $EveryClass->name === $rule)
+        isset($this->ruleNames[$rule])
             || throw new InvalidArgumentException("$rule is not a rule of the definition.");
 
-        in_array($rule, $this->rulesFor($Checker), true)
+        isset($this->cachedRulesFor($Checker)['set'][$rule])
             || throw new InvalidArgumentException("$rule is not a rule that {$Checker->key()} can check.");
 
         return $this->askedBy($Checker, $this->ruleRows($rule));
@@ -180,7 +244,7 @@ final class Rows
     private function ruleRows(string $rule): array
     {
         if ($this->all !== null) {
-            return array_values(array_filter($this->all, fn (Row $Row): bool => $Row->rule === $rule));
+            return $this->rowsByRule[$rule] ?? [];
         }
 
         $Held = array_find($this->held, fn (Held $Held): bool => $Held->name() === $rule);
@@ -302,7 +366,7 @@ final class Rows
         $checkers = [];
 
         foreach ($this->Ratify->all(Checker::class) as $Checker) {
-            if ($Checker->looksAt($Row->Subject->path) && array_any($Row->expect, fn (Expectation $Expectation): bool => $this->can(fn (): bool => $Checker->canCheck($Expectation, $this->Ratify)))) {
+            if ($Checker->looksAt($Row->Subject->path) && array_any($Row->expect, fn (Expectation $Expectation): bool => $this->canCheck($Checker, $Expectation))) {
                 $checkers[] = $Checker;
             }
         }
@@ -318,7 +382,7 @@ final class Rows
             return array_any($this->checkersOf[$id], fn (Checker $One): bool => $One === $Checker || Values::agree($One, $Checker));
         }
 
-        return $Checker->looksAt($Row->Subject->path) && array_any($Row->expect, fn (Expectation $Expectation): bool => $this->can(fn (): bool => $Checker->canCheck($Expectation, $this->Ratify)));
+        return $Checker->looksAt($Row->Subject->path) && array_any($Row->expect, fn (Expectation $Expectation): bool => $this->canCheck($Checker, $Expectation));
     }
 
     /**
