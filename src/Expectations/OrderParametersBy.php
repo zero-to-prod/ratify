@@ -7,9 +7,10 @@ use UnitEnum;
 use Zerotoprod\Ratify\Expectation;
 use Zerotoprod\Ratify\Kind;
 use Zerotoprod\Ratify\Name;
+use Zerotoprod\Ratify\NamesSymbols;
 
 /** Parameters with the attributes come in this order, in each method that is written in it. One without any of them is not asked. */
-final readonly class OrderParametersBy implements Expectation
+final readonly class OrderParametersBy implements Expectation, NamesSymbols
 {
     use HoldsValue;
 
@@ -20,6 +21,11 @@ final readonly class OrderParametersBy implements Expectation
     public function __construct(UnitEnum|string|array ...$values)
     {
         $this->values = Name::all($values);
+    }
+
+    public function symbols(): array
+    {
+        return $this->values;
     }
 
     public static function appliesTo(): array

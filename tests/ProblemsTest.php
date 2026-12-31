@@ -16,11 +16,21 @@ use Zerotoprod\Ratify\Contribution;
 use Zerotoprod\Ratify\EveryClass;
 use Zerotoprod\Ratify\Except;
 use Zerotoprod\Ratify\Exempt;
+use Zerotoprod\Ratify\Expectation;
 use Zerotoprod\Ratify\Expectations\BeFinal;
 use Zerotoprod\Ratify\Expectations\BeUsedOnlyBy;
 use Zerotoprod\Ratify\Expectations\Extend;
+use Zerotoprod\Ratify\Expectations\HaveAttributes;
+use Zerotoprod\Ratify\Expectations\HaveParameterAttributes;
 use Zerotoprod\Ratify\Expectations\HaveSuffix;
+use Zerotoprod\Ratify\Expectations\Implement;
+use Zerotoprod\Ratify\Expectations\NotExtend;
+use Zerotoprod\Ratify\Expectations\NotHaveAttributes;
+use Zerotoprod\Ratify\Expectations\NotImplement;
+use Zerotoprod\Ratify\Expectations\NotUse;
+use Zerotoprod\Ratify\Expectations\OrderParametersBy;
 use Zerotoprod\Ratify\Expectations\UseOnly;
+use Zerotoprod\Ratify\Expectations\UseTraits;
 use Zerotoprod\Ratify\ExternalTool;
 use Zerotoprod\Ratify\Kind;
 use Zerotoprod\Ratify\Preset;
@@ -43,6 +53,11 @@ it('reports what only a look at the project shows', function (array $define, str
     'one that may be missing' => [[new ClassesIn('Acme\Rulez', must: new BeFinal), new CodeLivesIn('Acme'), new CodeLivesIn('Acme\Rulez', mayBeMissing: true)]],
     'one of a preset' => [[new Bundle([new ClassesIn('Acme\Rulez', must: new BeFinal)])]],
     'an exception that is not there' => [[new ClassesIn('Acme\Rules', must: new BeFinal, except: new Except('Acme\Rules\Gone', because: 'So.'))], 'missingClass: There is no Acme\Rules\Gone, which the ClassesIn of Acme\Rules excepts.'],
+    'an expectation that names what is not there' => [[new ClassesIn('Acme\Rules', must: new NotUse('Acme\Gone'))], 'missingClass: There is no Acme\Gone, which the ClassesIn of Acme\Rules expects notUse.'],
+    'an EveryClass expectation that names what is not there' => [[new EveryClass(new In('Acme\Rules'), must: new NotUse('Acme\Gone'), because: 'So.', name: 'a')], 'missingClass: There is no Acme\Gone, which a expects notUse.'],
+    'an expectation that names what is there' => [[new ClassesIn('Acme\Rules', must: new NotUse(OpenRule::class))]],
+    'an expectation that names what is not for this project to have' => [[new ClassesIn('Acme\Rules', must: new NotUse('Vendor\Gone', 'dd', 'Acme\*\Gone'))]],
+    'an expectation of a preset that names what is not there' => [[new Bundle([new ClassesIn('Acme\Rules', must: new NotUse('Acme\Gone'))])]],
     'a rule that selects nothing' => [[new EveryClass(new In('Acme\Gone'), must: new BeFinal, because: 'So.', name: 'a'), new EveryClass(new In('Acme\Gone'), must: new BeFinal, because: 'So.', name: 'b', mayMatchNothing: true)], 'deadRule: a asks nothing of anything. It selects nothing, or only kinds that it cannot be asked of.'],
     'a rule that selects no kind that it is for' => [[new EveryClass(new OfKind(Kind::Enum), must: new BeFinal, because: 'So.', name: 'a')], 'deadRule: a asks nothing of anything. It selects nothing, or only kinds that it cannot be asked of.'],
     'an exemption where nothing is' => [[new EveryClass(new In('Acme'), must: new BeFinal, because: 'So.', name: 'a'), new Exempt('src/Gone', from: 'a', because: 'So.')], 'missingFolder: There is no src/Gone, where a is off.'],
@@ -66,6 +81,26 @@ it('reports what only a look at the project shows', function (array $define, str
     'covered folders that are not there' => [[new CodeLivesIn(['Acme', 'Acme\Sources\<System>', 'Acme\Values'])], 'missingFolder: There is no folder Acme\Sources\<System>.', 'missingFolder: There is no folder Acme\Values.'],
     'a class that has to be in each folder' => [[new CodeLivesIn('Acme'), new CodeLivesIn('Acme\Integrations\<System>', eachContaining: '<System>Client')], 'missingClass: Acme\Integrations\Mail\MailClient is not there.'],
     'a folder written out says how, and not its pattern' => [[new CodeLivesIn('Acme'), new CodeLivesIn('Acme\Integrations\<System>\Read', includingSubfolders: false), new CodeLivesIn('Acme\Integrations\Google\Read', eachContaining: ['Gone'])], 'missingClass: Acme\Integrations\Google\Read\Gone is not there.'],
+]);
+
+it('reports what each kind of expectation names and is not there', function (Expectation $Expectation): void {
+    $Ratify = anything([new EveryClass(new In('Acme\Rules'), must: $Expectation, because: 'So.', name: 'a')]);
+
+    expect(problemsOf($Ratify))->toContain("missingClass: There is no Acme\Gone, which a expects {$Expectation::name()}.");
+})->with([
+    'notUse' => [new NotUse('Acme\Gone')],
+    'useOnly' => [new UseOnly('Acme\Gone')],
+    'beUsedOnlyBy' => [new BeUsedOnlyBy('Acme\Gone')],
+    'extend' => [new Extend('Acme\Gone')],
+    'notExtend' => [new NotExtend('Acme\Gone')],
+    'implement' => [new Implement('Acme\Gone')],
+    'notImplement' => [new NotImplement('Acme\Gone')],
+    'useTraits' => [new UseTraits('Acme\Gone')],
+    'haveAttributes' => [new HaveAttributes('Acme\Gone')],
+    'notHaveAttributes' => [new NotHaveAttributes('Acme\Gone')],
+    'orderParametersBy' => [new OrderParametersBy('Acme\Gone')],
+    'haveParameterAttributes value' => [new HaveParameterAttributes(['Acme\Rules' => 'Acme\Gone'])],
+    'haveParameterAttributes key' => [new HaveParameterAttributes(['Acme\Gone' => 'Acme\Rules'])],
 ]);
 
 it('reports a folder without files, and places that are not there', function () {
@@ -169,6 +204,7 @@ it('reports a place that is all skipped, unless a reader does not say where it l
 it('finds the first missed file of the checkers that apply, for each BeUsedOnlyBy row', function (bool $seesAll) {
     $root = folderWith([
         'src/A/Free.php' => '<?php namespace Acme\A; final class Free {}',
+        'src/Actions/Allowed.php' => '<?php namespace Acme\Actions; final class Allowed {}',
         'src/Rules/One.php' => '<?php namespace Acme\Rules; final class One {}',
         'src/Rules/Two.php' => '<?php namespace Acme\Rules; final class Two {}',
         'src/Z/Free.php' => '<?php namespace Acme\Z; final class Free {}',

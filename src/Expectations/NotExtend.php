@@ -7,9 +7,10 @@ use UnitEnum;
 use Zerotoprod\Ratify\Expectation;
 use Zerotoprod\Ratify\Kind;
 use Zerotoprod\Ratify\Name;
+use Zerotoprod\Ratify\NamesSymbols;
 
 /** It extends none of the classes. */
-final readonly class NotExtend implements Expectation
+final readonly class NotExtend implements Expectation, NamesSymbols
 {
     use HoldsValue;
 
@@ -20,6 +21,11 @@ final readonly class NotExtend implements Expectation
     public function __construct(UnitEnum|string|array ...$values)
     {
         $this->values = Name::all($values);
+    }
+
+    public function symbols(): array
+    {
+        return $this->values;
     }
 
     public static function appliesTo(): array

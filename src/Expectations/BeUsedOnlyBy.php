@@ -6,9 +6,10 @@ use BackedEnum;
 use UnitEnum;
 use Zerotoprod\Ratify\Expectation;
 use Zerotoprod\Ratify\Name;
+use Zerotoprod\Ratify\NamesSymbols;
 
 /** Nothing but these may use it. With none, nothing may. */
-final readonly class BeUsedOnlyBy implements Expectation
+final readonly class BeUsedOnlyBy implements Expectation, NamesSymbols
 {
     use HoldsValue;
 
@@ -19,6 +20,11 @@ final readonly class BeUsedOnlyBy implements Expectation
     public function __construct(UnitEnum|string|array ...$values)
     {
         $this->values = Name::all($values);
+    }
+
+    public function symbols(): array
+    {
+        return $this->values;
     }
 
     public static function appliesTo(): null

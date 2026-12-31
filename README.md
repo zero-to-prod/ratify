@@ -1072,7 +1072,7 @@ The `ratify --test` command will display the mistake and exit with a status code
 
 A namespace means a folder whatever its case, while a path means one only as it is spelled. So `Acme\orders` is the folder `src/Orders`, and the path `src/orders` is reported as missing.
 
-Ratify checks the places that a setting of a tool names, and the selectors that it holds, in the same way. A place that no tool which reads the setting looks at is also reported.
+Ratify checks the places that a setting of a tool names, the selectors that it holds, and the classes, namespaces and functions that expectations name, in the same way. A place that no tool which reads the setting looks at is also reported.
 
 Ratify will also stop if your definition contains a rule that none of your tools are able to check. In the following example, no tool checks the `BeReadonly` expectation:
 
@@ -2570,6 +2570,8 @@ The expectation's name should begin with the name of your company or tool, such 
 
 > [!WARNING]
 > The properties of an expectation must be exactly the values that were given to its constructor. You should not compute one property from another, since Ratify prints, compares, and fills in these properties.
+
+An expectation whose values name classes, namespaces or functions may also implement the `NamesSymbols` interface. Ratify then reports each name in one of your `namespaces` that is not there, so that a typo or rename does not leave the rule asking nothing.
 
 Of course, a tool must support your expectation in order to check it. If you are writing a tool and anticipate that others will add their own expectations to it, you should allow them to add a setting that is read by your tool's `canCheck` method.
 

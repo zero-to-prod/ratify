@@ -569,7 +569,8 @@ final class Rows
     }
 
     /**
-     * What a selector names in one of `namespaces`, and is not there. Under a Not, it would quietly select everything.
+     * What a selector or an expectation names in one of `namespaces`, and is not there. Under a Not, it would quietly select
+     * everything; an expectation that names what is not there asks nothing of it.
      *
      * @return list<Problem>
      */
@@ -584,6 +585,18 @@ final class Rows
                 if (($isNot || ! $EveryClass->mayMatchNothing) && ! $this->isThere($name)) {
                     $problems[] = new Problem(ProblemKind::MissingClass, $name, "There is no $name, which $EveryClass->name selects by.");
                 }
+            }
+        }
+
+        foreach ($this->Ratify->own(ClassesIn::class) as $ClassesIn) {
+            foreach ($ClassesIn->must as $Expectation) {
+                $Expectation instanceof NamesSymbols && $this->referenced($Expectation, "the ClassesIn of $ClassesIn->folder", $problems);
+            }
+        }
+
+        foreach ($this->Ratify->own(EveryClass::class) as $EveryClass) {
+            foreach ($EveryClass->must as $Expectation) {
+                $Expectation instanceof NamesSymbols && $this->referenced($Expectation, $EveryClass->name, $problems);
             }
         }
 
@@ -630,6 +643,21 @@ final class Rows
         }
 
         return $problems;
+    }
+
+    /**
+     * @param  list<Problem>  $problems
+     */
+    private function referenced(NamesSymbols $Expectation, string $rule, array &$problems): void
+    {
+        foreach ($Expectation->symbols() as $name) {
+            // A pattern may match nothing yet, and is not a name that has to be there.
+            if (str_contains($name, '*') || str_contains($name, '<')) {
+                continue;
+            }
+
+            $this->isThere($name) || $problems[] = new Problem(ProblemKind::MissingClass, $name, "There is no $name, which $rule expects {$Expectation->name()}.");
+        }
     }
 
     /** @return list<array{string, bool}> each name that the selectors of the package have, and whether it is under a Not */

@@ -5,13 +5,14 @@ namespace Zerotoprod\Ratify\Expectations;
 use Zerotoprod\Ratify\Expectation;
 use Zerotoprod\Ratify\InvalidDefinition;
 use Zerotoprod\Ratify\Kind;
+use Zerotoprod\Ratify\NamesSymbols;
 use Zerotoprod\Ratify\Ratify;
 
 /**
  * A parameter of a class from one of the namespaces has its attribute, in each public method that is written in it. The constructor is
  * one of them. What is not public is not called by a container, so nothing is asked of it.
  */
-final readonly class HaveParameterAttributes implements Expectation
+final readonly class HaveParameterAttributes implements Expectation, NamesSymbols
 {
     use HoldsValue;
 
@@ -48,6 +49,11 @@ final readonly class HaveParameterAttributes implements Expectation
             fn (string $namespace): bool => Ratify::nameMatches($namespace, $class),
             ARRAY_FILTER_USE_KEY,
         )));
+    }
+
+    public function symbols(): array
+    {
+        return array_values(array_unique([...array_keys($this->values), ...array_values($this->values)]));
     }
 
     public static function appliesTo(): array

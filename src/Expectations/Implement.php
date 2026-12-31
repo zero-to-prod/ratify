@@ -7,9 +7,10 @@ use UnitEnum;
 use Zerotoprod\Ratify\Expectation;
 use Zerotoprod\Ratify\Kind;
 use Zerotoprod\Ratify\Name;
+use Zerotoprod\Ratify\NamesSymbols;
 
 /** It implements each of the interfaces, which are one slot: a nearer folder takes the place of all. An interface does so by extending it. */
-final readonly class Implement implements Expectation
+final readonly class Implement implements Expectation, NamesSymbols
 {
     use HoldsValue;
 
@@ -20,6 +21,11 @@ final readonly class Implement implements Expectation
     public function __construct(UnitEnum|string|array ...$values)
     {
         $this->values = Name::all($values);
+    }
+
+    public function symbols(): array
+    {
+        return $this->values;
     }
 
     public static function appliesTo(): array

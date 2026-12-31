@@ -16,7 +16,7 @@ enum ProblemKind: string
     /** A folder of a CodeLivesIn without files. */
     case EmptyFolder = 'emptyFolder';
 
-    /** A class that a CodeLivesIn, an Except or a selector names, and that has no file. */
+    /** A class that a CodeLivesIn, an Except, a selector or an expectation names, and that has no file. */
     case MissingClass = 'missingClass';
 
     /** An exemption that changes nothing that any class is asked. */

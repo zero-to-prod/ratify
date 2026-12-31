@@ -7,9 +7,10 @@ use UnitEnum;
 use Zerotoprod\Ratify\Expectation;
 use Zerotoprod\Ratify\Kind;
 use Zerotoprod\Ratify\Name;
+use Zerotoprod\Ratify\NamesSymbols;
 
 /** It extends the class, at any depth. For one that may extend no class there is ExtendNothing. */
-final readonly class Extend implements Expectation
+final readonly class Extend implements Expectation, NamesSymbols
 {
     use HoldsValue;
 
@@ -19,6 +20,11 @@ final readonly class Extend implements Expectation
     public function __construct(UnitEnum|string $value)
     {
         $this->value = Name::of($value);
+    }
+
+    public function symbols(): array
+    {
+        return [$this->value];
     }
 
     public static function appliesTo(): array
