@@ -2,6 +2,7 @@
 
 namespace Zerotoprod\Ratify\Selectors;
 
+use WeakMap;
 use Zerotoprod\Ratify\Selector;
 
 /**
@@ -27,7 +28,10 @@ trait TakesSelectors
 
     public function mentions(): array
     {
-        return self::union(...array_map(fn (Selector $Selector): array => $Selector->mentions(), $this->Selectors));
+        static $mentions = null;
+        $mentions ??= new WeakMap;
+
+        return $mentions[$this] ??= self::union(...array_map(fn (Selector $Selector): array => $Selector->mentions(), $this->Selectors));
     }
 
     public function bind(array $captures): static

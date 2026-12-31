@@ -3,6 +3,7 @@
 namespace Zerotoprod\Ratify\Selectors;
 
 use InvalidArgumentException;
+use WeakMap;
 use Zerotoprod\Ratify\IncompleteSubject;
 use Zerotoprod\Ratify\Selector;
 use Zerotoprod\Ratify\Subject;
@@ -20,9 +21,23 @@ final readonly class AnyOf implements HoldsSelectors
 
     public function captures(): array
     {
-        $captures = array_map(fn (Selector $Selector): array => $Selector->captures(), $this->Selectors);
+        static $cache = null;
+        $cache ??= new WeakMap;
 
-        return array_values(array_intersect(self::union(...$captures), ...$captures));
+        return $cache[$this] ??= (static function (self $self): array {
+            $captures = array_map(fn (Selector $Selector): array => $Selector->captures(), $self->Selectors);
+
+            return array_values(array_intersect(self::union(...$captures), ...$captures));
+        })($this);
+    }
+
+    /** @return array<string, true> */
+    private function captureSet(): array
+    {
+        static $sets = null;
+        $sets ??= new WeakMap;
+
+        return $sets[$this] ??= array_fill_keys($this->captures(), true);
     }
 
     /**
@@ -53,6 +68,6 @@ final readonly class AnyOf implements HoldsSelectors
             throw $Unresolved;
         }
 
-        return Pattern::one($matched, $this->captures());
+        return Pattern::oneAgainst($matched, $this->captureSet());
     }
 }

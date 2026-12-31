@@ -12,8 +12,11 @@ use Zerotoprod\Ratify\Selectors\Pattern;
  */
 final readonly class Asking
 {
-    /** @var array<string, list<Held>> by folder */
-    private array $held;
+    /** @var array<string, list<Held>> by lowercased literal folder */
+    private array $literal;
+
+    /** @var array<string, list<Held>> by folder with < or * */
+    private array $wildcard;
 
     /**
      * @param  list<Held>  $held
@@ -22,13 +25,21 @@ final readonly class Asking
      */
     public function __construct(array $held, private array $rules, private array $exempt)
     {
-        $byFolder = [];
+        $literal = [];
+        $wildcard = [];
 
         foreach ($held as $Held) {
-            $byFolder[$Held->folder][] = $Held;
+            $folder = $Held->folder;
+
+            if ($folder !== '' && Folder::isWrittenOut($folder) && ! str_ends_with($folder, '\\')) {
+                $literal[strtolower($folder)][] = $Held;
+            } else {
+                $wildcard[$folder][] = $Held;
+            }
         }
 
-        $this->held = $byFolder;
+        $this->literal = $literal;
+        $this->wildcard = $wildcard;
     }
 
     /**
@@ -51,8 +62,22 @@ final readonly class Asking
         }
 
         $slots = [];
+        $segments = explode('\\', $Subject->class);
+        $prefix = '';
 
-        foreach ($this->held as $folder => $all) {
+        foreach ($segments as $index => $segment) {
+            if ($index === count($segments) - 1) {
+                break;
+            }
+
+            $prefix = $index === 0 ? $segment : $prefix.'\\'.$segment;
+
+            foreach ($this->literal[strtolower($prefix)] ?? [] as $Held) {
+                $slots[$Held->slot][substr_count($Held->folder, '\\')][1][] = [$Held, []];
+            }
+        }
+
+        foreach ($this->wildcard as $folder => $all) {
             $captures = Pattern::match($folder, $Subject->class, isBelow: true);
 
             if ($captures === null) {
@@ -178,9 +203,14 @@ final readonly class Asking
 
     private static function isFor(Expectation $Expectation, Subject $Subject): bool
     {
-        $kinds = $Expectation::appliesTo();
+        static $kinds = [];
+        $class = $Expectation::class;
 
-        return $kinds === null || in_array($Subject->kind, $kinds, true);
+        if (! array_key_exists($class, $kinds)) {
+            $kinds[$class] = $Expectation::appliesTo();
+        }
+
+        return $kinds[$class] === null || in_array($Subject->kind, $kinds[$class], true);
     }
 
     /** @param  array<string, string>  $captures */

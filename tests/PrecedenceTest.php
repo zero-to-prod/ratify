@@ -179,6 +179,20 @@ it('holds each of several folders to the same rule', function () {
         ->and($ClassesIn->key())->toBe('Acme\Actions|Acme\Rules');
 });
 
+it('asks literal folders at multiple depths, nearest first, and keeps wildcard ones', function () {
+    $Ratify = anything([
+        new ClassesIn('Acme', must: new BeFinal),
+        new ClassesIn('Acme\Integrations\Google', must: new BeReadonly),
+        new ClassesIn('Acme\Integrations\<System>\Read', must: new HaveSuffix('Call')),
+    ]);
+
+    expect(askedOf($Ratify, ListCall::class))->toBe([
+        'Acme.beFinal' => ['beFinal' => true],
+        'Acme\Integrations\<System>\Read.haveSuffix' => ['haveSuffix' => 'Call'],
+        'Acme\Integrations\Google.beReadonly' => ['beReadonly' => true],
+    ]);
+});
+
 it('gives an exception back to the folder above', function () {
     $Ratify = anything([
         new ClassesIn('Acme', must: [new BeFinal, new HaveSuffix('Thing')]),

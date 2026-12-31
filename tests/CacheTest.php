@@ -41,6 +41,32 @@ it('matches a compiled pattern the same on repeated calls', function () {
         ->and($match('Acme\<Name>', 'Acme\Rules', isBelow: true))->toBeNull();
 });
 
+it('matches a literal pattern as the regex did', function (string $pattern, string $name, bool $isBelow, ?array $captures) {
+    expect(Pattern::match($pattern, $name, $isBelow))->toBe($captures);
+})->with([
+    'exact case' => ['Acme\Rules', 'Acme\Rules', false, []],
+    'mixed case' => ['Acme\Rules', 'acme\rules', false, []],
+    'deeper namespace' => ['Acme\Rules', 'Acme\Rules\One', false, null],
+    'is below deeper' => ['Acme\Rules', 'Acme\Rules\One', true, []],
+    'is below mixed case' => ['Acme\Rules', 'ACME\rules\One', true, []],
+    'is below sibling prefix' => ['Acme\Rules', 'Acme\RulesOld\One', true, null],
+    'is below equal to folder' => ['Acme\Rules', 'Acme\Rules', true, null],
+    'is below trailing separator' => ['Acme\Rules', 'Acme\Rules\\', true, null],
+    'is below empty name' => ['Acme\Rules', '', true, null],
+    'exact empty name' => ['Acme\Rules', '', false, null],
+    'empty pattern falls back' => ['', 'Acme\Rules', false, null],
+    'empty pattern below falls back' => ['', '\\Acme\Rules', true, []],
+    'trailing backslash falls back' => ['Acme\Rules\\', 'Acme\Rules\\', false, []],
+    'regex characters are literal' => ['Acme\Rules.(One)', 'Acme\Rules.(One)', false, []],
+    'wildcard still matches' => ['Acme\*', 'Acme\One', false, []],
+    'name capture still matches' => ['Acme\<Name>', 'Acme\One', false, ['Name' => 'One']],
+]);
+
+it('keeps the public one answer across branches', function () {
+    expect(Pattern::one([], ['Name']))->toBeNull()
+        ->and(Pattern::one([['Name' => 'One', 'Other' => 'A'], ['Name' => 'One', 'Other' => 'B']], ['Name']))->toBe(['Name' => 'One']);
+});
+
 it('keeps a definition snapshot for both its files and its subjects', function () {
     $root = folderWith(['src/One.php' => '<?php namespace Acme; class One {}']);
     $Ratify = new Ratify($root, [new Anything], ['Acme' => 'src']);

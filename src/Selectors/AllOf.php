@@ -2,6 +2,7 @@
 
 namespace Zerotoprod\Ratify\Selectors;
 
+use WeakMap;
 use Zerotoprod\Ratify\IncompleteSubject;
 use Zerotoprod\Ratify\Selector;
 use Zerotoprod\Ratify\Subject;
@@ -19,7 +20,10 @@ final readonly class AllOf implements HoldsSelectors
 
     public function captures(): array
     {
-        return self::union(...array_map(fn (Selector $Selector): array => $Selector->captures(), $this->Selectors));
+        static $captures = null;
+        $captures ??= new WeakMap;
+
+        return $captures[$this] ??= self::union(...array_map(fn (Selector $Selector): array => $Selector->captures(), $this->Selectors));
     }
 
     /**

@@ -156,6 +156,29 @@ it('selects what another does not', function () {
         ->and($Not->mentions())->toBe(['S']);
 });
 
+it('gives the same mentions and captures on repeated asks', function () {
+    $In = new In('Acme\<S>\<N>');
+    $Named = new Named('Acme\<S>\<N>');
+    $AllOf = new AllOf($In, $Named);
+    $AnyOf = new AnyOf(new Named('Acme\<S>\<N>'), new Named('Other\<N>'));
+    $Not = new Not($In);
+
+    foreach ([$In, $Named, $AllOf] as $Selector) {
+        expect($Selector->mentions())->toBe($Selector->mentions())
+            ->and($Selector->captures())->toBe($Selector->captures())
+            ->and($Selector->captures())->toBe(['N', 'S']);
+    }
+
+    expect($AnyOf->mentions())->toBe(['N', 'S'])
+        ->and($AnyOf->mentions())->toBe(['N', 'S'])
+        ->and($AnyOf->captures())->toBe(['N'])
+        ->and($AnyOf->captures())->toBe(['N'])
+        ->and($AnyOf->match(selected('Acme\Mail\Send')))->toBe(['N' => 'Send'])
+        ->and($Not->mentions())->toBe($Not->mentions())
+        ->and($Not->mentions())->toBe(['N', 'S'])
+        ->and($Not->captures())->toBeEmpty();
+});
+
 it('binds only the names that it is given', function () {
     $AllOf = new AllOf(new In('Acme\<S>\<T>'), new Not(new Extending('<S>Base')));
     $bound = $AllOf->bind(['S' => 'Mail']);

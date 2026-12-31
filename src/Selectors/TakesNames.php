@@ -15,16 +15,20 @@ trait TakesNames
     /** @var list<string> */
     private readonly array $names;
 
+    /** @var list<string> */
+    private readonly array $mentioned;
+
     public function __construct(BackedEnum|string ...$names)
     {
         $names = array_unique(Name::all($names));
         sort($names, SORT_STRING);
         $this->names = $names;
+        $this->mentioned = Pattern::mentions(...$names);
     }
 
     public function mentions(): array
     {
-        return Pattern::mentions(...$this->names);
+        return $this->mentioned;
     }
 
     public function bind(array $captures): static

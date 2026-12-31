@@ -3,6 +3,7 @@
 namespace Zerotoprod\Ratify\Selectors;
 
 use InvalidArgumentException;
+use WeakMap;
 use Zerotoprod\Ratify\Subject;
 
 /**
@@ -16,7 +17,19 @@ trait TakesClasses
 
     public function captures(): array
     {
-        return array_values(array_intersect(...array_map(Pattern::mentions(...), $this->names), ...[$this->mentions()]));
+        static $captures = null;
+        $captures ??= new WeakMap;
+
+        return $captures[$this] ??= array_values(array_intersect(...array_map(Pattern::mentions(...), $this->names), ...[$this->mentions()]));
+    }
+
+    /** @return array<string, true> */
+    private function captureSet(): array
+    {
+        static $sets = null;
+        $sets ??= new WeakMap;
+
+        return $sets[$this] ??= array_fill_keys($this->captures(), true);
     }
 
     /**
@@ -40,6 +53,6 @@ trait TakesClasses
             }
         }
 
-        return Pattern::one($matched, $this->captures());
+        return Pattern::oneAgainst($matched, $this->captureSet());
     }
 }

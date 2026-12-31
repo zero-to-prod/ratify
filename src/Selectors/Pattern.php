@@ -25,6 +25,17 @@ final class Pattern
     /** @return array<string, string>|null what each name stands for, or null when it does not match */
     public static function match(string $pattern, string $name, bool $isBelow = false): ?array
     {
+        if ($pattern !== '' && ! str_contains($pattern, '<') && ! str_contains($pattern, '*')
+            && ! str_ends_with($pattern, '\\')) {
+            if ($isBelow) {
+                $length = strlen($pattern) + 1;
+
+                return strlen($name) > $length && strncasecmp($name, $pattern.'\\', $length) === 0 ? [] : null;
+            }
+
+            return strcasecmp($name, $pattern) === 0 ? [] : null;
+        }
+
         [$regex, $groups] = self::compiled($pattern, $isBelow);
 
         if (preg_match($regex, $name, $matches) !== 1) {
@@ -75,10 +86,24 @@ final class Pattern
      */
     public static function one(array $matched, array $names): ?array
     {
+        return self::oneAgainst($matched, array_fill_keys($names, true));
+    }
+
+    /**
+     * The one answer of all that matched, with only the names in the set that each of them gives.
+     *
+     * @param  list<array<string, string>>  $matched
+     * @param  array<string, true>  $names
+     * @return array<string, string>|null null when none matched
+     *
+     * @throws InvalidArgumentException when they differ on one
+     */
+    public static function oneAgainst(array $matched, array $names): ?array
+    {
         $one = null;
 
         foreach ($matched as $captures) {
-            $captures = array_intersect_key($captures, array_flip($names));
+            $captures = array_intersect_key($captures, $names);
             ksort($captures, SORT_STRING);
             $one ??= $captures;
 
