@@ -1,7 +1,9 @@
 <?php
 
+use Acme\Actions\SendAction;
 use Acme\Integrations\Google\GoogleClient;
 use Acme\Integrations\Google\Read\ListCall;
+use Acme\Rules\OpenRule;
 use Tests\Fixtures\Anything;
 use Tests\Fixtures\Bundle;
 use Tests\Fixtures\CheckerRule;
@@ -92,6 +94,22 @@ it('replaces and omits what presets bring', function () {
             ]],
         ])
         ->and($printed['replaced'])->toHaveCount(1);
+});
+
+it('replaces a ClassesIn for several folders', function () {
+    $Bundle = new Bundle([
+        new ClassesIn('Acme\Actions', must: new BeFinal),
+        new ClassesIn('Acme\Rules', must: new BeFinal),
+    ]);
+    $Ratify = anything([
+        $Bundle,
+        new Replace(new ClassesIn(['Acme\Actions', 'Acme\Rules'], must: new BeFinal, because: 'Ours.'), 'So.'),
+    ]);
+
+    expect(askedOf($Ratify, SendAction::class))->toBe(['Acme\Actions.beFinal' => ['beFinal' => true]])
+        ->and(askedOf($Ratify, OpenRule::class))->toBe(['Acme\Rules.beFinal' => ['beFinal' => true]])
+        ->and(array_map(fn (ClassesIn $ClassesIn): ?string => $ClassesIn->because, $Ratify->all(ClassesIn::class)))->toBe(['Ours.', 'Ours.'])
+        ->and($Ratify->printed(false)['replaced'])->toHaveCount(2);
 });
 
 it('takes with a value what it brought', function () {

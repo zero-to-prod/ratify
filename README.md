@@ -365,15 +365,17 @@ The expectations given to `must` are located in the `Zerotoprod\Ratify\Expectati
 <a name="rules-for-folders"></a>
 ### Rules for Folders
 
-The `ClassesIn` class defines the expectations for all of the classes within a folder, including the folders inside of it. You may provide a single expectation or an array of expectations:
+The `ClassesIn` class defines the expectations for all of the classes within a folder, including the folders inside of it. The folder may be a single namespace or an array of namespaces, and `must` may be a single expectation or an array of expectations:
 
 ```php
 new ClassesIn('Acme\Orders', must: new BeFinal),
 
+new ClassesIn(['Acme\Orders', 'Acme\Http'], must: new BeFinal, because: 'The classes are final.'),
+
 new ClassesIn('Acme\Http', must: [new BeFinal, new HaveSuffix('Controller')], because: 'The router finds a controller by its name.'),
 ```
 
-You should write one `ClassesIn` for each folder. Ratify will refuse a definition that contains two for the same folder.
+When an array of folders is given, the same rule applies to each, as though a `ClassesIn` had been written for each folder. Write one `ClassesIn` for a folder. Ratify will refuse a definition that contains two for the same folder.
 
 <a name="nested-folders"></a>
 #### Nested Folders

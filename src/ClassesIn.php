@@ -6,12 +6,15 @@ use BackedEnum;
 use JsonSerializable;
 
 /**
- * What the classes of a folder are held to, and of those below it. For each expectation the nearest folder wins, by slot. It holds
+ * What the classes of a folder, or of each of several folders, are held to, and of those below it. For each expectation the nearest folder wins, by slot. It holds
  * what it is given, and the definition that has it says what is wrong with it. To change that of a preset, put one in a Replace.
  */
 final readonly class ClassesIn implements Contribution, JsonSerializable
 {
-    /** Its namespace, in which `<Name>` is one segment. */
+    /** @var list<string> Its namespaces, in which `<Name>` is one segment. */
+    public array $folders;
+
+    /** Its namespace, in which `<Name>` is one segment. The first when it has several; see $folders. */
     public string $folder;
 
     /** @var list<Expectation> */
@@ -42,6 +45,7 @@ final readonly class ClassesIn implements Contribution, JsonSerializable
     public array $except;
 
     /**
+     * @param  BackedEnum|string|list<BackedEnum|string>  $folder  its namespace, or the namespaces that have the same rule
      * @param  Expectation|list<Expectation>  $must  one for each slot
      * @param  string|null  $because  null: no reason was given
      * @param  class-string<Expectation>|list<class-string<Expectation>>|array<class-string<Expectation>, string|null>  $needNot  what a folder above asks, and this one does not, by slot. With a reason of its own as the value, or else it is $because. In a preset, only of what it brings itself
@@ -50,7 +54,7 @@ final readonly class ClassesIn implements Contribution, JsonSerializable
      * @param  bool  $mayBeMissing  whether the folder may be missing. That of a preset always may
      */
     public function __construct(
-        BackedEnum|string $folder,
+        BackedEnum|string|array $folder,
         Expectation|array|string $must = [],
         public ?string $because = null,
         Expectation|string|array $needNot = [],
@@ -58,7 +62,8 @@ final readonly class ClassesIn implements Contribution, JsonSerializable
         public bool $mayAutoFix = true,
         public bool $mayBeMissing = false,
     ) {
-        $this->folder = Name::of($folder);
+        $this->folders = Name::all($folder);
+        $this->folder = $this->folders[0] ?? '';
         [$this->must, $this->refused] = Values::sorted(is_array($must) ? $must : [$must], Expectation::class);
         [$this->needNot, $misplaced] = $this->reasons(is_array($needNot) ? $needNot : [$needNot]);
         [$this->except, $others] = Values::sorted(is_array($except) ? $except : [$except], Except::class);
@@ -90,10 +95,30 @@ final readonly class ClassesIn implements Contribution, JsonSerializable
         return [$reasons, $misplaced];
     }
 
+    /** The same rule for one of its folders.
+     *
+     * @internal
+     */
+    public function withFolder(string $folder): self
+    {
+        return new self(
+            $folder,
+            $this->must,
+            $this->because,
+            $this->needNot,
+            $this->except,
+            $this->mayAutoFix,
+            $this->mayBeMissing,
+        );
+    }
+
     /** The same for all that stand for the same folders, whatever their `<Name>`s are. */
     public function key(): string
     {
-        return Folder::pattern($this->folder);
+        $patterns = array_values(array_unique(array_map(Folder::pattern(...), $this->folders)));
+        sort($patterns, SORT_STRING);
+
+        return implode('|', $patterns);
     }
 
     /** @return array{must: list<mixed>, because: ?string, needNot: object, except: list<mixed>, mayAutoFix: bool, mayBeMissing: bool} */

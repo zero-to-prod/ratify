@@ -115,7 +115,17 @@ final class Contributions
                     $this->skipped[] = ['from' => Given::labelOf($path), 'tools' => $names];
                 }
             } elseif ($One instanceof Contribution || $One instanceof Preset || $One instanceof Replace || $One instanceof Omit) {
-                $expanded[] = $One;
+                if ($One instanceof ClassesIn && count($One->folders) > 1 && $One->refused === [] && $One->misplaced === []) {
+                    foreach ($One->folders as $folder) {
+                        $expanded[] = $One->withFolder($folder);
+                    }
+                } elseif ($One instanceof Replace && $One->with instanceof ClassesIn && count($One->with->folders) > 1 && $One->with->refused === [] && $One->with->misplaced === []) {
+                    foreach ($One->with->folders as $folder) {
+                        $expanded[] = new Replace($One->with->withFolder($folder), $One->because);
+                    }
+                } else {
+                    $expanded[] = $One;
+                }
             } else {
                 $this->mistakes[] = Given::nameOf($path).' may not bring '.get_debug_type($One).'.'.($One instanceof Except ? ' It goes in the `except` of a ClassesIn. For who is let off everywhere there is Exempt.' : '');
             }

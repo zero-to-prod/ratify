@@ -83,6 +83,14 @@ it('prints an empty map as one, and the same for any order', function () {
         ->and(json_encode(anything($define)))->toBe(json_encode(anything(array_reverse($define))));
 });
 
+it('prints a ClassesIn for several folders as one for each', function () {
+    $multi = anything([new ClassesIn(['Acme\Actions', 'Acme\Rules'], must: new BeFinal)]);
+    $separate = anything([new ClassesIn('Acme\Actions', must: new BeFinal), new ClassesIn('Acme\Rules', must: new BeFinal)]);
+
+    expect(json_encode($multi))->toBe(json_encode($separate))
+        ->and($multi->fingerprint())->toBe($separate->fingerprint());
+});
+
 it('has one fingerprint for any order', function () {
     $define = [
         new Bundle([new ClassesIn('Acme\A', must: new BeFinal), new EveryClass(new In('Acme'), must: [new BeFinal, new HaveSuffix('A')], because: 'So.', name: 'a'), new CheckerRule('one'), new CheckerRule('two')]),

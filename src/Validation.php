@@ -80,6 +80,12 @@ final class Validation
                 continue;
             }
 
+            if ($ClassesIn->folders === []) {
+                $this->mistakes[] = 'A ClassesIn names no folder.';
+
+                continue;
+            }
+
             if (in_array([], $Given->paths, true) && ! $Given->isReplacement) {
                 $written[$ClassesIn->key()][] = $ClassesIn->folder;
             }

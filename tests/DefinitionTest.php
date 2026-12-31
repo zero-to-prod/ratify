@@ -53,10 +53,12 @@ it('refuses what a definition shows by itself', function (array $define, string 
     'a folder outside source' => [[new ClassesIn('Acmee\Rules', must: new BeFinal)], 'Acmee\Rules is in none of `namespaces`: Acme.'],
     'a star' => [[new ClassesIn('Acme\*', must: new BeFinal)], 'A ClassesIn is for Acme\*, which has a * or $. Write <Name> for one segment.'],
     'a name twice' => [[new ClassesIn('Acme\<A>\<A>', must: new BeFinal)], 'A ClassesIn is for Acme\<A>\<A>, which has a <Name> twice.'],
+    'no folder' => [[new ClassesIn([], must: new BeFinal)], 'A ClassesIn names no folder.'],
     'a ClassesIn that says nothing' => [[new ClassesIn('Acme')], 'The ClassesIn of Acme asks nothing and switches nothing off.'],
     'an empty reason of a ClassesIn' => [[new ClassesIn('Acme', must: new BeFinal, because: '')], 'The ClassesIn of Acme has an empty reason. Leave it out when there is none.'],
     'two of one slot' => [[new ClassesIn('Acme', must: [new HaveSuffix('A'), new HaveSuffix('B')])], 'The ClassesIn of Acme has two of haveSuffix.'],
     'a name that the folder does not have' => [[new ClassesIn('Acme\<A>', must: new HaveSuffix('<B>'))], 'The ClassesIn of Acme\<A> expects <B>, which its folder does not have.'],
+    'a name that one of several folders does not have' => [[new ClassesIn(['Acme\<A>', 'Acme\Rules'], must: new HaveSuffix('<A>'))], 'The ClassesIn of Acme\Rules expects <A>, which its folder does not have.'],
     'an empty value' => [[new ClassesIn('Acme', must: [new HaveSuffix(''), new HaveMethods([])])], 'Acme.haveSuffix expects haveSuffix of nothing. Its value is empty.', 'Acme.haveMethods expects haveMethods of nothing. Its value is empty.'],
     'need not, without a reason' => [[new ClassesIn('Acme', needNot: BeFinal::class)], 'The `needNot` of Acme does not say why.'],
     'need not, with an empty reason' => [[new ClassesIn('Acme', must: new BeReadonly, needNot: [BeFinal::class => ''])], 'The `needNot` of Acme does not say why.'],
@@ -71,6 +73,7 @@ it('refuses what a definition shows by itself', function (array $define, string 
     'except with an unknown name' => [[new ClassesIn('Acme', must: new BeFinal, except: new Except('Acme\<A>', because: 'So.'))], 'The `except` of Acme names <A>, which its folder does not have.'],
     'except from what it does not have' => [[new ClassesIn('Acme', must: new BeFinal, except: new Except(OpenRule::class, from: HaveSuffix::class, because: 'So.'))], 'The `except` of Acme is from haveSuffix, which the ClassesIn does not have.'],
     'two shapes for the same folders' => [[new ClassesIn('Acme\<A>', must: new BeFinal), new ClassesIn('Acme\<B>', must: new BeReadonly)], 'Two ClassesIn stand for the same folders: Acme\<A> and Acme\<B>. Write them as one.'],
+    'two shapes for the same folders in one list' => [[new ClassesIn(['Acme\<A>', 'Acme\<B>'], must: new BeFinal)], 'Two ClassesIn stand for the same folders: Acme\<A> and Acme\<B>. Write them as one.'],
     'a rule without a name, a reason or an expectation' => [[new EveryClass(new In('Acme'), must: [], because: '', name: '')], 'An EveryClass has no name.', 'An EveryClass does not say why.', 'An EveryClass expects nothing.'],
     'a rule by nothing' => [[new EveryClass(new Not(new AllOf(new In('Acme'), new In)), must: new BeFinal, because: 'So.', name: 'a')], 'a selects by something that is empty: {"not":{"allOf":[{"in":["Acme"]},{"in":[]}]}}.'],
     'a rule by no kind, or no selector' => [[new EveryClass(new OfKind, must: new BeFinal, because: 'So.', name: 'a'), new EveryClass(new AllOf, must: new BeFinal, because: 'So.', name: 'b')], 'a selects by something that is empty: {"kind":[]}.', 'b selects by something that is empty: {"allOf":[]}.'],
@@ -102,13 +105,18 @@ it('refuses what a definition shows by itself', function (array $define, string 
 
 it('says what to write in place of what a ClassesIn does not take', function () {
     $mistake = 'The `needNot` of Acme has a value of '.BeFinal::class.'. Name the class: '.BeFinal::class.'::class.';
+    $of = fn (string $folder): string => 'The `needNot` of '.$folder.' has a value of '.BeFinal::class.'. Name the class: '.BeFinal::class.'::class.';
+    $exceptOf = fn (string $folder): string => 'The `except` of '.$folder.' has '.Exempt::class.', and takes an Except.';
 
     expect(mistakesOf(fn () => anything([new ClassesIn('Acme', needNot: new BeFinal, because: 'So.')])))->toBe([$mistake])
         // @phpstan-ignore argument.type (which is what is refused)
         ->and(mistakesOf(fn () => anything([new ClassesIn('Acme', needNot: [new BeFinal], because: 'So.')])))->toBe([$mistake])
+        ->and(mistakesOf(fn () => anything([new ClassesIn(['Acme', 'Acme\Rules'], needNot: new BeFinal, because: 'So.')])))->toBe([$of('Acme')])
         // It has all that an Except has, and would be taken for one.
         // @phpstan-ignore argument.type (which is what is refused)
         ->and(mistakesOf(fn () => anything([new ClassesIn('Acme', must: new BeFinal, except: [new Exempt(OpenRule::class, from: BeFinal::class, because: 'So.')])])))->toBe(['The `except` of Acme has '.Exempt::class.', and takes an Except.'])
+        // @phpstan-ignore argument.type (which is what is refused)
+        ->and(mistakesOf(fn () => anything([new ClassesIn(['Acme', 'Acme\Rules'], must: new BeFinal, except: [new Exempt(OpenRule::class, from: BeFinal::class, because: 'So.')])])))->toBe([$exceptOf('Acme')])
         // @phpstan-ignore argument.type (which is what is refused)
         ->and(mistakesOf(fn () => anything([new ClassesIn('Acme', must: new BeFinal, except: new Except(OpenRule::class, from: 'Gone', because: 'So.'))])))->toBe(['The `except` of Acme names Gone, which is not an expectation.']);
 });

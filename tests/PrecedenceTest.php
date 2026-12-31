@@ -1,5 +1,6 @@
 <?php
 
+use Acme\Actions\SendAction;
 use Acme\Integrations\Google\GoogleClient;
 use Acme\Integrations\Google\Read\ListCall;
 use Acme\Integrations\Mail\Read\FetchCall;
@@ -165,6 +166,17 @@ it('takes each expectation from the nearest folder, by slot', function () {
     $requirements = array_column(array_map(fn ($Requirement): array => [$Requirement->rule, [$Requirement->because, $Requirement->mayAutoFix]], asked($Ratify)->requirements), 1, 0);
 
     expect($requirements['Acme.beFinal'])->toBe(['All are.', true])->and($requirements['Acme\Rules.haveSuffix'])->toBe([null, false]);
+});
+
+it('holds each of several folders to the same rule', function () {
+    $ClassesIn = new ClassesIn(['Acme\Rules', 'Acme\Actions'], must: new BeFinal);
+    $Ratify = anything([$ClassesIn]);
+
+    expect(askedOf($Ratify, SendAction::class))->toBe(['Acme\Actions.beFinal' => ['beFinal' => true]])
+        ->and(askedOf($Ratify, OpenRule::class))->toBe(['Acme\Rules.beFinal' => ['beFinal' => true]])
+        ->and(array_map(fn (ClassesIn $one): array => $one->folders, $Ratify->all(ClassesIn::class)))->toBe([['Acme\Actions'], ['Acme\Rules']])
+        ->and($ClassesIn->folder)->toBe('Acme\Rules')
+        ->and($ClassesIn->key())->toBe('Acme\Actions|Acme\Rules');
 });
 
 it('gives an exception back to the folder above', function () {
