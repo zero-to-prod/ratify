@@ -21,6 +21,8 @@ final class DeferredSubjects implements Subjects
 
     private readonly ParsedFileCache $Parsed;
 
+    private readonly ?ResolvedSubjectsStore $Resolved;
+
     /** @var list<string>|null */
     private ?array $withoutPaths = null;
 
@@ -29,8 +31,10 @@ final class DeferredSubjects implements Subjects
         private readonly Source $Source,
         private readonly Closure $without,
         ?ParsedFileCache $parsed = null,
+        ?ResolvedSubjectsStore $resolved = null,
     ) {
         $this->Parsed = $parsed ?? new ParsedFileCache;
+        $this->Resolved = $resolved ?? ResolvedSubjectsStore::for($this->Source->root);
     }
 
     public function all(): array
@@ -71,6 +75,7 @@ final class DeferredSubjects implements Subjects
             without: $this->withoutPaths(),
             cache: $this->Source->cache(),
             parsed: $this->Parsed,
+            resolved: $this->Resolved,
         );
     }
 
@@ -88,6 +93,7 @@ final class DeferredSubjects implements Subjects
             without: $this->withoutPaths(),
             cache: $this->Source->cache(),
             parsed: $this->Parsed,
+            resolved: $this->Resolved,
         );
     }
 

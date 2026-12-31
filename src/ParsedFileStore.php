@@ -19,6 +19,12 @@ final class ParsedFileStore
     /** What an entry is made of, and by. */
     private const array sources = ['Declaration', 'DeclarationCollector', 'Kind', 'MethodDeclaration', 'ParsedFile', 'ParserReader', 'UseCollector', 'UseSite'];
 
+    /** A file changed more recently than this is read and hashed before it is trusted. */
+    public const int recentSeconds = 2;
+
+    /** Bumped whenever the entry shape changes. */
+    private const int format = 2;
+
     /** @var array<array-key, mixed>|null the hash and the ParsedFile of each, by its path */
     private ?array $entries = null;
 
@@ -28,14 +34,22 @@ final class ParsedFileStore
 
     public function __construct(private readonly string $file) {}
 
-    /** That of a project. null when it is off. */
-    public static function for(string $root): ?self
+    /** The folder that the variable says, or null when it is off. */
+    public static function folder(): ?string
     {
         $folder = (string) getenv(self::variable);
 
         return strtolower($folder) === 'off'
             ? null
-            : new self(($folder === '' ? sys_get_temp_dir() : rtrim($folder, '/\\')).'/ratify-parsed-'.hash('xxh128', $root).'.cache');
+            : ($folder === '' ? sys_get_temp_dir() : rtrim($folder, '/\\'));
+    }
+
+    /** That of a project. null when it is off. */
+    public static function for(string $root): ?self
+    {
+        $folder = self::folder();
+
+        return $folder === null ? null : new self($folder.'/ratify-parsed-'.hash('xxh128', $root).'.cache');
     }
 
     public static function hash(string $code): string
@@ -48,13 +62,24 @@ final class ParsedFileStore
     {
         $entry = $this->entries()[$path] ?? null;
 
-        return is_array($entry) && ($entry[0] ?? null) === $hash && ($entry[1] ?? null) instanceof ParsedFile ? $entry[1] : null;
+        return is_array($entry) && ($entry[0] ?? null) === $hash && ($entry[3] ?? null) instanceof ParsedFile ? $entry[3] : null;
     }
 
-    public function keep(string $path, string $hash, ParsedFile $ParsedFile): void
+    /** The stored parse when the size and time of the file still match. */
+    public function findUnchanged(string $path, int $size, int $mtime): ?ParsedFile
+    {
+        $entry = $this->entries()[$path] ?? null;
+
+        return is_array($entry) && ($entry[1] ?? null) === $size && ($entry[2] ?? null) === $mtime && ($entry[3] ?? null) instanceof ParsedFile ? $entry[3] : null;
+    }
+
+    public function keep(string $path, string $hash, ParsedFile $ParsedFile, ?int $size = null, ?int $mtime = null): void
     {
         $this->entries ??= $this->read();
-        $this->entries[$path] = [$hash, $ParsedFile];
+        $stat = $size === null || $mtime === null ? @stat($path) : false;
+        $size ??= is_array($stat) ? (int) $stat['size'] : null;
+        $mtime ??= is_array($stat) ? (int) $stat['mtime'] : null;
+        $this->entries[$path] = [$hash, $size, $mtime, $ParsedFile];
         $this->isChanged = true;
     }
 
@@ -109,6 +134,7 @@ final class ParsedFileStore
     private function version(): string
     {
         return $this->version ??= hash('xxh128', implode("\0", [
+            (string) self::format,
             (string) InstalledVersions::getVersion('nikic/php-parser'),
             ...array_map(fn (string $source): string => (string) file_get_contents(__DIR__."/$source.php"), self::sources),
         ]));

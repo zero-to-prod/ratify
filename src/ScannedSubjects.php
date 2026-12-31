@@ -33,7 +33,12 @@ final class ScannedSubjects implements Subjects
     /** @var array<string, list<array{name: string, method: string, trait: string|null, visibility: 'public'|'protected'|'private'|null}>> */
     private array $adaptations = [];
 
+    /** @var array<string, array{size: int, mtime: int, hash: string}> the files read while resolving, by absolute path */
+    private array $readFiles = [];
+
     private readonly ParsedFileCache $Parsed;
+
+    private readonly ?ResolvedSubjectsStore $Resolved;
 
     /**
      * @param  list<string>  $paths  files or directories, from the root
@@ -49,8 +54,10 @@ final class ScannedSubjects implements Subjects
         private readonly array $without = [],
         private readonly ?SourceCache $cache = null,
         ?ParsedFileCache $parsed = null,
+        ?ResolvedSubjectsStore $resolved = null,
     ) {
         $this->Parsed = $parsed ?? new ParsedFileCache($Reader);
+        $this->Resolved = $resolved;
 
         foreach ($paths as $path) {
             file_exists("$root/$path") || throw new InvalidArgumentException("$path is not in $root.");
@@ -63,13 +70,21 @@ final class ScannedSubjects implements Subjects
             return $this->all;
         }
 
+        if ($this->Resolved !== null && $this->load()) {
+            return $this->all ?? [];
+        }
+
         $all = [];
+        $this->readFiles = [];
 
         foreach ($this->files() as $path => $file) {
             array_push($all, ...$this->declared($this->read($file), $path));
         }
 
-        return $this->all = $all;
+        $this->all = $all;
+        $this->save();
+
+        return $all;
     }
 
     /**
@@ -178,6 +193,7 @@ final class ScannedSubjects implements Subjects
     {
         $parsed = $this->Parsed->read($file);
         $this->remember($parsed);
+        $this->record($file);
 
         return $parsed->declarations;
     }
@@ -257,6 +273,7 @@ final class ScannedSubjects implements Subjects
         if (str_contains(str_replace('\\', '/', $file), '/vendor/')) {
             $Parsed = $this->Parsed->declarations($file);
             $this->remember($Parsed);
+            $this->record($file);
             $Declaration = array_find($Parsed->declarations, $isNamed);
 
             if ($Declaration !== null) {
@@ -407,12 +424,14 @@ final class ScannedSubjects implements Subjects
         foreach ($traits as $trait) {
             $found = $this->find($trait);
 
-            if (! is_array($found)) {
+            if ($found instanceof Subject) {
+                $visibility = self::subjectVisibility($found, $Adaptation['method']);
+            } elseif (is_array($found)) {
+                $seen = [];
+                $visibility = $this->methodVisibility($found[0], $Adaptation['method'], $seen);
+            } else {
                 continue;
             }
-
-            $seen = [];
-            $visibility = $this->methodVisibility($found[0], $Adaptation['method'], $seen);
 
             if ($visibility !== null) {
                 return $visibility;
@@ -444,11 +463,13 @@ final class ScannedSubjects implements Subjects
             $seen[$key] = true;
             $found = $this->find($trait);
 
-            if (! is_array($found)) {
+            if ($found instanceof Subject) {
+                $visibility = self::subjectVisibility($found, $method);
+            } elseif (is_array($found)) {
+                $visibility = $this->methodVisibility($found[0], $method, $seen);
+            } else {
                 continue;
             }
-
-            $visibility = $this->methodVisibility($found[0], $method, $seen);
 
             if ($visibility !== null) {
                 return $visibility;
@@ -473,6 +494,12 @@ final class ScannedSubjects implements Subjects
 
             $seen[$key] = true;
             $found = $this->find($name);
+
+            if ($found instanceof Subject) {
+                self::addSubjectMethods($found, $methods);
+
+                continue;
+            }
 
             if (! is_array($found)) {
                 continue;
@@ -527,6 +554,7 @@ final class ScannedSubjects implements Subjects
                 $internalParents[] = $found;
                 $parents = [...$parents, (string) $found->class, ...$found->parents()];
                 $interfaces = [...$interfaces, ...$found->interfaces()];
+                $traits = [...$traits, ...$found->traits()];
             } else {
                 $parents[] = (string) $found[0]->class;
                 $chain[] = $found[0];
@@ -568,6 +596,10 @@ final class ScannedSubjects implements Subjects
 
             if ($found === null) {
                 $traits[] = $unresolved[] = $name;
+            } elseif ($found instanceof Subject && ! in_array((string) $found->class, $traits, true)) {
+                $traits[] = (string) $found->class;
+                $isStringable = $isStringable || self::isStringableSubject($found);
+                $traits = [...$traits, ...$found->traits()];
             } elseif (is_array($found) && ! in_array((string) $found[0]->class, $traits, true)) {
                 $traits[] = (string) $found[0]->class;
                 $isStringable = $isStringable || $found[0]->isStringable;
@@ -649,5 +681,238 @@ final class ScannedSubjects implements Subjects
     private static function unique(array $names): array
     {
         return array_values(array_intersect_key($names, array_unique(array_map(strtolower(...), $names))));
+    }
+
+    private static function isStringableSubject(Subject $Subject): bool
+    {
+        return in_array('Stringable', $Subject->interfaces(), true)
+            || in_array('__tostring', array_map(strtolower(...), $Subject->methods()), true);
+    }
+
+    /** @return 'public'|'protected'|'private'|null */
+    private static function subjectVisibility(Subject $Subject, string $method): ?string
+    {
+        $lower = strtolower($method);
+
+        foreach ($Subject->methods() as $name) {
+            if (strtolower($name) !== $lower) {
+                continue;
+            }
+
+            return in_array($lower, array_map(strtolower(...), $Subject->publicMethods()), true) ? 'public' : 'protected';
+        }
+
+        return null;
+    }
+
+    private function scopeKey(): string
+    {
+        $paths = array_values(array_unique(array_map(self::normalized(...), $this->paths)));
+        sort($paths, SORT_STRING);
+        $without = array_values(array_unique(array_map(self::normalized(...), $this->without)));
+        sort($without, SORT_STRING);
+
+        return hash('xxh128', json_encode([$this->root, $paths, $without], JSON_THROW_ON_ERROR));
+    }
+
+    private function composerFingerprint(): string
+    {
+        $parts = [];
+
+        foreach ([
+            'vendor/composer/autoload_classmap.php',
+            'vendor/composer/autoload_psr4.php',
+            'vendor/composer/autoload_namespaces.php',
+            'composer.lock',
+        ] as $relative) {
+            $file = "$this->root/$relative";
+
+            if (! is_file($file)) {
+                $parts[] = "$relative:missing";
+
+                continue;
+            }
+
+            $stat = @stat($file);
+            $hash = @hash_file('xxh128', $file);
+            $parts[] = "$relative:".(is_array($stat) ? $stat['size'].':'.$stat['mtime'] : '').':'.($hash === false ? '' : $hash);
+        }
+
+        return hash('xxh128', implode("\0", $parts));
+    }
+
+    private function record(string $file): void
+    {
+        if ($this->Resolved === null) {
+            return;
+        }
+
+        $path = FilePath::absolute($file);
+
+        if (isset($this->readFiles[$path])) {
+            return;
+        }
+
+        $stat = @stat($path);
+        $hash = is_array($stat) ? @hash_file('xxh128', $path) : false;
+
+        if (! is_array($stat) || $hash === false) {
+            return;
+        }
+
+        $this->readFiles[$path] = ['size' => (int) $stat['size'], 'mtime' => (int) $stat['mtime'], 'hash' => $hash];
+    }
+
+    private function save(): void
+    {
+        if ($this->Resolved === null) {
+            return;
+        }
+
+        $files = $this->readFiles;
+        ksort($files, SORT_STRING);
+        $composer = $this->composerFingerprint();
+        $scanned = array_map(fn (string $file): string => FilePath::absolute($file), array_values($this->files ?? []));
+        sort($scanned, SORT_STRING);
+        $scope = $this->scopeKey();
+
+        $this->Resolved->keep($scope, [
+            'scope' => $scope,
+            'signature' => ResolvedSubjectsStore::signature($files, $composer),
+            'files' => $files,
+            'scanned' => $scanned,
+            'composer' => $composer,
+            'subjects' => $this->all ?? [],
+            'traitAdaptations' => $this->adaptations,
+        ]);
+        $this->Resolved->save();
+    }
+
+    private function load(): bool
+    {
+        $scope = $this->scopeKey();
+        $entry = $this->Resolved?->find($scope);
+
+        if ($entry === null
+            || ($entry['scope'] ?? null) !== $scope
+            || ! is_array($entry['files'] ?? null)
+            || ! is_array($entry['scanned'] ?? null)
+            || ! is_array($entry['subjects'] ?? null)
+            || ! is_string($entry['composer'] ?? null)
+            || ($entry['signature'] ?? null) !== ResolvedSubjectsStore::signature($entry['files'], $entry['composer'])
+            || $entry['composer'] !== $this->composerFingerprint()
+        ) {
+            return false;
+        }
+
+        $scanned = array_map(fn (string $file): string => FilePath::absolute($file), array_values($this->files()));
+        sort($scanned, SORT_STRING);
+
+        if ($entry['scanned'] !== $scanned) {
+            return false;
+        }
+
+        foreach ($entry['files'] as $path => $meta) {
+            if (! is_string($path)
+                || ! is_array($meta)
+                || ! is_int($meta['size'] ?? null)
+                || ! is_int($meta['mtime'] ?? null)
+                || ! is_string($meta['hash'] ?? null)
+            ) {
+                return false;
+            }
+
+            $stat = @stat($path);
+
+            if (! is_array($stat) || (int) $stat['size'] !== $meta['size'] || (int) $stat['mtime'] !== $meta['mtime']) {
+                return false;
+            }
+
+            if (time() - $meta['mtime'] < ParsedFileStore::recentSeconds) {
+                $hash = @hash_file('xxh128', $path);
+
+                if ($hash === false || $hash !== $meta['hash']) {
+                    return false;
+                }
+            }
+        }
+
+        $subjects = [];
+
+        foreach ($entry['subjects'] as $Subject) {
+            if (! $Subject instanceof Subject) {
+                return false;
+            }
+
+            $subjects[] = $Subject;
+        }
+
+        $adaptations = $this->loadedAdaptations($entry['traitAdaptations']);
+
+        if ($adaptations === null) {
+            return false;
+        }
+
+        $this->all = $subjects;
+        $this->adaptations = $adaptations;
+        $this->found = [];
+
+        foreach ($this->all as $Subject) {
+            if ($Subject->class !== null) {
+                $this->found[strtolower($Subject->class)] ??= $Subject;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @return array<string, list<array{name: string, method: string, trait: string|null, visibility: 'public'|'protected'|'private'|null}>>|null
+     */
+    private function loadedAdaptations(mixed $raw): ?array
+    {
+        if (! is_array($raw)) {
+            return null;
+        }
+
+        $adaptations = [];
+
+        foreach ($raw as $class => $list) {
+            if (! is_string($class) || ! is_array($list)) {
+                return null;
+            }
+
+            $items = [];
+
+            foreach ($list as $item) {
+                if (! is_array($item)) {
+                    return null;
+                }
+
+                $name = $item['name'] ?? null;
+                $method = $item['method'] ?? null;
+                $trait = $item['trait'] ?? null;
+                $visibility = $item['visibility'] ?? null;
+
+                if (! is_string($name)
+                    || ! is_string($method)
+                    || ! ($trait === null || is_string($trait))
+                    || ! in_array($visibility, [null, 'public', 'protected', 'private'], true)
+                ) {
+                    return null;
+                }
+
+                $items[] = [
+                    'name' => $name,
+                    'method' => $method,
+                    'trait' => $trait,
+                    'visibility' => $visibility,
+                ];
+            }
+
+            $adaptations[$class] = $items;
+        }
+
+        return $adaptations;
     }
 }

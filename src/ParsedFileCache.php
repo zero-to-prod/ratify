@@ -45,6 +45,20 @@ final class ParsedFileCache
             return $Known;
         }
 
+        $stat = @stat($file);
+        $stat === false && throw new UnreadableFile($file);
+        $size = (int) $stat['size'];
+        $mtime = (int) $stat['mtime'];
+
+        // A settled file whose size and time still match need not be read again.
+        if ($this->Store !== null && time() - $mtime >= ParsedFileStore::recentSeconds) {
+            $Stored = $this->Store->findUnchanged($path, $size, $mtime);
+
+            if ($Stored !== null && ($Stored->isWhole || ! $isWhole)) {
+                return $this->files[$path] = $Stored;
+            }
+        }
+
         $code = is_file($file) ? @file_get_contents($file) : false;
         $code !== false || throw new UnreadableFile($file);
         $hash = $this->Store === null ? '' : ParsedFileStore::hash($code);
@@ -55,7 +69,7 @@ final class ParsedFileCache
         }
 
         $Parsed = $this->Reader->parseCode($code, $file, $isWhole);
-        $this->Store?->keep($path, $hash, $Parsed);
+        $this->Store?->keep($path, $hash, $Parsed, $size, $mtime);
 
         return $this->files[$path] = $Parsed;
     }
