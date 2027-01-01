@@ -2,6 +2,7 @@
 
 namespace Zerotoprod\Ratify;
 
+use Closure;
 use InvalidArgumentException;
 use Zerotoprod\Ratify\Selectors\Pattern;
 
@@ -22,8 +23,9 @@ final readonly class Asking
      * @param  list<Held>  $held
      * @param  list<EveryClass>  $rules
      * @param  list<array{slot: ?string, rule: ?string, Place: Place}>  $exempt  each of one thing in one place
+     * @param  (Closure(): array<string, array<string, true>>)|null  $askedOfFolders  by the name of each eachFolder, the lowercased classes that its folders which are there name. Read when first needed.
      */
-    public function __construct(array $held, private array $rules, private array $exempt)
+    public function __construct(array $held, private array $rules, private array $exempt, private ?Closure $askedOfFolders = null)
     {
         $literal = [];
         $wildcard = [];
@@ -157,12 +159,18 @@ final readonly class Asking
     private function byRules(Subject $Subject): array
     {
         $rows = [];
+        $askedOf = $this->askedOfFolders === null ? [] : ($this->askedOfFolders)();
 
         foreach ($this->rules as $EveryClass) {
             $expect = array_values(array_filter($EveryClass->must, fn (Expectation $Expectation): bool => self::isFor($Expectation, $Subject)));
 
             // So that nothing has to be known of what it could not be asked of.
             if ($expect === []) {
+                continue;
+            }
+
+            // An eachFolder asks only of the classes that its folders which are there name. A class with no folder is not asked.
+            if (isset($askedOf[$EveryClass->name]) && ! isset($askedOf[$EveryClass->name][strtolower((string) $Subject->class)])) {
                 continue;
             }
 

@@ -10,6 +10,8 @@ Run `vendor/bin/ratify --test` to list them.
 
 A removed item of an exclusion, such as an `except:` entry, is now `Stronger`, and an added one is `Weaker`. Before, both were `May be weaker`. `--compare-to` therefore no longer fails for a removal alone.
 
+An `eachFolder` rule asks of a class only when the folder of that class is there and is not in `exceptFolders`. A class with no folder, or in an excepted folder, is no longer asked. Remove an `Exempt` that existed only for such a class.
+
 # Upgrading from version 3 to version 4
 
 Version 4 refuses `**` in a name or a path. It was accepted, but meant no more than `*`, which is one part of a name. So `new NotUse('Acme\**\Read')` let a class use `Acme\A\B\Read\Find`.

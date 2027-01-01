@@ -61,6 +61,9 @@ final class Rows
     /** @var list<EveryClass> by name */
     private readonly array $rules;
 
+    /** @var array<string, array<string, true>>|null by the name of each eachFolder: the lowercased classes that its folders which are there name and that are not excepted */
+    private ?array $askedOfFolders = null;
+
     /** @var list<array{slot: ?string, rule: ?string, Place: Place, of: string, optional: bool}> each exemption of what Ratify asks, one thing in one place */
     private readonly array $exempt;
 
@@ -105,7 +108,7 @@ final class Rows
         $this->rules = $rules;
         $this->exempt = $exempt;
         $this->ruleNames = $ruleNames;
-        $this->Asking = new Asking($held, $rules, $exempt);
+        $this->Asking = new Asking($held, $rules, $exempt, fn (): array => $this->askedOfFolders());
     }
 
     /** @return list<Row> */
@@ -778,6 +781,41 @@ final class Rows
     }
 
     /**
+     * By the name of each EveryClass with an eachFolder: the lowercased classes that its folders which are there name, and that are not excepted.
+     * A Named matches a name without regard to case, so the names are lowercased as Asking compares them. The project is read when it is first asked, as Rows is.
+     *
+     * @return array<string, array<string, true>>
+     */
+    private function askedOfFolders(): array
+    {
+        $this->askedOfFolders ??= array_reduce($this->rules, function (array $askedOf, EveryClass $EveryClass): array {
+            if ($EveryClass->eachFolder === null) {
+                return $askedOf;
+            }
+
+            $classes = [];
+
+            foreach (new Place($EveryClass->eachFolder, $this->Ratify->Source)->found() as $path => $class) {
+                $folder = $class === null ? ($this->Ratify->Source->classOf($path) ?? $path) : null;
+
+                if ($folder === null || array_any($EveryClass->exceptFolders, fn (string $except): bool => Pattern::match($except, $folder) !== null)) {
+                    continue;
+                }
+
+                foreach ($EveryClass->classesFor(Pattern::match($EveryClass->eachFolder, $folder) ?? []) as $name) {
+                    $classes[strtolower($name)] = true;
+                }
+            }
+
+            $askedOf[$EveryClass->name] = $classes;
+
+            return $askedOf;
+        }, []);
+
+        return $this->askedOfFolders;
+    }
+
+    /**
      * @param  list<Problem>  $problems
      */
     private function referenced(NamesSymbols $Expectation, string $rule, array &$problems): void
@@ -917,7 +955,7 @@ final class Rows
     {
         $held = $this->held;
         unset($held[$index]);
-        $Asking = new Asking([...array_values($held), ...$Instead === null ? [] : [$Instead]], $this->rules, $this->exempt);
+        $Asking = new Asking([...array_values($held), ...$Instead === null ? [] : [$Instead]], $this->rules, $this->exempt, fn (): array => $this->askedOfFolders());
         $asked = function (Subject $Subject) use ($Asking): bool {
             $of = function (array $rows): array {
                 $asks = array_unique(array_map(self::identity(...), array_filter($rows, fn (Row $Row): bool => $Row->exempt === [])));

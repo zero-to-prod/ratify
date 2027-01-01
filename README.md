@@ -585,6 +585,8 @@ new EveryClass(
 ),
 ```
 
+Each folder that is there must have the class that the rule names. A class that has no folder, or that is in an excepted folder, is not asked.
+
 <a name="preventing-automatic-fixes"></a>
 ### Preventing Automatic Fixes
 
