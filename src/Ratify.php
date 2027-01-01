@@ -39,6 +39,9 @@ final readonly class Ratify implements JsonSerializable
 
     private UseIndexes $UseIndexes;
 
+    /** @var list<Contribution|Preset|Replace|Omit|CodeLivesIn|Exempt> what it was given, which load() merges when given several files */
+    private array $define;
+
     /**
      * @param  list<Contribution|Preset|Replace|Omit|CodeLivesIn|Exempt>  $define  in any order
      * @param  array<string, string>|null  $namespaces  folder from the root, by namespace. null: `autoload.psr-4` of composer.json
@@ -50,6 +53,7 @@ final readonly class Ratify implements JsonSerializable
     {
         $this->Source = new Source($root, $namespaces ?? self::autoloaded($root));
         $this->skipping = Name::all($skipping);
+        $this->define = $define;
         $exemptions = [];
         $covers = [];
         $others = [];
@@ -94,12 +98,74 @@ final readonly class Ratify implements JsonSerializable
         $this->Rows = new Rows($this, $Validation->held, $covers, $exemptions, $places);
     }
 
+    /**
+     * The definition that a file returns. Given several, each must be a whole definition of its own, and they are merged into one:
+     * what they say the same is one, and what they say differently is refused.
+     *
+     * @param  string|list<string>  $file
+     *
+     * @throws InvalidArgumentException when a file does not return one, no file is given, or the files are not for one root
+     * @throws InvalidDefinition when what the files say together is wrong
+     */
+    public static function load(string|array $file): self
+    {
+        $Ratifies = [];
+
+        foreach (is_array($file) ? $file : [$file] as $path) {
+            $Ratifies[] = self::returnedBy($path);
+        }
+
+        return match (count($Ratifies)) {
+            0 => throw new InvalidArgumentException('No file is given to load.'),
+            1 => $Ratifies[0],
+            default => self::merged($Ratifies),
+        };
+    }
+
     /** @throws InvalidArgumentException when the file does not return one */
-    public static function load(string $file): self
+    private static function returnedBy(string $file): self
     {
         $Ratify = require $file;
 
         return $Ratify instanceof self ? $Ratify : throw new InvalidArgumentException("$file does not return a Ratify.");
+    }
+
+    /**
+     * One definition from the definitions of several files for the same root. Their namespaces and skipping are all kept, and what
+     * they give the same is given once.
+     *
+     * @param  non-empty-list<self>  $Ratifies
+     *
+     * @throws InvalidArgumentException when they are not for one root, or a namespace is in two folders
+     * @throws InvalidDefinition when what they say together is wrong
+     */
+    private static function merged(array $Ratifies): self
+    {
+        $root = $Ratifies[0]->root;
+        $where = realpath($root) ?: $root;
+        $namespaces = [];
+        $skipping = [];
+        $define = [];
+
+        foreach ($Ratifies as $Ratify) {
+            (realpath($Ratify->root) ?: $Ratify->root) === $where
+                || throw new InvalidArgumentException("The files are for two roots: $root and $Ratify->root.");
+
+            foreach ($Ratify->Source->roots as $namespace => $path) {
+                isset($namespaces[$namespace]) && $namespaces[$namespace] !== $path
+                    && throw new InvalidArgumentException("The files put $namespace in {$namespaces[$namespace]} and in $path.");
+
+                $namespaces[$namespace] = $path;
+            }
+
+            array_push($skipping, ...$Ratify->skipping);
+
+            foreach ($Ratify->define as $One) {
+                array_any($define, fn (mixed $Other): bool => Values::agree($Other, $One)) || $define[] = $One;
+            }
+        }
+
+        return new self($root, $define, $namespaces, array_values(array_unique($skipping)));
     }
 
     /**

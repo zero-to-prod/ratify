@@ -169,7 +169,7 @@ it('matches the case of a namespace to the folder, and of a path to nothing', fu
     expect(problemsOf($Ratify))->toBe($problems)
         ->and(array_column($Ratify->disabledRulesFor($Ratify->tool(StyleChecker::class)), 'path'))->toBe($paths);
 })->with([
-    'a namespace' => [new Exempt('Acme\orders', from: 'a', because: 'So.', mayChangeNothing: true), [], []],
+    'a namespace' => [new Exempt('Acme\orders', from: 'a', because: 'So.'), [], []],
     'a path' => [new Exempt('src/orders', from: 'a', because: 'So.', mayChangeNothing: true), ['missingFolder: There is no src/orders, where a is off.'], []],
 ]);
 

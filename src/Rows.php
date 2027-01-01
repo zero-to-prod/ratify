@@ -438,6 +438,7 @@ final class Rows
             ...$this->misspelled(),
             ...$this->eachFolder(),
             ...$this->unused(),
+            ...$this->allowances(),
             ...$this->exceptions(),
             ...$this->switchedOff(),
             ...$this->ofRows(),
@@ -586,6 +587,66 @@ final class Rows
         return $problems;
     }
 
+    /**
+     * An allowance that changes nothing: a mayMatchNothing where the selector selects classes, a mayBeMissing where the folder is there,
+     * and a mayBeMissing of a CodeLivesIn where its folders have classes. Those of a preset are not read, as a preset cannot know what
+     * the project has.
+     *
+     * @return list<Problem>
+     */
+    private function allowances(): array
+    {
+        $problems = [];
+
+        foreach ($this->Ratify->own(EveryClass::class) as $EveryClass) {
+            if ($EveryClass->mayMatchNothing && $this->definitelySelects($EveryClass->Select)) {
+                $problems[] = new Problem(ProblemKind::UnusedExemption, $EveryClass->name, "mayMatchNothing of $EveryClass->name changes nothing: its selector selects classes.");
+            }
+        }
+
+        foreach ($this->Ratify->own(ClassesIn::class) as $ClassesIn) {
+            if ($ClassesIn->mayBeMissing && array_all($ClassesIn->folders, fn (string $folder): bool => $this->holdsFile($folder))) {
+                $problems[] = new Problem(ProblemKind::UnusedExemption, $ClassesIn->folder, "mayBeMissing of $ClassesIn->folder changes nothing: its folder is there.");
+            }
+        }
+
+        // Each CodeLivesIn of the definition: it is not a contribution, so own() does not give it.
+        foreach ($this->covers as $CodeLivesIn) {
+            if ($CodeLivesIn->mayBeMissing && array_all($CodeLivesIn->folders, fn (string $folder): bool => $this->holdsClass($folder))) {
+                $problems[] = new Problem(ProblemKind::UnusedExemption, implode(', ', $CodeLivesIn->folders), 'mayBeMissing of the CodeLivesIn of '.implode(', ', $CodeLivesIn->folders).' changes nothing: they have classes.');
+            }
+        }
+
+        return $problems;
+    }
+
+    /** Whether a subject is decided to be selected. One that cannot be decided is reported as undecided by Asking, and is not counted here. */
+    private function definitelySelects(Selector $Selector): bool
+    {
+        return array_any($this->Ratify->Subjects->all(), function (Subject $Subject) use ($Selector): bool {
+            try {
+                return $Subject->class !== null && $Selector->match($Subject) !== null;
+            } catch (InvalidArgumentException) {
+                // Asking reads each of these as undecided: an UnresolvedSubject, or a capture that two patterns or branches give two values.
+                return false;
+            }
+        });
+    }
+
+    /** Whether a folder holds a PHP file, as git sees it: an empty one is not there in a clean checkout. */
+    private function holdsFile(string $folder): bool
+    {
+        $Place = new Place($folder, $this->Ratify->Source);
+
+        return array_any($this->Ratify->Source->files(), fn (string $file): bool => $Place->hasPath($file));
+    }
+
+    /** Whether a folder has a class of the project in it, or below it. */
+    private function holdsClass(string $folder): bool
+    {
+        return array_any($this->Ratify->Subjects->all(), fn (Subject $Subject): bool => $Subject->class !== null && Pattern::match($folder, $Subject->class, isBelow: true) !== null);
+    }
+
     /** @return list<Problem> exemptions without which every class is asked the same */
     private function unused(): array
     {
@@ -615,6 +676,13 @@ final class Rows
         $problems = [];
 
         foreach ($this->exempt as $index => $one) {
+            // A flag that allows an exemption to change nothing, where it changes something.
+            if ($one['optional'] && isset($used[$index]) && $one['Place']->found() !== []) {
+                $problems[] = new Problem(ProblemKind::UnusedExemption, $one['of'], "mayChangeNothing of the exemption of {$one['of']} in {$one['Place']->name} is not needed: it turns {$one['of']} off there.");
+
+                continue;
+            }
+
             // What is not there is reported as that.
             if ($one['optional'] || isset($used[$index]) || $one['Place']->found() === []) {
                 continue;
