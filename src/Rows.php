@@ -591,18 +591,19 @@ final class Rows
     }
 
     /**
-     * An allowance that changes nothing: a mayMatchNothing where the selector selects classes, a mayBeMissing where the folder is there,
-     * and a mayBeMissing of a CodeLivesIn where its folders have classes. Those of a preset are not read, as a preset cannot know what
-     * the project has.
+     * An allowance that changes nothing: a mayMatchNothing that allows nothing the project needs (see allowsNothing), a mayBeMissing where
+     * the folder is there, and a mayBeMissing of a CodeLivesIn where its folders have classes. Those of a preset are not read, as a preset
+     * cannot know what the project has.
      *
      * @return list<Problem>
      */
     private function allowances(): array
     {
         $problems = [];
+        $asking = array_flip(array_map(fn (Row $Row): string => $Row->rule, $this->all()));
 
         foreach ($this->Ratify->own(EveryClass::class) as $EveryClass) {
-            if ($EveryClass->mayMatchNothing && $this->definitelySelects($EveryClass->Select)) {
+            if ($EveryClass->mayMatchNothing && $this->allowsNothing($EveryClass, $asking)) {
                 $problems[] = new Problem(ProblemKind::UnusedExemption, $EveryClass->name, "mayMatchNothing of $EveryClass->name changes nothing: its selector selects classes.");
             }
         }
@@ -621,6 +622,28 @@ final class Rows
         }
 
         return $problems;
+    }
+
+    /**
+     * Whether a mayMatchNothing changes nothing. Without it, a rule that asks nothing of anything is a DeadRule, and a name of the selector
+     * that is not there is a MissingClass, unless the name is under a Not. So the flag changes nothing when the rule is asked of a class
+     * that the selector selects, and every name outside a Not is there.
+     *
+     * @param  array<string, int>  $asking  the rules that are asked of something, by name
+     */
+    private function allowsNothing(EveryClass $EveryClass, array $asking): bool
+    {
+        if (! isset($asking[$EveryClass->name]) || ! $this->definitelySelects($EveryClass->Select)) {
+            return false;
+        }
+
+        foreach (self::named($EveryClass->Select, isNot: false) as [$name, $isNot]) {
+            if (! $isNot && ! $this->isThere($name)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /** Whether a subject is decided to be selected. One that cannot be decided is reported as undecided by Asking, and is not counted here. */

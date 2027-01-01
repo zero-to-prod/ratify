@@ -9,6 +9,7 @@ use Zerotoprod\Ratify\Expectations\BeFinal;
 use Zerotoprod\Ratify\Selectors\AnyOf;
 use Zerotoprod\Ratify\Selectors\Implementing;
 use Zerotoprod\Ratify\Selectors\In;
+use Zerotoprod\Ratify\Selectors\Not;
 
 it('reports a mayMatchNothing where the selector selects a class', function (array $define, array $problems) {
     // @phpstan-ignore argument.type (a data set has lists)
@@ -21,6 +22,17 @@ it('reports a mayMatchNothing where the selector selects a class', function (arr
     'a selector that selects nothing' => [[new EveryClass(new In('Acme\Gone'), must: new BeFinal, because: 'So.', name: 'a', mayMatchNothing: true)], []],
     'one of a preset' => [[new Bundle([new EveryClass(new In('Acme\Rules'), must: new BeFinal, because: 'So.', name: 'a', mayMatchNothing: true)])], []],
 ]);
+
+it('still reports a mayMatchNothing whose names are all there', function () {
+    $root = folderWith([
+        'src/Rules/OpenRule.php' => '<?php namespace Acme\Rules; final class OpenRule {}',
+        'src/Other/One.php' => '<?php namespace Acme\Other; final class One {}',
+    ]);
+
+    // Each name outside a Not is there, so the flag keeps nothing out, and it changes nothing.
+    expect(problemsOf(anything([new EveryClass(new In('Acme\Rules', 'Acme\Other'), must: new BeFinal, because: 'So.', name: 'a', mayMatchNothing: true)], $root)))
+        ->toBe(['unusedExemption: mayMatchNothing of a changes nothing: its selector selects classes.']);
+});
 
 it('does not count a selector that cannot be decided for a class as selecting it', function () {
     $root = folderWith(['src/Three.php' => '<?php namespace Acme; class Three extends \Gone {}']);
@@ -35,6 +47,35 @@ it('does not count a selector that captures two values for a class as selecting 
     // The branches capture <A> as Rules and as Acme, so it cannot be said whether the class is selected. Asking says that too.
     expect(problemsOf(anything([new EveryClass(new AnyOf(new In('Acme\<A>'), new In('<A>\Rules')), must: new BeFinal, because: 'So.', name: 'a', mayMatchNothing: true)], $root)))
         ->toBe(['undecided: Whether a is asked of Acme\Rules\OpenRule cannot be said. <A> is both Rules and Acme.']);
+});
+
+it('does not report a mayMatchNothing that keeps a name which is not there from MissingClass', function () {
+    $root = folderWith(['src/Rules/OpenRule.php' => '<?php namespace Acme\Rules; final class OpenRule {}']);
+
+    // Without the flag, the selector names a class that is not there. With it, the flag changes something, so it is not reported.
+    expect(problemsOf(anything([new EveryClass(new In('Acme\Rules', 'Acme\Gone'), must: new BeFinal, because: 'So.', name: 'a', mayMatchNothing: true)], $root)))->toBeEmpty();
+    expect(problemsOf(anything([new EveryClass(new In('Acme\Rules', 'Acme\Gone'), must: new BeFinal, because: 'So.', name: 'a')], $root)))
+        ->toBe(['missingClass: There is no Acme\Gone, which a selects by.']);
+});
+
+it('does not report a mayMatchNothing that keeps a rule that asks nothing from DeadRule', function () {
+    $root = folderWith(['src/Shapes/Round.php' => '<?php namespace Acme\Shapes; interface Round {}']);
+
+    // BeFinal is not asked of an interface, so the rule asks nothing of the one class that it selects.
+    expect(problemsOf(anything([new EveryClass(new In('Acme\Shapes'), must: new BeFinal, because: 'So.', name: 'a', mayMatchNothing: true)], $root)))->toBeEmpty();
+    expect(problemsOf(anything([new EveryClass(new In('Acme\Shapes'), must: new BeFinal, because: 'So.', name: 'a')], $root)))
+        ->toBe(['deadRule: a asks nothing of anything. It selects nothing, or only kinds that it cannot be asked of.']);
+});
+
+it('counts a name under a Not as one that the flag does not keep out', function () {
+    $root = folderWith(['src/Rules/OpenRule.php' => '<?php namespace Acme\Rules; final class OpenRule {}']);
+
+    // The Not selects every class that the name is not, and MissingClass reports the name with or without the flag. So the flag changes nothing.
+    expect(problemsOf(anything([new EveryClass(new Not(new In('Acme\Gone')), must: new BeFinal, because: 'So.', name: 'a', mayMatchNothing: true)], $root)))
+        ->toBe([
+            'missingClass: There is no Acme\Gone, which a selects by.',
+            'unusedExemption: mayMatchNothing of a changes nothing: its selector selects classes.',
+        ]);
 });
 
 it('reports a mayBeMissing of a ClassesIn whose folder is there', function (array $files, array $problems) {
