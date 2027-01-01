@@ -165,6 +165,55 @@ it('compares the settings of tools, where more of an exclusion is weaker', funct
         ->and(printedDifferences($tools(['y' => ['exclusion' => ['b']]]), $tools([])))->toBe(['stronger: tools > a > y is gone, and was b']);
 });
 
+it('judges a change to an exclusion inside a rule by its items', function (array $before, array $after, array $expected) {
+    expect(printedDifferences($before, $after))->toBe($expected);
+})->with([
+    'an item removed' => [
+        ['version' => 3, 'contributions' => ['R' => ['r' => ['value' => ['in' => ['App'], 'except' => ['exclusion' => ['App\A', 'App\B']]], 'from' => ['definition']]]]],
+        ['version' => 3, 'contributions' => ['R' => ['r' => ['value' => ['in' => ['App'], 'except' => ['exclusion' => ['App\A']]], 'from' => ['definition']]]]],
+        ['stronger: contributions > R r > except is gone, and was App\B'],
+    ],
+    'an item added' => [
+        ['version' => 3, 'contributions' => ['R' => ['r' => ['value' => ['in' => ['App'], 'except' => ['exclusion' => ['App\A']]], 'from' => ['definition']]]]],
+        ['version' => 3, 'contributions' => ['R' => ['r' => ['value' => ['in' => ['App'], 'except' => ['exclusion' => ['App\A', 'App\B']]], 'from' => ['definition']]]]],
+        ['weaker: contributions > R r > except is new: App\B'],
+    ],
+    'the same items in another order' => [
+        ['version' => 3, 'contributions' => ['R' => ['r' => ['value' => ['except' => ['exclusion' => ['App\A', 'App\B']]], 'from' => ['definition']]]]],
+        ['version' => 3, 'contributions' => ['R' => ['r' => ['value' => ['except' => ['exclusion' => ['App\B', 'App\A']]], 'from' => ['definition']]]]],
+        [],
+    ],
+    'an exclusion that is new' => [
+        ['version' => 3, 'contributions' => ['R' => ['r' => ['value' => ['in' => ['App']], 'from' => ['definition']]]]],
+        ['version' => 3, 'contributions' => ['R' => ['r' => ['value' => ['in' => ['App'], 'except' => ['exclusion' => ['App\A']]], 'from' => ['definition']]]]],
+        ['weaker: contributions > R r > except is new: App\A'],
+    ],
+    'an exclusion that is gone' => [
+        ['version' => 3, 'contributions' => ['R' => ['r' => ['value' => ['in' => ['App'], 'except' => ['exclusion' => ['App\A']]], 'from' => ['definition']]]]],
+        ['version' => 3, 'contributions' => ['R' => ['r' => ['value' => ['in' => ['App']], 'from' => ['definition']]]]],
+        ['stronger: contributions > R r > except is gone, and was App\A'],
+    ],
+    'a plain value that becomes an exclusion is still unknown' => [
+        ['version' => 3, 'contributions' => ['R' => ['r' => ['value' => ['in' => 'App'], 'from' => ['definition']]]]],
+        ['version' => 3, 'contributions' => ['R' => ['r' => ['value' => ['in' => ['exclusion' => ['App']]], 'from' => ['definition']]]]],
+        ['unknown: contributions > R r > in was App, and is {"exclusion":["App"]}'],
+    ],
+    'an exclusion that becomes a plain value is still unknown' => [
+        ['version' => 3, 'contributions' => ['R' => ['r' => ['value' => ['in' => ['exclusion' => ['App']]], 'from' => ['definition']]]]],
+        ['version' => 3, 'contributions' => ['R' => ['r' => ['value' => ['in' => 'App'], 'from' => ['definition']]]]],
+        ['unknown: contributions > R r > in was {"exclusion":["App"]}, and is App'],
+    ],
+]);
+
+it('does not say that a definition which only removes an exclusion item may be weaker', function () {
+    $Difference = new Difference(
+        ['version' => 3, 'contributions' => ['R' => ['r' => ['value' => ['except' => ['exclusion' => ['App\A', 'App\B']]], 'from' => ['definition']]]]],
+        ['version' => 3, 'contributions' => ['R' => ['r' => ['value' => ['except' => ['exclusion' => ['App\A']]], 'from' => ['definition']]]]],
+    );
+
+    expect($Difference->mayBeWeaker())->toBeFalse()->and((string) $Difference)->toStartWith('Stronger:');
+});
+
 it('says of each class what it is no longer asked, whichever rule asked it', function () {
     $rule = fn (string $name, string $folder): EveryClass => new EveryClass(new In($folder), must: new BeFinal, because: 'So.', name: $name);
     $moved = array_filter(differences(anything([new ClassesIn('Acme\Rules', must: new BeFinal)]), anything([$rule('sealed', 'Acme\Rules')])), fn (string $line): bool => str_contains($line, ' in '));

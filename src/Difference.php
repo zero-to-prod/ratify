@@ -95,8 +95,24 @@ final class Difference implements Stringable
     private function entries(string $name, array $before, array $after): void
     {
         foreach (array_keys($before + $after) as $key) {
-            $this->changed("$name > $key", $before[$key] ?? null, $after[$key] ?? null, Severity::Stronger, Severity::Weaker);
+            $old = $before[$key] ?? null;
+            $new = $after[$key] ?? null;
+            $oldItems = self::exclusionOf($old);
+            $newItems = self::exclusionOf($new);
+
+            // An exclusion is a set of items, and more of them is weaker, whether the key is new, gone or changed.
+            if (($oldItems !== null || $old === null) && ($newItems !== null || $new === null) && ($oldItems !== null || $newItems !== null)) {
+                $this->items("$name > $key", $oldItems ?? [], $newItems ?? [], isLoosening: true);
+            } else {
+                $this->changed("$name > $key", $old, $new, Severity::Stronger, Severity::Weaker);
+            }
         }
+    }
+
+    /** @return array<array-key, mixed>|null the items of an exclusion, or null when the value is not one */
+    private static function exclusionOf(mixed $value): ?array
+    {
+        return is_array($value) && array_keys($value) === ['exclusion'] ? self::map($value['exclusion']) : null;
     }
 
     /**

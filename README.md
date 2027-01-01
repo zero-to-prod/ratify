@@ -1139,7 +1139,7 @@ Weaker:
 - Acme\Http\OrderController > beFinal in src/Http/OrderController.php is gone, and was true
 ```
 
-The command will also fail if Ratify is unable to determine whether a change made a rule weaker.
+The command will also fail if Ratify is unable to determine whether a change made a rule weaker. An exclusion is judged by its items: removing one is stronger, and adding one is weaker.
 
 <a name="comparing-moved-files"></a>
 #### Comparing Moved Files
