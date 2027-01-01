@@ -176,7 +176,7 @@ it('reports what does nothing', function (array $define, string ...$problems) {
         'unusedNeedNot: The `needNot` of Acme\Rules names beFinal, which nothing asks there. Leave it out.',
     ],
     'a misspelled folder under a Not' => [
-        [new EveryClass(new Not(new In('Acme\Rulez')), must: new NotHaveSuffix('X'), because: 'So.', name: 'r', mayMatchNothing: true)],
+        [new EveryClass(new Not(new In('Acme\Rulez')), must: new NotHaveSuffix('X'), because: 'So.', name: 'r')],
         'missingClass: There is no Acme\Rulez, which r selects by.',
     ],
     'a misspelled interface, deeper' => [

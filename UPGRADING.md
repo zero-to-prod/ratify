@@ -1,3 +1,13 @@
+# Upgrading from version 5.5 to 5.6
+
+An allowance that the project does not need is now reported, as an `unusedExemption` problem. Remove its argument:
+
+- `mayMatchNothing` on an `EveryClass`, when its selector now selects a class.
+- `mayBeMissing` on a `ClassesIn`, when its folder now holds a PHP file. Or on a `CodeLivesIn`, when its folders now have classes.
+- `mayChangeNothing` on an `Exempt`, when the exemption now turns something off.
+
+Run `vendor/bin/ratify --test` to list them.
+
 # Upgrading from version 3 to version 4
 
 Version 4 refuses `**` in a name or a path. It was accepted, but meant no more than `*`, which is one part of a name. So `new NotUse('Acme\**\Read')` let a class use `Acme\A\B\Read\Find`.

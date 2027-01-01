@@ -19,7 +19,7 @@ enum ProblemKind: string
     /** A class that a CodeLivesIn, an Except, a selector or an expectation names, and that has no file. */
     case MissingClass = 'missingClass';
 
-    /** An exemption that changes nothing that any class is asked. */
+    /** An exemption that changes nothing that any class is asked, or an allowance (mayMatchNothing, mayBeMissing or mayChangeNothing) that allows nothing the project needs. */
     case UnusedExemption = 'unusedExemption';
 
     /** What a ClassesIn excepts, and that changes nothing, or leaves nothing of the ClassesIn. */

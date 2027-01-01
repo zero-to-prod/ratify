@@ -754,6 +754,12 @@ By default, Ratify reports a problem when a rule or exemption does not affect an
 
 </div>
 
+Each of these is checked. If the project does not need the allowance, `ratify --test` reports it, and you remove the argument. For example, this `mayMatchNothing` is reported while `Acme\Models` has a class:
+
+```php
+new EveryClass(new In('Acme\Models'), must: new BeFinal, because: 'They are final.', name: 'models', mayMatchNothing: true),
+```
+
 <a name="available-expectations"></a>
 ## Available Expectations
 
