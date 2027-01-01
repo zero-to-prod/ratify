@@ -254,6 +254,41 @@ it('refuses a file that returns no definition', function () {
     expect(fn () => Ratify::load(folderWith(['a.php' => '<?php return 1;']).'/a.php'))->toThrow(InvalidArgumentException::class, 'does not return a Ratify');
 });
 
+it('merges files that are each a whole definition', function () {
+    $root = folderWith([
+        'a.php' => "<?php return new \\Zerotoprod\\Ratify\\Ratify(__DIR__, [new \\Tests\\Fixtures\\Anything, new \\Tests\\Fixtures\\Formatter(['a'])], ['Acme' => 'src'], ['lib']);",
+        'b.php' => "<?php return new \\Zerotoprod\\Ratify\\Ratify(__DIR__, [new \\Tests\\Fixtures\\Anything], ['Tests' => 'tests'], ['gen']);",
+    ]);
+    $Ratify = Ratify::load(["$root/a.php", "$root/b.php"]);
+
+    expect($Ratify->Source->roots)->toBe(['Acme' => 'src', 'Tests' => 'tests'])
+        ->and($Ratify->skipping)->toBe(['lib', 'gen'])
+        ->and($Ratify->all(Anything::class))->toHaveCount(1)
+        ->and($Ratify->all(Formatter::class))->toHaveCount(1);
+});
+
+it('refuses files that say one thing two ways', function () {
+    $root = folderWith([
+        'a.php' => "<?php return new \\Zerotoprod\\Ratify\\Ratify(__DIR__, [new \\Tests\\Fixtures\\Anything, new \\Tests\\Fixtures\\Formatter([], 'formatter', 'one.json')], ['Acme' => 'src']);",
+        'b.php' => "<?php return new \\Zerotoprod\\Ratify\\Ratify(__DIR__, [new \\Tests\\Fixtures\\Anything, new \\Tests\\Fixtures\\Formatter([], 'formatter', 'two.json')], ['Acme' => 'src']);",
+        'c.php' => "<?php return new \\Zerotoprod\\Ratify\\Ratify(__DIR__, [new \\Tests\\Fixtures\\Anything], ['Acme' => 'lib']);",
+    ]);
+
+    expect(fn () => Ratify::load(["$root/a.php", "$root/b.php"]))->toThrow(InvalidDefinition::class, 'They differ, and must agree')
+        ->and(fn () => Ratify::load(["$root/a.php", "$root/c.php"]))->toThrow(InvalidArgumentException::class, 'The files put Acme in src and in lib.');
+});
+
+it('takes one file in a list as that file, and refuses two roots or none', function () {
+    $root = folderWith([
+        'a/ratify.php' => "<?php return new \\Zerotoprod\\Ratify\\Ratify(__DIR__, [new \\Tests\\Fixtures\\Anything], ['Acme' => 'src']);",
+        'b/ratify.php' => "<?php return new \\Zerotoprod\\Ratify\\Ratify(__DIR__, [new \\Tests\\Fixtures\\Anything], ['Acme' => 'src']);",
+    ]);
+
+    expect(fn () => Ratify::load(["$root/a/ratify.php", "$root/b/ratify.php"]))->toThrow(InvalidArgumentException::class, 'The files are for two roots')
+        ->and(Ratify::load(["$root/a/ratify.php"])->fingerprint())->toBe(Ratify::load("$root/a/ratify.php")->fingerprint())
+        ->and(fn () => Ratify::load([]))->toThrow(InvalidArgumentException::class, 'No file is given to load.');
+});
+
 it('takes a case wherever a folder is', function () {
     $Ratify = anything([
         new ClassesIn(Layer::calls, must: new UseOnly([Layer::calls, Layer::rules])),
