@@ -8,9 +8,10 @@ use Zerotoprod\Ratify\Expectation;
 use Zerotoprod\Ratify\Kind;
 use Zerotoprod\Ratify\Name;
 use Zerotoprod\Ratify\NamesSymbols;
+use Zerotoprod\Ratify\Reversible;
 
 /** It extends the class, at any depth. For one that may extend no class there is ExtendNothing. */
-final readonly class Extend implements Expectation, NamesSymbols
+final readonly class Extend implements NamesSymbols, Reversible
 {
     use HoldsValue;
 
@@ -36,5 +37,10 @@ final readonly class Extend implements Expectation, NamesSymbols
     {
         return $Other instanceof ExtendNothing
             || ($Other instanceof NotExtend && in_array(strtolower($this->value), array_map(strtolower(...), $Other->values), true));
+    }
+
+    public function reverse(): Expectation
+    {
+        return new NotExtend($this->value);
     }
 }

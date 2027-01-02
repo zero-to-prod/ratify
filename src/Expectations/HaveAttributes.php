@@ -8,9 +8,10 @@ use Zerotoprod\Ratify\Expectation;
 use Zerotoprod\Ratify\Kind;
 use Zerotoprod\Ratify\Name;
 use Zerotoprod\Ratify\NamesSymbols;
+use Zerotoprod\Ratify\Reversible;
 
 /** It has each of the attributes. */
-final readonly class HaveAttributes implements Expectation, NamesSymbols
+final readonly class HaveAttributes implements NamesSymbols, Reversible
 {
     use HoldsValue;
 
@@ -31,5 +32,10 @@ final readonly class HaveAttributes implements Expectation, NamesSymbols
     public static function appliesTo(): array
     {
         return Kind::cases();
+    }
+
+    public function reverse(): Expectation
+    {
+        return new NotHaveAttributes(...$this->values);
     }
 }

@@ -115,6 +115,14 @@ final class Contributions
                     $this->skipped[] = ['from' => Given::labelOf($path), 'tools' => $names];
                 }
             } elseif ($One instanceof Contribution || $One instanceof Preset || $One instanceof Replace || $One instanceof Omit) {
+                // Once for all of its folders, as the classes outside every one of them are held to it.
+                $ClassesIn = $One instanceof ClassesIn ? $One : ($One instanceof Replace && $One->with instanceof ClassesIn ? $One->with : null);
+                $OnlyHere = $ClassesIn?->onlyHereRule();
+
+                if ($OnlyHere !== null) {
+                    $expanded[] = $OnlyHere;
+                }
+
                 if ($One instanceof ClassesIn && count($One->folders) > 1 && $One->refused === [] && $One->misplaced === []) {
                     foreach ($One->folders as $folder) {
                         $expanded[] = $One->withFolder($folder);

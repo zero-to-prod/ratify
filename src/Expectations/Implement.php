@@ -8,9 +8,10 @@ use Zerotoprod\Ratify\Expectation;
 use Zerotoprod\Ratify\Kind;
 use Zerotoprod\Ratify\Name;
 use Zerotoprod\Ratify\NamesSymbols;
+use Zerotoprod\Ratify\Reversible;
 
 /** It implements each of the interfaces, which are one slot: a nearer folder takes the place of all. An interface does so by extending it. */
-final readonly class Implement implements Expectation, NamesSymbols
+final readonly class Implement implements NamesSymbols, Reversible
 {
     use HoldsValue;
 
@@ -36,5 +37,10 @@ final readonly class Implement implements Expectation, NamesSymbols
     public function contradicts(Expectation $Other): bool
     {
         return $Other instanceof NotImplement && array_intersect(array_map(strtolower(...), $Other->values), array_map(strtolower(...), $this->values)) !== [];
+    }
+
+    public function reverse(): Expectation
+    {
+        return new NotImplement(...$this->values);
     }
 }

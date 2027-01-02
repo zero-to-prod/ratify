@@ -741,6 +741,17 @@ new ClassesIn('Acme\Models', needNot: [BeFinal::class => 'They are mocked.']),
 > [!NOTE]
 > The `needNot` argument does not turn off an `EveryClass`.
 
+<a name="only-here"></a>
+### Keeping an Expectation in One Folder
+
+Some expectations belong to one folder only, such as extending a command base class. To hold every class outside the folder to the opposite, name the expectation with the `onlyHere` argument:
+
+```php
+new ClassesIn('Acme\Console\Commands', must: [new HaveSuffix('Command'), new Extend(Command::class)], onlyHere: Extend::class),
+```
+
+Ratify then adds an `EveryClass` named `Acme\Console\Commands.onlyHere`, which asks each class outside `Acme\Console\Commands` not to extend `Command`. The rule has a name, so an exemption may name it. Only `Extend`, `Implement`, `HaveAttributes` and `HaveSuffix` may be `onlyHere`, and the expectation must also be in `must`. A folder with a `<Name>` may not use `onlyHere`, as no one class stands for it.
+
 <a name="allowing-unused-rules"></a>
 ### Allowing Unused Rules
 

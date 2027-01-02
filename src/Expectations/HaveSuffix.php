@@ -7,9 +7,10 @@ use UnitEnum;
 use Zerotoprod\Ratify\Expectation;
 use Zerotoprod\Ratify\Kind;
 use Zerotoprod\Ratify\Name;
+use Zerotoprod\Ratify\Reversible;
 
 /** Its name ends with this. */
-final readonly class HaveSuffix implements Expectation
+final readonly class HaveSuffix implements Reversible
 {
     use HoldsValue;
 
@@ -30,5 +31,10 @@ final readonly class HaveSuffix implements Expectation
     {
         return ($Other instanceof self && ! str_ends_with($this->value, $Other->value) && ! str_ends_with($Other->value, $this->value))
             || ($Other instanceof NotHaveSuffix && array_any($Other->values, fn (string $suffix): bool => str_ends_with($this->value, $suffix)));
+    }
+
+    public function reverse(): Expectation
+    {
+        return new NotHaveSuffix($this->value);
     }
 }
