@@ -44,7 +44,7 @@ it('holds the classes outside the folder to the opposite of an onlyHere expectat
 it('writes no rule when nothing is onlyHere, and keeps the definition as it was', function () {
     $define = [new ClassesIn('Acme\Console\Commands', must: [new HaveSuffix('Command'), new Extend('Acme\Command')])];
 
-    expect(onlyHereRulesOf($define))->toBe([])
+    expect(onlyHereRulesOf($define))->toBeEmpty()
         ->and(anything($define)->all(ClassesIn::class)[0]->jsonSerialize())->not->toHaveKey('onlyHere');
 });
 
@@ -99,8 +99,6 @@ it('refuses an onlyHere for a folder with a <Name>, which is one of many', funct
 
 it('holds the classes outside the folder to the opposite of an onlyHere implementation or attribute', function () {
     expect(onlyHereRulesOf([new ClassesIn('Acme\Jobs', must: new Implement('Acme\Job'), onlyHere: Implement::class)])[0]->must)
-        ->toEqual([new NotImplement('Acme\Job')]);
-
-    expect(onlyHereRulesOf([new ClassesIn('Acme\Http\Controllers', must: new HaveAttributes('Acme\Route', 'Acme\Auth'), onlyHere: HaveAttributes::class)])[0]->must)
-        ->toEqual([new NotHaveAttributes('Acme\Route', 'Acme\Auth')]);
+        ->toEqual([new NotImplement('Acme\Job')])
+        ->and(onlyHereRulesOf([new ClassesIn('Acme\Http\Controllers', must: new HaveAttributes('Acme\Route', 'Acme\Auth'), onlyHere: HaveAttributes::class)])[0]->must)->toEqual([new NotHaveAttributes('Acme\Route', 'Acme\Auth')]);
 });
